@@ -13,6 +13,7 @@ import 'package:lidle/models/create_advert_model.dart';
 import 'package:lidle/hive_service.dart';
 import 'package:lidle/services/product_favorites_service.dart';
 import 'package:lidle/core/logger.dart';
+import 'package:lidle/services/token_secure_storage.dart';
 import 'package:lidle/core/config/app_config.dart';
 import 'package:lidle/core/network/http_client.dart';
 import 'package:lidle/core/network/token_interceptor.dart';
@@ -1664,6 +1665,23 @@ class ApiService {
       final newAccessToken = data['access_token'] as String?;
       if (newAccessToken != null && newAccessToken.isNotEmpty) {
         await HiveService.saveUserData('token', newAccessToken);
+
+        /*
+         * И В ЗАЩИЩЁННОЕ ХРАНИЛИЩЕ ТОЖЕ (правка 30.11.2026).
+         *
+         * Токен лежит в двух местах: в Hive, откуда его берёт почти весь
+         * ApiService, и в защищённом хранилище, откуда его берёт
+         * `TokenService.getCurrentToken()`. Обновляли только Hive, и после
+         * первого же продления второе место оставалось со старым ключом.
+         *
+         * Чем это кончалось: выдача и поиск объявлений спрашивают токен
+         * через `TokenService.getCurrentToken()` и уходили на сервер с
+         * мёртвым ключом. Ручка поиска публичная, отказа не возвращает,
+         * поэтому приложение ничего не замечало, а человек со входом
+         * записывался у нас гостем. Нашли это 30.11.2026, разбирая, почему
+         * в админке авторизованный человек значился гостем.
+         */
+        await TokenSecureStorage().saveAccessToken(newAccessToken);
         log.d(
           '✅ refreshToken: новый access_token сохранён: ${newAccessToken.substring(0, newAccessToken.length.clamp(0, 20))}...',
         );
@@ -1677,6 +1695,7 @@ class ApiService {
       final newRefreshToken = data['refresh_token'] as String?;
       if (newRefreshToken != null && newRefreshToken.isNotEmpty) {
         await HiveService.saveUserData('refresh_token', newRefreshToken);
+        await TokenSecureStorage().saveRefreshToken(newRefreshToken);
         log.d('✅ refreshToken: новый refresh_token сохранён (ротация токена)');
       } else {
         log.d('❌ refreshToken: refresh_token не найден или пуст в ответе');
@@ -1691,6 +1710,7 @@ class ApiService {
           .add(Duration(seconds: expiresIn))
           .millisecondsSinceEpoch;
       await HiveService.saveUserData('token_expires_at', expiresAtMs);
+      await TokenSecureStorage().saveTokenExpiresAt(expiresAtMs.toString());
       log.d(
         '✅ refreshToken: access_token expires_in=$expiresIn сек, истекает в '
         '${DateTime.fromMillisecondsSinceEpoch(expiresAtMs).toLocal()}',
@@ -1708,6 +1728,8 @@ class ApiService {
         'refresh_token_expires_at',
         refreshExpiresAtMs,
       );
+      await TokenSecureStorage()
+          .saveRefreshTokenExpiresAt(refreshExpiresAtMs.toString());
       log.d(
         '✅ refreshToken: refresh_token expires_in=$refreshExpiresIn сек (14 дней), '
         'истекает в ${DateTime.fromMillisecondsSinceEpoch(refreshExpiresAtMs).toLocal()}',
