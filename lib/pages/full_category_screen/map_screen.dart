@@ -74,7 +74,15 @@ class _MapScreenState extends State<MapScreen> {
 
   /// Слушатели карта держит слабыми ссылками, поэтому они живут полями.
   late final _MapWatch _watch = _MapWatch(_onCameraStopped);
-  late final _Clusters _clusters = _Clusters(_clusterIcon, _onClusterTap);
+  late final _Clusters _clusters = _Clusters(
+    _clusterIcon,
+    _onClusterTap,
+    () => _scale,
+  );
+
+  /// Во сколько раз уменьшать картинку флажка. Она нарисована под экран с
+  /// тройной плотностью, то есть ширина плашки там 120 точек.
+  double _scale = 1.0;
   late final _ItemTap _itemTap = _ItemTap(_openItem);
 
   Timer? _debounce;
@@ -374,17 +382,26 @@ class _MapScreenState extends State<MapScreen> {
      * Теперь так же, как с числом в группе, где всё работало с самого
      * начала. Заодно карта с пятьюстами метками стала заметно легче.
      */
-    // Размер плашки считаем от плотности этого экрана: карта меряет
-    // картинку в физических пикселях, а нам нужен одинаковый вид и на
-    // плотном телефоне, и на простом.
-    PriceFlag.useDensity(MediaQuery.of(context).devicePixelRatio);
+    /*
+     * КАРТИНКА ФЛАЖКА ЛЕЖИТ ФАЙЛОМ, А НЕ РИСУЕТСЯ В КОДЕ
+     * (правка 30.11.2026, после трёх заходов).
+     *
+     * Сначала плашка собиралась прямо в приложении, чтобы ширина точно
+     * совпадала с ценой. Вид был лучше, но приложение намертво вставало
+     * при нажатии на метку: карта в этот момент перечитывает её картинку,
+     * и на собранной в памяти она клинит. В журнале при этом НИ ОДНОЙ
+     * ошибки, только обрыв связи и tombstone, то есть систему приложение
+     * перестало отвечать и было убито.
+     *
+     * Распознали это по меткам в журнале: все загрузки точек доходили до
+     * конца, а вис наступал уже после, при нажатии.
+     *
+     * Теперь флажок это обычный файл из ассетов, как капля до него. Цену
+     * поверх пишет сама карта.
+     */
+    _scale = MediaQuery.of(context).devicePixelRatio / 3;
 
-    _flag ??= await PriceFlag.price();
-    _group ??= await PriceFlag.group();
-
-    if (!mounted || myId != _loadId) return;
-
-    final flag = _flag;
+    final flag = _flagIcon();
 
     // Порог подобран на глаз: сотня подписей рисуется легко.
     final withPrice = items.length <= 120;
@@ -392,13 +409,15 @@ class _MapScreenState extends State<MapScreen> {
     for (final item in items) {
       final mark = points.addPlacemarkWithImage(
         ymk.Point(latitude: item.lat, longitude: item.lon),
-        flag ?? _pinIcon(),
+        flag,
       );
 
       mark.setIconStyle(
-        const ymk.IconStyle(
-          anchor: math.Point(0.5, 1.0),
-          scale: PriceFlag.scale,
+        ymk.IconStyle(
+          anchor: const math.Point(0.5, 1.0),
+          // Картинка нарисована под плотный экран: уменьшаем или
+          // увеличиваем её под плотность этого.
+          scale: _scale,
         ),
       );
 
@@ -1045,45 +1064,17 @@ class _MapScreenState extends State<MapScreen> {
     );
   }
 
-  /// Пустая плашка под число в группе: рисуется один раз на экран.
-  ymk_image.ImageProvider? _group;
+  /// Флажок: одна картинка на все метки и на группы.
+  ymk_image.ImageProvider? _flagImage;
 
-  /// Пустая плашка под цену, одна на все метки.
-  ymk_image.ImageProvider? _flag;
-
-  /// Картинка метки. Читается с диска один раз на экран.
-  ymk_image.ImageProvider? _pin;
-
-  ymk_image.ImageProvider _pinIcon() {
-    return _pin ??= ymk_image.ImageProvider.fromImageProvider(
-      const AssetImage('assets/home_page/map_pin.png'),
+  ymk_image.ImageProvider _flagIcon() {
+    return _flagImage ??= ymk_image.ImageProvider.fromImageProvider(
+      const AssetImage('assets/home_page/map_flag.png'),
     );
   }
 
-  /// Картинка группы: такая же красная капля, только с крупной головкой
-  /// (правка заказчика 27.11.2026).
-  ///
-  /// Раньше группа была синим кружком, и на карте получались два разных
-  /// языка: красные капли у одиночных объявлений и синие кружки у
-  /// остальных. Теперь всё одним знаком, а число пишется внутри головки.
-  ///
-  /// Число рисуется подписью, а не картинкой: чисел заранее не знает
-  /// никто, и готовить файл под каждое пришлось бы на все случаи.
-  ///
-  /// КАРТИНКА ГРУППЫ НЕ КЭШИРУЕТСЯ, и это нарочно (27.11.2026). Когда одна
-  /// и та же картинка раздавалась всем группам подряд, после пересборки
-  /// карты на новом масштабе капли пропадали и на экране оставались голые
-  /// белые цифры посреди карты. Картинка здесь ленивая и ничего не стоит,
-  /// а своя на каждую группу работает всегда.
-  ymk_image.ImageProvider _clusterIcon() {
-    // Плашка уже готова: её сделали перед тем, как ставить метки. Пока
-    // не готова (первый кадр), берём прежнюю каплю, чтобы группа не
-    // осталась без значка вовсе.
-    return _group ??
-        ymk_image.ImageProvider.fromImageProvider(
-          const AssetImage('assets/home_page/map_pin_group.png'),
-        );
-  }
+
+  ymk_image.ImageProvider _clusterIcon() => _flagIcon();
 }
 
 /// Слушатель движения камеры: нас интересует только остановка.
@@ -1105,9 +1096,13 @@ class _MapWatch extends ymk.MapCameraListener {
 
 /// Оформление групп: кружок с числом вместо кучи меток.
 class _Clusters extends ymk.ClusterListener {
-  _Clusters(this.icon, this.onTap);
+  _Clusters(this.icon, this.onTap, this.scale);
 
   final ymk_image.ImageProvider Function() icon;
+
+  /// Во сколько раз уменьшать картинку флажка. Функцией, а не числом:
+  /// плотность экрана становится известна позже, чем создаётся слушатель.
+  final double Function() scale;
 
   final void Function(ymk.Cluster cluster) onTap;
 
@@ -1120,10 +1115,7 @@ class _Clusters extends ymk.ClusterListener {
     cluster.appearance.setIconWithStyle(
       icon(),
       // Остриё плашки стоит на месте, как у одиночной метки.
-      const ymk.IconStyle(
-        anchor: math.Point(0.5, 1.0),
-        scale: PriceFlag.scale,
-      ),
+      ymk.IconStyle(anchor: const math.Point(0.5, 1.0), scale: scale()),
     );
 
     /*
