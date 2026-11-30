@@ -1989,12 +1989,22 @@ class _ProductDetailsScreenState extends State<ProductDetailsScreen> {
       );
     }
 
+    /*
+     * КЛАДЁМ В КОРЗИНУ ПРЯМО ОТСЮДА (правка заказчика 30.11.2026).
+     *
+     * Раньше тут был только счётчик «сколько положить», а сама кнопка
+     * стояла широкой полосой внизу экрана. Заказчик попросил полосу убрать,
+     * и место для тележки нашлось ровно здесь: человек в этом блоке и так
+     * выбирает количество, класть в корзину логично тут же, не переводя
+     * взгляд вниз.
+     *
+     * СЧЁТЧИК ТЕПЕРЬ ОДИН НА ЭКРАН. Пока товара в корзине нет, он
+     * показывает «сколько положу». Как только товар там оказался, тот же
+     * счётчик меняет количество УЖЕ В КОРЗИНЕ, а строка слева говорит об
+     * этом словами. Двух счётчиков, отвечающих за одно число, на экране
+     * больше нет, и вопроса «какой из них настоящий» не возникает.
+     */
     return _card(
-      // Счётчик здесь — это «сколько положить». Как только товар в корзине,
-      // количеством распоряжается счётчик внизу, у зелёной кнопки
-      // (15.09.2026). Два счётчика на одном экране, отвечающие за одно и то
-      // же число, — это вопрос «а какой из них настоящий», и задать его
-      // некому.
       child: ValueListenableBuilder<Map<int, int>>(
         valueListenable: CartService.quantities,
         builder: (context, quantities, _) {
@@ -2002,26 +2012,90 @@ class _ProductDetailsScreenState extends State<ProductDetailsScreen> {
 
           return Row(
             children: [
-              Text(
-                // Точное количество прячем, если товар приехал из учётной
-                // системы компании (задача 54, 04.11.2026): склад она светить
-                // не хочет. Заказать больше, чем есть, всё равно не выйдет,
-                // счётчик ниже упирается в настоящий остаток, а сервер
-                // проверяет его ещё раз при оформлении.
-                product.hideStock ? 'В наличии' : 'В наличии: $_availableStock шт.',
-                style: const TextStyle(color: Colors.white, fontSize: 15),
-              ),
-              const Spacer(),
-              if (inCart == 0)
-                _stepper(product)
-              else
-                Text(
-                  'В корзине: $inCart шт.',
-                  style: const TextStyle(color: inCartGreen, fontSize: 15),
+              // Именно Expanded, а не Flexible со `Spacer`: текст забирает
+              // всё свободное место, и счётчик с тележкой всегда стоят у
+              // правого края блока, при любой длине строки слева.
+              Expanded(
+                child: Text(
+                  // Точное количество прячем, если товар приехал из учётной
+                  // системы компании (задача 54, 04.11.2026): склад она
+                  // светить не хочет. Заказать больше, чем есть, всё равно
+                  // не выйдет, счётчик упирается в настоящий остаток, а
+                  // сервер проверяет его ещё раз при оформлении.
+                  inCart > 0
+                      ? 'В корзине: $inCart шт.'
+                      : (product.hideStock
+                          ? 'В наличии'
+                          : 'В наличии: $_availableStock шт.'),
+                  maxLines: 1,
+                  overflow: TextOverflow.ellipsis,
+                  style: TextStyle(
+                    color: inCart > 0 ? inCartGreen : Colors.white,
+                    fontSize: 15,
+                  ),
                 ),
+              ),
+              if (inCart == 0) _stepper(product) else _cartStepper(inCart),
+              const SizedBox(width: 10),
+              _cartButton(inCart),
             ],
           );
         },
+      ),
+    );
+  }
+
+  /// Счётчик количества, уже лежащего в корзине.
+  ///
+  /// Меняет его СРАЗУ на сервере, а не «сколько положу при нажатии»: товар
+  /// там уже есть, и второе число рядом с первым человек читать не обязан.
+  Widget _cartStepper(int inCart) {
+    return Row(
+      children: [
+        _stepButton(Icons.remove, !_isAdding, () => _setCartQuantity(inCart - 1)),
+        Padding(
+          padding: const EdgeInsets.symmetric(horizontal: 14),
+          child: Text(
+            '$inCart',
+            style: const TextStyle(
+              color: Colors.white,
+              fontSize: 16,
+              fontWeight: FontWeight.w600,
+            ),
+          ),
+        ),
+        _stepButton(
+          Icons.add,
+          !_isAdding && inCart < _availableStock,
+          () => _setCartQuantity(inCart + 1),
+        ),
+      ],
+    );
+  }
+
+  /// Синяя тележка рядом со счётчиком: та же, что на карточке в ленте.
+  ///
+  /// ЗЕЛЕНЕЕТ, КОГДА ТОВАР УЖЕ В КОРЗИНЕ, и тогда ведёт в корзину, а не
+  /// кладёт второй раз: так устроены маркетплейсы, к которым покупатель
+  /// привык. Цвет здесь несёт смысл, а не украшает, он отличает «положить»
+  /// от «уже лежит».
+  Widget _cartButton(int inCart) {
+    final inCartNow = inCart > 0;
+
+    return GestureDetector(
+      onTap: _isAdding ? null : (inCartNow ? _openCart : _addToCart),
+      child: Container(
+        width: 40,
+        height: 40,
+        decoration: BoxDecoration(
+          color: inCartNow ? inCartGreen : activeIconColor,
+          borderRadius: BorderRadius.circular(8),
+        ),
+        child: const Icon(
+          Icons.shopping_cart_outlined,
+          color: Colors.white,
+          size: 20,
+        ),
       ),
     );
   }
@@ -2544,6 +2618,23 @@ class _ProductDetailsScreenState extends State<ProductDetailsScreen> {
     // отзывами: закреплённым оно занимало нижнюю треть экрана на всём
     // протяжении прокрутки (правка 20.11.2026).
     if (!product.canOrder || product.isOwn) {
+      return const SizedBox.shrink();
+    }
+
+    /*
+     * ШИРОКОЙ КНОПКИ «В КОРЗИНУ» ВНИЗУ БОЛЬШЕ НЕТ (правка заказчика
+     * 30.11.2026).
+     *
+     * Она занимала целую полосу под рядом связи и выглядела несуразно:
+     * две полосы кнопок подряд на каждом экране товара. Положить в корзину
+     * теперь можно синей тележкой в блоке «В наличии», там же, где человек
+     * выбирает количество.
+     *
+     * В виде «из заказа» нижний ряд остаётся: там рядом с корзиной стоит
+     * «В избранное», человек смотрит на уже купленную вещь, и этот ряд
+     * решает другую задачу.
+     */
+    if (!widget.fromOrder) {
       return const SizedBox.shrink();
     }
 
