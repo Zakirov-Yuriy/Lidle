@@ -9,7 +9,6 @@ import 'package:flutter/foundation.dart' show Factory;
 import 'package:flutter/gestures.dart';
 import 'package:flutter/material.dart';
 import 'package:lidle/constants.dart';
-import 'package:lidle/core/logger.dart';
 import 'package:lidle/models/home_models.dart' as home;
 import 'package:lidle/models/map_item.dart';
 import 'package:lidle/models/map_point.dart';
@@ -846,8 +845,6 @@ class _MapScreenState extends State<MapScreen> {
 
   /// Нажали на метку: показываем, что это, и предлагаем открыть.
   bool _openItem(Object? userData) {
-    log.w('КАРТА: нажали на метку $userData');
-
     final item = userData is int ? _shown[userData] : null;
 
     if (item == null || !mounted) return false;
@@ -864,8 +861,6 @@ class _MapScreenState extends State<MapScreen> {
      * меток, ни перестройки экрана с картой.
      */
     _showCard(item);
-
-    log.w('КАРТА: окно открыто');
 
     return true;
   }
@@ -1092,8 +1087,6 @@ class _PhotoState extends State<_Photo> {
     Future<void>.delayed(const Duration(milliseconds: 300), () {
       if (!mounted) return;
 
-      log.w('КАРТА: ставлю снимок ${widget.url}');
-
       setState(() => _show = true);
     });
   }
@@ -1109,11 +1102,6 @@ class _PhotoState extends State<_Photo> {
       width: 230,
       height: 140,
       fit: BoxFit.cover,
-      frameBuilder: (_, child, frame, __) {
-        if (frame != null) log.w('КАРТА: снимок на месте');
-
-        return child;
-      },
       errorBuilder: (_, __, ___) => const SizedBox(width: 230, height: 140),
     );
   }
