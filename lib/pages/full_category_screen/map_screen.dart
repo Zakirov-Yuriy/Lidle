@@ -697,9 +697,15 @@ class _MapScreenState extends State<MapScreen> {
 
     // Примерно сто метров. Меньше этого считаем «в одной точке».
     if (spread > 0.001) {
-      final map = _map;
+      // Как и с одиночной меткой: двигать карту изнутри её же обработчика
+      // нажатия нельзя, приложение закрывается. Откладываем на кадр.
+      WidgetsBinding.instance.addPostFrameCallback((_) {
+        if (!mounted) return;
 
-      if (map != null) {
+        final map = _map;
+
+        if (map == null) return;
+
         map.move(
           ymk.CameraPosition(
             ymk.Point(
@@ -711,7 +717,7 @@ class _MapScreenState extends State<MapScreen> {
             tilt: 0.0,
           ),
         );
-      }
+      });
 
       return;
     }
@@ -804,22 +810,34 @@ class _MapScreenState extends State<MapScreen> {
      * окно над серединой: место предсказуемое, и соседние метки из-под
      * окна не выглядывают.
      */
-    final map = _map;
+    /*
+     * ДВИГАЕМ КАРТУ НЕ СЕЙЧАС, А СЛЕДУЮЩИМ КАДРОМ (правка 30.11.2026).
+     *
+     * Этот метод зовёт сама карта, изнутри обработки нажатия по метке.
+     * Если прямо отсюда попросить её же подвинуться, приложение закрывается
+     * без всякой ошибки: карта в этот момент занята собой. Поэтому выходим
+     * из обработчика, а движение и показ окна откладываем.
+     */
+    WidgetsBinding.instance.addPostFrameCallback((_) {
+      if (!mounted) return;
 
-    if (map != null) {
-      _keepCard = true;
+      final map = _map;
 
-      map.move(
-        ymk.CameraPosition(
-          ymk.Point(latitude: item.lat, longitude: item.lon),
-          zoom: map.cameraPosition.zoom,
-          azimuth: 0.0,
-          tilt: 0.0,
-        ),
-      );
-    }
+      if (map != null) {
+        _keepCard = true;
 
-    setState(() => _selected = item);
+        map.move(
+          ymk.CameraPosition(
+            ymk.Point(latitude: item.lat, longitude: item.lon),
+            zoom: map.cameraPosition.zoom,
+            azimuth: 0.0,
+            tilt: 0.0,
+          ),
+        );
+      }
+
+      setState(() => _selected = item);
+    });
 
     return true;
   }
