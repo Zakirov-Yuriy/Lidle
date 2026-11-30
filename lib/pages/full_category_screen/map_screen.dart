@@ -336,6 +336,11 @@ class _MapScreenState extends State<MapScreen> {
      * рисуются один раз, поэтому двести квартир по пятнадцать миллионов
      * стоят одной картинки, а не двухсот.
      */
+    // Размер плашки считаем от плотности этого экрана: карта меряет
+    // картинку в физических пикселях, а нам нужен одинаковый вид и на
+    // плотном телефоне, и на простом.
+    PriceFlag.useDensity(MediaQuery.of(context).devicePixelRatio);
+
     final flags = <String, ymk_image.ImageProvider>{};
 
     for (final item in items) {

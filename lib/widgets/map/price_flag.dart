@@ -29,12 +29,32 @@ class PriceFlag {
   /// у двадцати квартир рисуется один раз.
   static final Map<String, ymk_image.ImageProvider> _cache = {};
 
-  /// Во сколько раз крупнее рисуем. Карта покажет картинку уменьшенной, и
-  /// на плотном экране подпись останется чёткой, без мыла.
-  static const double density = 3.0;
+  /*
+   * ПЛОТНОСТЬ ЭКРАНА (правка 30.11.2026).
+   *
+   * Сначала здесь стояла тройка, а карте картинка отдавалась с
+   * уменьшением втрое. Вышло наоборот: карта считает размер картинки в
+   * ФИЗИЧЕСКИХ пикселях, поэтому уменьшение втрое сделало плашку втрое
+   * мельче нужного, и цену стало не разобрать ни на каком масштабе.
+   *
+   * Теперь рисуем ровно во столько раз крупнее, сколько физических
+   * пикселей приходится на точку экрана, а карте отдаём как есть. Тогда
+   * размеры в коде это обычные экранные точки: шрифт 13 и выглядит как
+   * шрифт 13, на любом телефоне.
+   */
+  static double density = 3.0;
 
-  /// Во столько раз карта уменьшает картинку обратно.
-  static const double scale = 1 / density;
+  /// Карта показывает картинку как есть.
+  static const double scale = 1.0;
+
+  /// Запомнить плотность экрана. Если она изменилась, готовые картинки
+  /// больше не годятся: они нарисованы под прежний размер.
+  static void useDensity(double value) {
+    if ((value - density).abs() < 0.01) return;
+
+    density = value;
+    _cache.clear();
+  }
 
   static const Color _background = Color(0xFFE5484D);
   static const Color _text = Color(0xFFFFFFFF);
@@ -84,7 +104,7 @@ class PriceFlag {
         text: text.isEmpty ? (sample ?? '') : text,
         style: TextStyle(
           color: _text,
-          fontSize: 12 * density,
+          fontSize: 13 * density,
           fontWeight: FontWeight.w600,
           height: 1.0,
         ),
@@ -92,12 +112,12 @@ class PriceFlag {
       textDirection: TextDirection.ltr,
     )..layout();
 
-    const padding = 7.0 * density;
-    const radius = 6.0 * density;
-    const tail = 6.0 * density;
+    final padding = 8.0 * density;
+    final radius = 7.0 * density;
+    final tail = 6.0 * density;
 
     final boxWidth = painter.width + padding * 2;
-    final boxHeight = painter.height + 5.0 * density * 2;
+    final boxHeight = painter.height + 6.0 * density * 2;
 
     /*
      * СВЕРХУ ОСТАВЛЯЕМ СТОЛЬКО ЖЕ, СКОЛЬКО ЗАНИМАЕТ ОСТРИЁ СНИЗУ.
@@ -115,15 +135,15 @@ class PriceFlag {
 
     final box = RRect.fromRectAndRadius(
       Rect.fromLTWH(0, tail, boxWidth, boxHeight),
-      const Radius.circular(radius),
+      Radius.circular(radius),
     );
 
     // Тень: без неё светлая плашка теряется на светлой карте.
     canvas.drawRRect(
-      box.shift(const Offset(0, 1.0 * density)),
+      box.shift(Offset(0, 1.0 * density)),
       Paint()
         ..color = const Color(0x40000000)
-        ..maskFilter = const MaskFilter.blur(BlurStyle.normal, 2.0 * density),
+        ..maskFilter = MaskFilter.blur(BlurStyle.normal, 2.0 * density),
     );
 
     canvas.drawRRect(box, Paint()..color = _background);
