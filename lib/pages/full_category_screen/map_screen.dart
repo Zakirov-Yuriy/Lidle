@@ -343,33 +343,33 @@ class _MapScreenState extends State<MapScreen> {
     /*
      * ФЛАЖКИ С ЦЕНОЙ (задача 95, 30.11.2026).
      *
-     * Картинки готовим ЗАРАНЕЕ, до того как метки пойдут на карту: карта
-     * просит картинку мгновенно и ждать не умеет. Одинаковые подписи
-     * рисуются один раз, поэтому двести квартир по пятнадцать миллионов
-     * стоят одной картинки, а не двухсот.
+     * ПОДЛОЖКА ОДНА НА ВСЕ МЕТКИ, а цену поверх пишет сама карта.
+     *
+     * Сначала под каждую цену рисовалась своя картинка. Выглядело хорошо,
+     * но приложение намертво вставало при первом же нажатии на метку:
+     * карта просит картинку в момент нажатия и ждёт её на главном потоке,
+     * а собранных в памяти картинок были десятки. В журнале при этом ни
+     * одной ошибки, просто обрыв связи с устройством и tombstone.
+     *
+     * Теперь так же, как с числом в группе, где всё работало с самого
+     * начала. Заодно карта с пятьюстами метками стала заметно легче.
      */
     // Размер плашки считаем от плотности этого экрана: карта меряет
     // картинку в физических пикселях, а нам нужен одинаковый вид и на
     // плотном телефоне, и на простом.
     PriceFlag.useDensity(MediaQuery.of(context).devicePixelRatio);
 
-    final flags = <String, ymk_image.ImageProvider>{};
-
-    for (final item in items) {
-      final text = PriceFlag.short(item.price);
-
-      flags[text] ??= await PriceFlag.make(text);
-    }
-
-    // Пустая плашка под число в группе: её карта подпишет сама.
+    _flag ??= await PriceFlag.price();
     _group ??= await PriceFlag.group();
 
     if (!mounted) return;
 
+    final flag = _flag;
+
     for (final item in items) {
       final mark = points.addPlacemarkWithImage(
         ymk.Point(latitude: item.lat, longitude: item.lon),
-        flags[PriceFlag.short(item.price)] ?? _pinIcon(),
+        flag ?? _pinIcon(),
       );
 
       mark.setIconStyle(
@@ -377,6 +377,17 @@ class _MapScreenState extends State<MapScreen> {
           anchor: math.Point(0.5, 1.0),
           scale: PriceFlag.scale,
         ),
+      );
+
+      // Цена подписью поверх плашки, как число у группы.
+      mark.setTextWithStyle(
+        const ymk.TextStyle(
+          size: 13,
+          color: Color(0xFFFFFFFF),
+          outlineWidth: 0,
+          placement: ymk.TextStylePlacement.Center,
+        ),
+        text: PriceFlag.short(item.price),
       );
 
       // Чем метка является, храним у себя по её коду: класть сюда саму
@@ -996,6 +1007,9 @@ class _MapScreenState extends State<MapScreen> {
 
   /// Пустая плашка под число в группе: рисуется один раз на экран.
   ymk_image.ImageProvider? _group;
+
+  /// Пустая плашка под цену, одна на все метки.
+  ymk_image.ImageProvider? _flag;
 
   /// Картинка метки. Читается с диска один раз на экран.
   ymk_image.ImageProvider? _pin;
