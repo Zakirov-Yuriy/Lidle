@@ -1926,9 +1926,18 @@ class ApiService {
           .map((e) => '${e.key}=${Uri.encodeQueryComponent(e.value)}')
           .join('&');
 
+      // Временная проверка 30.11.2026: куда ходим и что приходит.
+      log.w('КАРТА: спрашиваю $baseUrl/geo/points?$suffix');
+
       final response = await get('/geo/points?$suffix', token: token);
 
       final data = response['data'];
+
+      if (data is List && data.isNotEmpty) {
+        final first = data.first;
+
+        log.w('КАРТА: пришло ${data.length}, первая точка: $first');
+      }
 
       if (data is! List) {
         log.w('Карта: сервер ответил без списка точек: $response');
