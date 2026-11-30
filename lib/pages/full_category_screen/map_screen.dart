@@ -904,128 +904,114 @@ class _MapScreenState extends State<MapScreen> {
   }
 
   /// Само окно.
+  ///
+  /// Крестика нет нарочно (правка заказчика 30.11.2026): окно закрывается
+  /// нажатием по карте мимо него, и лишний значок поверх снимка не нужен.
   Widget _card(MapItem item, BuildContext sheetContext) {
-    void close() => Navigator.of(sheetContext).pop();
+    void open() {
+      Navigator.of(sheetContext).pop();
+      _goTo(item);
+    }
 
     return Material(
       color: Colors.transparent,
       child: SizedBox(
         width: 230,
-        child: Stack(
-          children: [
-            GestureDetector(
-              onTap: () {
-                close();
-                _goTo(item);
-              },
-              child: Container(
-                decoration: BoxDecoration(
-                  color: formBackground,
-                  borderRadius: BorderRadius.circular(12),
-                  boxShadow: const [
-                    BoxShadow(
-                      color: Color(0x66000000),
-                      blurRadius: 12,
-                      offset: Offset(0, 4),
-                    ),
-                  ],
+        child: GestureDetector(
+          onTap: open,
+          child: Container(
+            decoration: BoxDecoration(
+              color: formBackground,
+              borderRadius: BorderRadius.circular(12),
+              boxShadow: const [
+                BoxShadow(
+                  color: Color(0x66000000),
+                  blurRadius: 12,
+                  offset: Offset(0, 4),
                 ),
-                child: Column(
-                  mainAxisSize: MainAxisSize.min,
-                  crossAxisAlignment: CrossAxisAlignment.start,
-                  children: [
-                    if (item.image != null)
-                      ClipRRect(
-                        borderRadius: const BorderRadius.vertical(
-                          top: Radius.circular(12),
+              ],
+            ),
+            child: Column(
+              mainAxisSize: MainAxisSize.min,
+              crossAxisAlignment: CrossAxisAlignment.start,
+              children: [
+                if (item.image != null)
+                  ClipRRect(
+                    borderRadius: const BorderRadius.vertical(
+                      top: Radius.circular(12),
+                    ),
+                    child: _Photo(item.image!),
+                  ),
+                Padding(
+                  padding: const EdgeInsets.fromLTRB(12, 10, 12, 12),
+                  child: Column(
+                    mainAxisSize: MainAxisSize.min,
+                    crossAxisAlignment: CrossAxisAlignment.start,
+                    children: [
+                      Text(
+                        item.name.isEmpty ? 'Без названия' : item.name,
+                        style: const TextStyle(
+                          color: textPrimary,
+                          fontSize: 14,
+                          height: 1.3,
                         ),
-                        child: _Photo(item.image!),
+                        maxLines: 2,
+                        overflow: TextOverflow.ellipsis,
                       ),
-                    Padding(
-                      padding: const EdgeInsets.fromLTRB(12, 10, 12, 12),
-                      child: Column(
-                        mainAxisSize: MainAxisSize.min,
-                        crossAxisAlignment: CrossAxisAlignment.start,
-                        children: [
-                          Text(
-                            item.name.isEmpty ? 'Без названия' : item.name,
-                            style: const TextStyle(
-                              color: textPrimary,
-                              fontSize: 14,
-                              height: 1.3,
-                            ),
-                            maxLines: 2,
-                            overflow: TextOverflow.ellipsis,
-                          ),
-                          const SizedBox(height: 6),
-                          Text(
-                            PriceFlag.short(item.price),
-                            style: const TextStyle(
-                              color: textPrimary,
-                              fontSize: 16,
-                              fontWeight: FontWeight.w700,
-                            ),
-                          ),
-                          if (item.date.isNotEmpty) ...[
-                            const SizedBox(height: 6),
-                            Text(
-                              item.date,
-                              style: const TextStyle(
-                                color: textMuted,
-                                fontSize: 12,
-                              ),
-                            ),
-                          ],
-                          const SizedBox(height: 10),
-                          Row(
-                            children: [
-                              Text(
-                                item.isProduct
-                                    ? 'Открыть товар'
-                                    : 'Открыть объявление',
-                                style: const TextStyle(
-                                  color: accentColor,
-                                  fontSize: 13,
-                                  fontWeight: FontWeight.w600,
-                                ),
-                              ),
-                              const SizedBox(width: 4),
-                              const Icon(
-                                Icons.chevron_right,
-                                size: 18,
-                                color: accentColor,
-                              ),
-                            ],
-                          ),
-                        ],
+                      const SizedBox(height: 6),
+                      Text(
+                        PriceFlag.short(item.price),
+                        style: const TextStyle(
+                          color: textPrimary,
+                          fontSize: 16,
+                          fontWeight: FontWeight.w700,
+                        ),
                       ),
-                    ),
-                  ],
-                ),
-              ),
-            ),
+                      if (item.date.isNotEmpty) ...[
+                        const SizedBox(height: 4),
+                        Text(
+                          item.date,
+                          style: const TextStyle(
+                            color: textMuted,
+                            fontSize: 12,
+                          ),
+                        ),
+                      ],
+                      const SizedBox(height: 12),
 
-            // Крестик: окно закрывается, карта остаётся на месте.
-            Positioned(
-              top: 6,
-              right: 6,
-              child: GestureDetector(
-                onTap: close,
-                child: Container(
-                  padding: const EdgeInsets.all(5),
-                  decoration: BoxDecoration(
-                    color: Colors.black.withValues(alpha: 0.55),
-                    shape: BoxShape.circle,
-                  ),
-                  child: const Icon(
-                    Icons.close,
-                    size: 15,
-                    color: Colors.white,
+                      // Кнопка тем же голубым, что и остальные кнопки
+                      // приложения (правка заказчика 30.11.2026).
+                      SizedBox(
+                        width: double.infinity,
+                        height: 40,
+                        child: ElevatedButton(
+                          style: ElevatedButton.styleFrom(
+                            backgroundColor: activeIconColor,
+                            foregroundColor: Colors.white,
+                            elevation: 0,
+                            padding: EdgeInsets.zero,
+                            shape: RoundedRectangleBorder(
+                              borderRadius: BorderRadius.circular(8),
+                            ),
+                          ),
+                          onPressed: open,
+                          child: Text(
+                            item.isProduct
+                                ? 'Открыть товар'
+                                : 'Открыть объявление',
+                            style: const TextStyle(
+                              fontSize: 13,
+                              fontWeight: FontWeight.w600,
+                            ),
+                          ),
+                        ),
+                      ),
+                    ],
                   ),
                 ),
-              ),
+              ],
             ),
-          ],
+          ),
         ),
       ),
     );
@@ -1082,14 +1068,11 @@ class _MapScreenState extends State<MapScreen> {
 
 /// Снимок в окне объявления, который появляется не сразу.
 ///
-/// ЗАЧЕМ ЗАДЕРЖКА (проверка 30.11.2026). Окно у нас встаёт поверх нативной
-/// карты, и подозрение теперь на сам снимок: на него карта отдаёт в работу
-/// новую картинку в тот же миг, когда рисует окно. Поэтому окно сначала
-/// появляется с описанием, а снимок встаёт в него через полсекунды, и в
-/// журнале обе эти минуты видно отдельными строками.
-///
-/// Если приложение дойдёт до строки «ставлю снимок» и встанет, виноват
-/// именно он, и это последнее место, где оно может встать.
+/// ЗАЧЕМ ЗАДЕРЖКА. Окно встаёт поверх нативной карты, и снимок означает
+/// новую картинку в тот же миг, когда окно рисуется. Мы на этом экране уже
+/// получили несколько зависаний на ровном месте, поэтому снимок приходит
+/// следом за окном, отдельным шагом. Заодно окно открывается мгновенно, не
+/// дожидаясь снимка.
 class _Photo extends StatefulWidget {
   const _Photo(this.url);
 
@@ -1106,10 +1089,10 @@ class _PhotoState extends State<_Photo> {
   void initState() {
     super.initState();
 
-    Future<void>.delayed(const Duration(milliseconds: 500), () {
+    Future<void>.delayed(const Duration(milliseconds: 300), () {
       if (!mounted) return;
 
-      log.w('КАРТА: ставлю снимок');
+      log.w('КАРТА: ставлю снимок ${widget.url}');
 
       setState(() => _show = true);
     });
