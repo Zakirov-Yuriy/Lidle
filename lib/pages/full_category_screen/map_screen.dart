@@ -12,6 +12,7 @@ import 'package:lidle/constants.dart';
 import 'package:lidle/models/home_models.dart' as home;
 import 'package:lidle/models/map_item.dart';
 import 'package:lidle/models/map_point.dart';
+import 'package:lidle/widgets/map/price_flag.dart';
 import 'package:lidle/pages/full_category_screen/mini_property_details_screen.dart';
 import 'package:lidle/pages/products/product_details_screen.dart';
 import 'package:lidle/services/api_service.dart';
@@ -327,16 +328,38 @@ class _MapScreenState extends State<MapScreen> {
     points.clear();
     _shown.clear();
 
-    final icon = _pinIcon();
+    /*
+     * ФЛАЖКИ С ЦЕНОЙ (задача 95, 30.11.2026).
+     *
+     * Картинки готовим ЗАРАНЕЕ, до того как метки пойдут на карту: карта
+     * просит картинку мгновенно и ждать не умеет. Одинаковые подписи
+     * рисуются один раз, поэтому двести квартир по пятнадцать миллионов
+     * стоят одной картинки, а не двухсот.
+     */
+    final flags = <String, ymk_image.ImageProvider>{};
+
+    for (final item in items) {
+      final text = PriceFlag.short(item.price);
+
+      flags[text] ??= await PriceFlag.make(text);
+    }
+
+    // Пустая плашка под число в группе: её карта подпишет сама.
+    _group ??= await PriceFlag.group();
+
+    if (!mounted) return;
 
     for (final item in items) {
       final mark = points.addPlacemarkWithImage(
         ymk.Point(latitude: item.lat, longitude: item.lon),
-        icon,
+        flags[PriceFlag.short(item.price)] ?? _pinIcon(),
       );
 
       mark.setIconStyle(
-        const ymk.IconStyle(anchor: math.Point(0.5, 1.0), scale: 0.45),
+        const ymk.IconStyle(
+          anchor: math.Point(0.5, 1.0),
+          scale: PriceFlag.scale,
+        ),
       );
 
       // Чем метка является, храним у себя по её коду: класть сюда саму
@@ -359,7 +382,13 @@ class _MapScreenState extends State<MapScreen> {
      * Группы остаются там, где они по делу: несколько квартир в одном
      * доме или десяток товаров одного магазина.
      */
-    points.clusterPlacemarks(clusterRadius: 24, minZoom: 12);
+    /*
+     * СКЛЕИВАЕМ ЧУТЬ ЩЕДРЕЕ, ЧЕМ РАНЬШЕ (задача 95, 30.11.2026).
+     *
+     * Было 24, под узкую каплю. Флажок с ценой втрое шире, и на прежнем
+     * радиусе соседние плашки налезали друг на друга и перекрывали цены.
+     */
+    points.clusterPlacemarks(clusterRadius: 58, minZoom: 12);
 
     setState(() {
       _loading = false;
@@ -820,6 +849,9 @@ class _MapScreenState extends State<MapScreen> {
     );
   }
 
+  /// Пустая плашка под число в группе: рисуется один раз на экран.
+  ymk_image.ImageProvider? _group;
+
   /// Картинка метки. Читается с диска один раз на экран.
   ymk_image.ImageProvider? _pin;
 
@@ -845,9 +877,13 @@ class _MapScreenState extends State<MapScreen> {
   /// белые цифры посреди карты. Картинка здесь ленивая и ничего не стоит,
   /// а своя на каждую группу работает всегда.
   ymk_image.ImageProvider _clusterIcon() {
-    return ymk_image.ImageProvider.fromImageProvider(
-      const AssetImage('assets/home_page/map_pin_group.png'),
-    );
+    // Плашка уже готова: её сделали перед тем, как ставить метки. Пока
+    // не готова (первый кадр), берём прежнюю каплю, чтобы группа не
+    // осталась без значка вовсе.
+    return _group ??
+        ymk_image.ImageProvider.fromImageProvider(
+          const AssetImage('assets/home_page/map_pin_group.png'),
+        );
   }
 }
 
@@ -884,8 +920,11 @@ class _Clusters extends ymk.ClusterListener {
   void onClusterAdded(ymk.Cluster cluster) {
     cluster.appearance.setIconWithStyle(
       icon(),
-      // Остриё капли стоит на месте, как у одиночной метки.
-      const ymk.IconStyle(anchor: math.Point(0.5, 1.0), scale: 0.5),
+      // Остриё плашки стоит на месте, как у одиночной метки.
+      const ymk.IconStyle(
+        anchor: math.Point(0.5, 1.0),
+        scale: PriceFlag.scale,
+      ),
     );
 
     /*
@@ -897,7 +936,7 @@ class _Clusters extends ymk.ClusterListener {
      */
     cluster.appearance.setTextWithStyle(
       const ymk.TextStyle(
-        size: 11,
+        size: 12,
         color: Color(0xFFFFFFFF),
         outlineColor: Color(0x66000000),
         outlineWidth: 1,

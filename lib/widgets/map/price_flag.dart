@@ -1,0 +1,192 @@
+// ============================================================
+//  "Флажок с ценой для карты"
+// ============================================================
+
+import 'dart:ui' as ui;
+
+import 'package:flutter/material.dart';
+import 'package:yandex_maps_mapkit_lite/image.dart' as ymk_image;
+
+/// Метка на карте выдачи: плашка с ценой и остриём вниз (задача 95,
+/// 30.11.2026).
+///
+/// ЗАЧЕМ. До этого на карте стояли одинаковые красные капли, и чтобы узнать
+/// цену, нужно было нажать на каждую. Просьба заказчика: пусть цена видна
+/// сразу, вместе с местом.
+///
+/// ПОЧЕМУ КАРТИНКА РИСУЕТСЯ В КОДЕ, А НЕ ЛЕЖИТ В ФАЙЛЕ. Ширина плашки
+/// зависит от длины цены: «1,2 млн ₽» и «48 000 ₽» занимают разное место.
+/// Картинкой из файла это не решается, растянутая подложка выглядит
+/// рвано.
+///
+/// ЦЕНА ПИШЕТСЯ КОРОТКО. «15 000 000 ₽» на карте превращается в простыню,
+/// которая перекрывает соседей. Поэтому миллионы и сотни тысяч
+/// сокращаются: «15 млн ₽», «450 тыс ₽». Заодно резко падает число разных
+/// подписей, а значит и разных картинок: их мы запоминаем и рисуем один
+/// раз на все одинаковые метки.
+class PriceFlag {
+  /// Готовые картинки по подписи. Ключ это сама подпись: одинаковая цена
+  /// у двадцати квартир рисуется один раз.
+  static final Map<String, ymk_image.ImageProvider> _cache = {};
+
+  /// Во сколько раз крупнее рисуем. Карта покажет картинку уменьшенной, и
+  /// на плотном экране подпись останется чёткой, без мыла.
+  static const double density = 3.0;
+
+  /// Во столько раз карта уменьшает картинку обратно.
+  static const double scale = 1 / density;
+
+  static const Color _background = Color(0xFFE5484D);
+  static const Color _text = Color(0xFFFFFFFF);
+
+  /// Короткая подпись цены для метки.
+  static String short(String raw) {
+    final clean = raw
+        .replaceAll(RegExp(r'[^0-9.,]'), '')
+        .replaceAll(' ', '')
+        .replaceAll(',', '.');
+
+    final value = double.tryParse(clean);
+
+    // Цены нет вовсе: такое бывает у объявлений «цена договорная» и у
+    // части товаров. Пустая плашка непонятна, поэтому так и пишем.
+    if (value == null || value <= 0) return 'Без цены';
+
+    if (value >= 1000000) {
+      return '${_round(value / 1000000)} млн ₽';
+    }
+
+    if (value >= 100000) {
+      return '${(value / 1000).round()} тыс ₽';
+    }
+
+    return '${_spaced(value.round())} ₽';
+  }
+
+  /// Картинка плашки с этой подписью.
+  ///
+  /// Асинхронная, потому что превращение нарисованного в картинку в
+  /// принципе асинхронное. Вызывать её нужно ЗАРАНЕЕ, до того как метки
+  /// пойдут на карту: слушателю карты картинка нужна сразу, ждать он не
+  /// умеет.
+  /// @param sample  по какой строке считать ширину, если она должна быть
+  ///                 шире самой подписи. Нужна пустой плашке под число
+  ///                 группы: число пишет сама карта, а место под него
+  ///                 надо занять заранее.
+  static Future<ymk_image.ImageProvider> make(String text, {String? sample}) async {
+    final key = '$text|${sample ?? ''}';
+    final ready = _cache[key];
+
+    if (ready != null) return ready;
+
+    final painter = TextPainter(
+      text: TextSpan(
+        text: text.isEmpty ? (sample ?? '') : text,
+        style: TextStyle(
+          color: _text,
+          fontSize: 12 * density,
+          fontWeight: FontWeight.w600,
+          height: 1.0,
+        ),
+      ),
+      textDirection: TextDirection.ltr,
+    )..layout();
+
+    const padding = 7.0 * density;
+    const radius = 6.0 * density;
+    const tail = 6.0 * density;
+
+    final boxWidth = painter.width + padding * 2;
+    final boxHeight = painter.height + 5.0 * density * 2;
+
+    /*
+     * СВЕРХУ ОСТАВЛЯЕМ СТОЛЬКО ЖЕ, СКОЛЬКО ЗАНИМАЕТ ОСТРИЁ СНИЗУ.
+     *
+     * Карта умеет писать свою подпись поверх картинки и ставит её ровно в
+     * середину. У плашки с остриём середина картинки ниже середины самой
+     * плашки, и число в группе съезжало бы вниз. Пустая полоска сверху
+     * выравнивает это без всяких поправок.
+     */
+    final width = boxWidth;
+    final height = boxHeight + tail * 2;
+
+    final recorder = ui.PictureRecorder();
+    final canvas = Canvas(recorder);
+
+    final box = RRect.fromRectAndRadius(
+      Rect.fromLTWH(0, tail, boxWidth, boxHeight),
+      const Radius.circular(radius),
+    );
+
+    // Тень: без неё светлая плашка теряется на светлой карте.
+    canvas.drawRRect(
+      box.shift(const Offset(0, 1.0 * density)),
+      Paint()
+        ..color = const Color(0x40000000)
+        ..maskFilter = const MaskFilter.blur(BlurStyle.normal, 2.0 * density),
+    );
+
+    canvas.drawRRect(box, Paint()..color = _background);
+
+    // Остриё: показывает, к какой точке на карте относится плашка.
+    final point = Path()
+      ..moveTo(width / 2 - tail, tail + boxHeight - 1)
+      ..lineTo(width / 2 + tail, tail + boxHeight - 1)
+      ..lineTo(width / 2, height)
+      ..close();
+
+    canvas.drawPath(point, Paint()..color = _background);
+
+    // Пустую плашку не подписываем: число на ней напишет сама карта.
+    if (text.isNotEmpty) {
+      painter.paint(
+        canvas,
+        Offset(padding, tail + (boxHeight - painter.height) / 2),
+      );
+    }
+
+    final image = await recorder.endRecording().toImage(width.ceil(), height.ceil());
+    final bytes = await image.toByteData(format: ui.ImageByteFormat.png);
+
+    image.dispose();
+
+    final provider = ymk_image.ImageProvider.fromImageProvider(
+      MemoryImage(bytes!.buffer.asUint8List()),
+    );
+
+    _cache[key] = provider;
+
+    return provider;
+  }
+
+  /// Пустая плашка под число в группе.
+  ///
+  /// Ширину берём с запасом под три знака: число карта напишет сама,
+  /// поверх картинки. Рисовать под каждое число свою картинку нельзя,
+  /// слушатель групп работает мгновенно и ждать не умеет.
+  static Future<ymk_image.ImageProvider> group() => make('', sample: '99+');
+
+  static String _round(double value) {
+    // 15.0 это «15», а 1.45 это «1,5»: в хвосте цены на карте смысла нет.
+    final rounded = (value * 10).round() / 10;
+
+    if (rounded == rounded.roundToDouble()) {
+      return rounded.round().toString();
+    }
+
+    return rounded.toStringAsFixed(1).replaceAll('.', ',');
+  }
+
+  static String _spaced(int value) {
+    final digits = value.toString();
+    final out = StringBuffer();
+
+    for (var i = 0; i < digits.length; i++) {
+      if (i > 0 && (digits.length - i) % 3 == 0) out.write(' ');
+
+      out.write(digits[i]);
+    }
+
+    return out.toString();
+  }
+}
