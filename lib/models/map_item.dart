@@ -17,6 +17,7 @@ class MapItem {
     required this.name,
     required this.price,
     this.image,
+    this.date = '',
   });
 
   /// `advert` или `product`: по нему экран решает, куда вести по нажатию.
@@ -31,6 +32,9 @@ class MapItem {
   /// Уменьшенный снимок для карточки, которая выезжает по нажатию на
   /// метку (задача 95, 30.11.2026). Пусто, если снимка нет вовсе.
   final String? image;
+
+  /// Когда опубликовано, строкой «30.11.2026». Пусто, если даты нет.
+  final String date;
 
   bool get isProduct => type == 'product';
 
@@ -52,6 +56,7 @@ class MapItem {
       image: (raw['image'] as String?)?.trim().isNotEmpty == true
           ? (raw['image'] as String).trim()
           : null,
+      date: (raw['date'] ?? '').toString(),
     );
   }
 }

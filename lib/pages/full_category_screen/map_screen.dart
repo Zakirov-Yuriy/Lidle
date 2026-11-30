@@ -87,6 +87,14 @@ class _MapScreenState extends State<MapScreen> {
   /// пусто, вместо молчаливой карты.
   int _found = 0;
 
+  /// Объявление, карточка которого сейчас висит над картой. Пусто,
+  /// значит ничего не выбрано (задача 95, 30.11.2026).
+  MapItem? _selected;
+
+  /// Карту двигаем мы сами, подводя метку к середине. Тогда окно гасить
+  /// не надо: оно и так встанет над своей меткой.
+  bool _keepCard = false;
+
   /// Что сейчас показано на карте. По нажатию на метку ищем здесь.
   final Map<int, MapItem> _shown = {};
 
@@ -204,6 +212,10 @@ class _MapScreenState extends State<MapScreen> {
                 ),
               ),
             ),
+
+          // Окно выбранного объявления: над серединой экрана, там же, где
+          // после подъезда карты стоит его метка.
+          if (_selected != null) _card(_selected!),
 
           // Сколько объявлений в кадре. Без этой строки непонятно, пусто
           // тут или карта просто не доехала.
@@ -327,6 +339,17 @@ class _MapScreenState extends State<MapScreen> {
 
     points.clear();
     _shown.clear();
+
+    /*
+     * Человек подвинул карту: прежнее окно уже не над своей меткой, гасим.
+     * Но если карту подвинули мы сами, подводя выбранную метку к середине,
+     * окно остаётся: оно именно туда и целится.
+     */
+    if (_keepCard) {
+      _keepCard = false;
+    } else if (_selected != null) {
+      _selected = null;
+    }
 
     /*
      * ФЛАЖКИ С ЦЕНОЙ (задача 95, 30.11.2026).
@@ -768,85 +791,166 @@ class _MapScreenState extends State<MapScreen> {
 
     if (item == null || !mounted) return false;
 
-    showModalBottomSheet<void>(
-      context: context,
-      backgroundColor: formBackground,
-      shape: const RoundedRectangleBorder(
-        borderRadius: BorderRadius.vertical(top: Radius.circular(16)),
-      ),
-      builder: (sheetContext) => SafeArea(
-        child: Padding(
-          padding: const EdgeInsets.fromLTRB(20, 18, 20, 20),
-          child: Column(
-            mainAxisSize: MainAxisSize.min,
-            crossAxisAlignment: CrossAxisAlignment.start,
-            children: [
-              /*
-               * СНИМОК (задача 95, 30.11.2026).
-               *
-               * Просьба заказчика: по нажатию на флажок показывать не
-               * только цену, но и фотографию с заголовком, как в ленте.
-               * Человек смотрит несколько вариантов подряд, не выходя с
-               * карты, и по снимку сразу понимает, стоит ли открывать.
-               *
-               * Снимок уменьшенный, его присылает та же ручка точек.
-               * Нет снимка, блока нет совсем: серый прямоугольник с
-               * перечёркнутой картинкой ничего не добавляет.
-               */
-              if (item.image != null) ...[
-                ClipRRect(
-                  borderRadius: BorderRadius.circular(10),
-                  child: Image.network(
-                    item.image!,
-                    width: double.infinity,
-                    height: 170,
-                    fit: BoxFit.cover,
-                    errorBuilder: (_, __, ___) => const SizedBox.shrink(),
-                  ),
+    /*
+     * КАРТОЧКА ВСПЛЫВАЕТ У САМОЙ МЕТКИ (правка заказчика 30.11.2026).
+     *
+     * Раньше снизу выезжала плашка во всю ширину экрана. Заказчик просил
+     * иначе: небольшое окно со снимком и описанием прямо на карте, как в
+     * других досках объявлений.
+     *
+     * ПОЧЕМУ КАРТА ПОДЪЕЗЖАЕТ. Чтобы повесить окно ровно над меткой, надо
+     * знать, в какой точке экрана она оказалась. Вместо этого проще
+     * подвинуть карту так, чтобы метка встала в середину, и нарисовать
+     * окно над серединой: место предсказуемое, и соседние метки из-под
+     * окна не выглядывают.
+     */
+    final map = _map;
+
+    if (map != null) {
+      _keepCard = true;
+
+      map.move(
+        ymk.CameraPosition(
+          ymk.Point(latitude: item.lat, longitude: item.lon),
+          zoom: map.cameraPosition.zoom,
+          azimuth: 0.0,
+          tilt: 0.0,
+        ),
+      );
+    }
+
+    setState(() => _selected = item);
+
+    return true;
+  }
+
+  /// Окно с объявлением над меткой.
+  Widget _card(MapItem item) {
+    return Center(
+      child: Padding(
+        // Поднимаем над серединой: сама метка стоит в середине экрана, и
+        // окно не должно её закрывать.
+        padding: const EdgeInsets.only(bottom: 150),
+        child: GestureDetector(
+          onTap: () => _goTo(item),
+          child: Container(
+            width: 230,
+            decoration: BoxDecoration(
+              color: formBackground,
+              borderRadius: BorderRadius.circular(12),
+              boxShadow: const [
+                BoxShadow(
+                  color: Color(0x66000000),
+                  blurRadius: 12,
+                  offset: Offset(0, 4),
                 ),
-                const SizedBox(height: 12),
               ],
-              Text(
-                item.name.isEmpty ? 'Без названия' : item.name,
-                style: const TextStyle(
-                  color: textPrimary,
-                  fontSize: 16,
-                  fontWeight: FontWeight.w600,
-                ),
-                maxLines: 2,
-                overflow: TextOverflow.ellipsis,
-              ),
-              const SizedBox(height: 6),
-              Text(
-                item.price.isEmpty ? '' : '${item.price} ₽',
-                style: const TextStyle(color: textSecondary, fontSize: 15),
-              ),
-              const SizedBox(height: 14),
-              SizedBox(
-                width: double.infinity,
-                height: 47,
-                child: ElevatedButton(
-                  style: ElevatedButton.styleFrom(
-                    backgroundColor: activeIconColor,
-                    foregroundColor: Colors.white,
-                    shape: RoundedRectangleBorder(
-                      borderRadius: BorderRadius.circular(8),
+            ),
+            child: Column(
+              mainAxisSize: MainAxisSize.min,
+              crossAxisAlignment: CrossAxisAlignment.start,
+              children: [
+                Stack(
+                  children: [
+                    if (item.image != null)
+                      ClipRRect(
+                        borderRadius: const BorderRadius.vertical(
+                          top: Radius.circular(12),
+                        ),
+                        child: Image.network(
+                          item.image!,
+                          width: 230,
+                          height: 140,
+                          fit: BoxFit.cover,
+                          errorBuilder: (_, __, ___) => const SizedBox.shrink(),
+                        ),
+                      ),
+
+                    // Крестик: окно закрывается, карта остаётся на месте.
+                    Positioned(
+                      top: 6,
+                      right: 6,
+                      child: GestureDetector(
+                        onTap: () => setState(() => _selected = null),
+                        child: Container(
+                          padding: const EdgeInsets.all(5),
+                          decoration: BoxDecoration(
+                            color: Colors.black.withValues(alpha: 0.55),
+                            shape: BoxShape.circle,
+                          ),
+                          child: const Icon(
+                            Icons.close,
+                            size: 15,
+                            color: Colors.white,
+                          ),
+                        ),
+                      ),
                     ),
-                  ),
-                  onPressed: () {
-                    Navigator.of(sheetContext).pop();
-                    _goTo(item);
-                  },
-                  child: Text(item.isProduct ? 'Открыть товар' : 'Открыть объявление'),
+                  ],
                 ),
-              ),
-            ],
+                Padding(
+                  padding: const EdgeInsets.fromLTRB(12, 10, 12, 12),
+                  child: Column(
+                    mainAxisSize: MainAxisSize.min,
+                    crossAxisAlignment: CrossAxisAlignment.start,
+                    children: [
+                      Text(
+                        item.name.isEmpty ? 'Без названия' : item.name,
+                        style: const TextStyle(
+                          color: textPrimary,
+                          fontSize: 14,
+                          height: 1.3,
+                        ),
+                        maxLines: 2,
+                        overflow: TextOverflow.ellipsis,
+                      ),
+                      const SizedBox(height: 6),
+                      Text(
+                        PriceFlag.short(item.price),
+                        style: const TextStyle(
+                          color: textPrimary,
+                          fontSize: 16,
+                          fontWeight: FontWeight.w700,
+                        ),
+                      ),
+                      if (item.date.isNotEmpty) ...[
+                        const SizedBox(height: 6),
+                        Text(
+                          item.date,
+                          style: const TextStyle(
+                            color: textMuted,
+                            fontSize: 12,
+                          ),
+                        ),
+                      ],
+                      const SizedBox(height: 10),
+                      Row(
+                        children: [
+                          Text(
+                            item.isProduct ? 'Открыть товар' : 'Открыть объявление',
+                            style: const TextStyle(
+                              color: accentColor,
+                              fontSize: 13,
+                              fontWeight: FontWeight.w600,
+                            ),
+                          ),
+                          const SizedBox(width: 4),
+                          const Icon(
+                            Icons.chevron_right,
+                            size: 18,
+                            color: accentColor,
+                          ),
+                        ],
+                      ),
+                    ],
+                  ),
+                ),
+              ],
+            ),
           ),
         ),
       ),
     );
-
-    return true;
   }
 
   void _goTo(MapItem item) {
