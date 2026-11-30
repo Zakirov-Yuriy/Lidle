@@ -108,9 +108,44 @@ class _MapScreenState extends State<MapScreen> {
   /// пусто, вместо молчаливой карты.
   int _found = 0;
 
-  /// Объявление, карточка которого сейчас висит над картой. Пусто,
-  /// значит ничего не выбрано (задача 95, 30.11.2026).
-  MapItem? _selected;
+  /*
+   * ОБЪЯВЛЕНИЕ, ОКНО КОТОРОГО ВИСИТ НАД КАРТОЙ (задача 95, 30.11.2026).
+   *
+   * ПОЧЕМУ НЕ ПРОСТО ПОЛЕ И setState. Вот из-за чего приложение вставало
+   * намертво при нажатии на метку.
+   *
+   * setState перестраивает ВЕСЬ этот экран, а вместе с ним и виджет карты.
+   * У карты в руках распознаватель жестов, и при перестройке он создаётся
+   * заново. Нажатие на метку это середина жеста: палец только что
+   * оторвался, и нативная часть ещё разбирается, кому этот жест
+   * достался. Распознаватель в этот момент подменяется, нативная часть
+   * ждёт конца жеста, которого уже не будет, и главный поток встаёт.
+   * Система через несколько секунд убивает приложение без единой ошибки
+   * в журнале, только tombstone и обрыв связи.
+   *
+   * Почему на загрузке точек тот же setState не вредил: там он случается
+   * через полсекунды после остановки карты, когда никакого жеста в работе
+   * нет.
+   *
+   * Поэтому окно живёт отдельной подпиской: меняется только оно, а карта
+   * и её жесты даже не знают, что над ними что-то появилось.
+   */
+  final ValueNotifier<MapItem?> _selected = ValueNotifier<MapItem?>(null);
+
+  /*
+   * ВИДЖЕТ КАРТЫ СОБИРАЕТСЯ ОДИН РАЗ (правка 30.11.2026).
+   *
+   * Вторая половина той же беды. Пока виджет создавался заново в каждой
+   * перестройке, любая мелочь вроде надписи «Ищем, что рядом» заставляла
+   * карту пересобирать жесты. Теперь в построении отдаётся ровно тот же
+   * объект, и перестройка до карты просто не доходит.
+   */
+  late final Widget _mapView = YandexMap(
+    gestureRecognizers: <Factory<OneSequenceGestureRecognizer>>{
+      Factory<OneSequenceGestureRecognizer>(() => EagerGestureRecognizer()),
+    },
+    onMapCreated: _onMapCreated,
+  );
 
   /// Что сейчас показано на карте. По нажатию на метку ищем здесь.
   final Map<int, MapItem> _shown = {};
@@ -125,6 +160,7 @@ class _MapScreenState extends State<MapScreen> {
   void dispose() {
     _debounce?.cancel();
     _map?.removeCameraListener(_watch);
+    _selected.dispose();
     MapService.mapHidden();
     super.dispose();
   }
@@ -151,20 +187,20 @@ class _MapScreenState extends State<MapScreen> {
       );
     }
 
+    /*
+     * СЛОЁВ РОВНО ЧЕТЫРЕ, И ИХ ЧИСЛО НЕ МЕНЯЕТСЯ.
+     *
+     * Раньше надписи появлялись и исчезали прямо в списке слоёв, и слои
+     * под ними ехали с места на место. Для карты это значит пересборку
+     * нативной части, а её мы трогать не хотим вообще. Теперь надпись и
+     * окно всегда на своих местах, а когда показывать нечего, занимают
+     * пустое место.
+     */
     return Scaffold(
       backgroundColor: primaryBackground,
       body: Stack(
         children: [
-          Positioned.fill(
-            child: YandexMap(
-              gestureRecognizers: <Factory<OneSequenceGestureRecognizer>>{
-                Factory<OneSequenceGestureRecognizer>(
-                  () => EagerGestureRecognizer(),
-                ),
-              },
-              onMapCreated: _onMapCreated,
-            ),
-          ),
+          Positioned.fill(child: _mapView),
 
           // Возврат тем же значком, что и на карте объявления.
           SafeArea(
@@ -192,69 +228,53 @@ class _MapScreenState extends State<MapScreen> {
             ),
           ),
 
-          if (!_loading && _found == 0)
-            SafeArea(
-              child: Align(
-                alignment: Alignment.topCenter,
-                child: Container(
-                  margin: const EdgeInsets.only(top: 16),
-                  padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 8),
-                  decoration: BoxDecoration(
-                    color: Colors.black.withValues(alpha: 0.55),
-                    borderRadius: BorderRadius.circular(10),
-                  ),
-                  child: const Text(
-                    'Здесь объявлений нет, подвиньте карту',
-                    style: TextStyle(color: Colors.white, fontSize: 12),
-                  ),
-                ),
-              ),
-            ),
+          // Надпись сверху: одна на все случаи.
+          _note(),
 
-          if (_loading)
-            SafeArea(
-              child: Align(
-                alignment: Alignment.topCenter,
-                child: Container(
-                  margin: const EdgeInsets.only(top: 16),
-                  padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 8),
-                  decoration: BoxDecoration(
-                    color: Colors.black.withValues(alpha: 0.55),
-                    borderRadius: BorderRadius.circular(10),
-                  ),
-                  child: const Text(
-                    'Ищем, что рядом...',
-                    style: TextStyle(color: Colors.white, fontSize: 12),
-                  ),
-                ),
-              ),
-            ),
-
-          // Окно выбранного объявления: над серединой экрана, там же, где
-          // после подъезда карты стоит его метка.
-          if (_selected != null) _card(_selected!),
-
-          // Сколько объявлений в кадре. Без этой строки непонятно, пусто
-          // тут или карта просто не доехала.
-          if (!_loading && _found > 0)
-            SafeArea(
-              child: Align(
-                alignment: Alignment.topCenter,
-                child: Container(
-                  margin: const EdgeInsets.only(top: 16),
-                  padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 8),
-                  decoration: BoxDecoration(
-                    color: Colors.black.withValues(alpha: 0.55),
-                    borderRadius: BorderRadius.circular(10),
-                  ),
-                  child: Text(
-                    'В этой области: $_found',
-                    style: const TextStyle(color: Colors.white, fontSize: 12),
-                  ),
-                ),
-              ),
-            ),
+          /*
+           * Окно выбранного объявления: над серединой экрана, там же, где
+           * после подъезда карты стоит его метка.
+           *
+           * Отдельной подпиской, а не по полю: перестраивается только само
+           * окно, карта под ним не шевелится. Почему это важно, написано
+           * у `_selected`.
+           */
+          ValueListenableBuilder<MapItem?>(
+            valueListenable: _selected,
+            builder: (_, item, __) =>
+                item == null ? const SizedBox.shrink() : _card(item),
+          ),
         ],
+      ),
+    );
+  }
+
+  /// Надпись сверху по середине: что сейчас с картой.
+  ///
+  /// Все три состояния одной надписью: пока их было три отдельных слоя,
+  /// появление любой из них перетряхивало порядок слоёв над картой.
+  Widget _note() {
+    final text = _loading
+        ? 'Ищем, что рядом...'
+        : _found == 0
+            ? 'Здесь объявлений нет, подвиньте карту'
+            : 'В этой области: $_found';
+
+    return SafeArea(
+      child: Align(
+        alignment: Alignment.topCenter,
+        child: Container(
+          margin: const EdgeInsets.only(top: 16),
+          padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 8),
+          decoration: BoxDecoration(
+            color: Colors.black.withValues(alpha: 0.55),
+            borderRadius: BorderRadius.circular(10),
+          ),
+          child: Text(
+            text,
+            style: const TextStyle(color: Colors.white, fontSize: 12),
+          ),
+        ),
       ),
     );
   }
@@ -347,8 +367,6 @@ class _MapScreenState extends State<MapScreen> {
 
     if (!mounted || myId != _loadId) return;
 
-    log.w('КАРТА: пришло точек ${items.length}, рисую');
-
     /*
      * ПЕРВОЕ ОТКРЫТИЕ: ПОДЪЕЗЖАЕМ ТУДА, ГДЕ ЕСТЬ ОБЪЯВЛЕНИЯ.
      *
@@ -379,7 +397,7 @@ class _MapScreenState extends State<MapScreen> {
 
     // Человек подвинул карту: показанное объявление могло уехать за край,
     // гасим окно.
-    if (_selected != null) _selected = null;
+    _selected.value = null;
 
     /*
      * ФЛАЖКИ С ЦЕНОЙ (задача 95, 30.11.2026).
@@ -488,11 +506,7 @@ class _MapScreenState extends State<MapScreen> {
      * Было 24, под узкую каплю. Флажок с ценой втрое шире, и на прежнем
      * радиусе соседние плашки налезали друг на друга и перекрывали цены.
      */
-    log.w('КАРТА: метки поставлены, склеиваю');
-
     points.clusterPlacemarks(clusterRadius: 58, minZoom: 12);
-
-    log.w('КАРТА: готово');
 
     setState(() {
       _loading = false;
@@ -901,18 +915,22 @@ class _MapScreenState extends State<MapScreen> {
      * кадр, вешает приложение намертво: в журнале нет никакой ошибки,
      * просто обрывается связь с устройством, а система пишет tombstone.
      *
-     * Поэтому обработчик теперь делает ровно одно: запоминает, на что
-     * нажали. Окно рисуется поверх карты обычным виджетом, карта о нём не
-     * знает и не двигается.
+     * Поэтому обработчик делает ровно одно: запоминает, на что нажали.
+     * Окно рисуется поверх карты обычным виджетом, карта о нём не знает.
      *
-     * Окно показываем следующим обращением к очереди, а не прямо здесь:
-     * перестройка экрана прямо внутри нативного вызова это то же самое
-     * вмешательство, только незаметное.
+     * И запоминает не через setState, а через подписку: setState
+     * перестроил бы и сам виджет карты, а это ровно то, на чём
+     * приложение вставало. Подробно написано у `_selected`.
+     *
+     * Откладывание на очередь оставлено нарочно: пока жест ещё в работе,
+     * мы вообще ничего не меняем на экране.
      */
     Future<void>.delayed(Duration.zero, () {
       if (!mounted) return;
 
-      setState(() => _selected = item);
+      _selected.value = item;
+
+      log.w('КАРТА: окно открыто');
     });
 
     return true;
@@ -965,7 +983,7 @@ class _MapScreenState extends State<MapScreen> {
                       top: 6,
                       right: 6,
                       child: GestureDetector(
-                        onTap: () => setState(() => _selected = null),
+                        onTap: () => _selected.value = null,
                         child: Container(
                           padding: const EdgeInsets.all(5),
                           decoration: BoxDecoration(
