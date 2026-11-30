@@ -74,6 +74,19 @@ class _MapScreenState extends State<MapScreen> {
 
   /// Слушатели карта держит слабыми ссылками, поэтому они живут полями.
   late final _MapWatch _watch = _MapWatch(_onCameraStopped);
+
+  /*
+   * У КАЖДОЙ МЕТКИ СВОЙ СЛУШАТЕЛЬ НАЖАТИЯ (правка 30.11.2026).
+   *
+   * Раньше один и тот же объект вешался на все двести меток разом. Для
+   * групп в этом же файле с самого начала сделано иначе: на каждую свой,
+   * и они хранятся списком. Группы работали, метки вешали приложение.
+   *
+   * Карта держит слушателей слабыми ссылками, поэтому список обязателен:
+   * без него они соберутся сборщиком мусора и нажатия тихо перестанут
+   * работать.
+   */
+  final List<_ItemTap> _taps = [];
   late final _Clusters _clusters = _Clusters(
     _clusterIcon,
     _onClusterTap,
@@ -83,7 +96,6 @@ class _MapScreenState extends State<MapScreen> {
   /// Во сколько раз уменьшать картинку флажка. Она нарисована под экран с
   /// тройной плотностью, то есть ширина плашки там 120 точек.
   double _scale = 1.0;
-  late final _ItemTap _itemTap = _ItemTap(_openItem);
 
   Timer? _debounce;
   bool _loading = false;
@@ -363,6 +375,7 @@ class _MapScreenState extends State<MapScreen> {
 
     points.clear();
     _shown.clear();
+    _taps.clear();
 
     // Человек подвинул карту: показанное объявление могло уехать за край,
     // гасим окно.
@@ -449,7 +462,11 @@ class _MapScreenState extends State<MapScreen> {
       // карточку нельзя, карта держит объекты по-своему.
       _shown[identityHashCode(mark)] = item;
       mark.userData = identityHashCode(mark);
-      mark.addTapListener(_itemTap);
+
+      final tap = _ItemTap(_openItem);
+
+      _taps.add(tap);
+      mark.addTapListener(tap);
     }
 
     // Без этого вызова ни метки, ни группы не нарисуются: так устроена
@@ -857,6 +874,8 @@ class _MapScreenState extends State<MapScreen> {
 
   /// Нажали на метку: показываем, что это, и предлагаем открыть.
   bool _openItem(Object? userData) {
+    log.w('КАРТА: нажали на метку $userData');
+
     final item = userData is int ? _shown[userData] : null;
 
     if (item == null || !mounted) return false;
