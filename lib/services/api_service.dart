@@ -1899,6 +1899,15 @@ class ApiService {
     int? catalogId,
     String? query,
     String? token,
+
+    /*
+     * Сколько точек просить (правка 30.11.2026).
+     *
+     * Сервер отдаёт до пятисот, но столько на экране телефона не нужно:
+     * они всё равно склеиваются в группы, зато карта тратит на них силы
+     * при каждом движении пальца. Две сотни рисуются легко.
+     */
+    int limit = 200,
   }) async {
     try {
       final params = <String, String>{
@@ -1907,6 +1916,7 @@ class ApiService {
         'east': east.toString(),
         'west': west.toString(),
         'kind': kind,
+        'limit': limit.toString(),
         if (categoryId != null) 'category_id': categoryId.toString(),
         if (catalogId != null) 'catalog_id': catalogId.toString(),
         if (query != null && query.trim().isNotEmpty) 'q': query.trim(),

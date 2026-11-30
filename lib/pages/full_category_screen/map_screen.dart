@@ -9,6 +9,7 @@ import 'package:flutter/foundation.dart' show Factory;
 import 'package:flutter/gestures.dart';
 import 'package:flutter/material.dart';
 import 'package:lidle/constants.dart';
+import 'package:lidle/core/logger.dart';
 import 'package:lidle/models/home_models.dart' as home;
 import 'package:lidle/models/map_item.dart';
 import 'package:lidle/models/map_point.dart';
@@ -258,14 +259,31 @@ class _MapScreenState extends State<MapScreen> {
     // Ждём, пока человек перестанет возить пальцем. Без этой паузы одно
     // движение карты даёт десяток запросов подряд.
     _debounce?.cancel();
-    _debounce = Timer(const Duration(milliseconds: 400), _load);
+    _debounce = Timer(const Duration(milliseconds: 500), _load);
   }
+
+  /*
+   * НОМЕР ЗАГРУЗКИ (правка 30.11.2026).
+   *
+   * Человек водит карту пальцем, и каждая остановка запускает запрос. Пока
+   * он идёт, приходит следующий, и два обработчика начинают одновременно
+   * чистить и заполнять одну и ту же коллекцию меток. Нативная часть карты
+   * такого не прощает: приложение встаёт колом и его убивает система, без
+   * единой ошибки в журнале.
+   *
+   * Поэтому у каждой загрузки свой номер. Пока она ждала ответ сервера,
+   * мог начаться новый заход, и тогда старая тихо уходит: её точки уже
+   * никому не нужны.
+   */
+  int _loadId = 0;
 
   Future<void> _load() async {
     final map = _map;
     final points = _points;
 
     if (map == null || points == null || !mounted) return;
+
+    final myId = ++_loadId;
 
     final region = map.visibleRegion;
 
@@ -307,7 +325,9 @@ class _MapScreenState extends State<MapScreen> {
       query: widget.query,
     );
 
-    if (!mounted) return;
+    if (!mounted || myId != _loadId) return;
+
+    log.w('КАРТА: пришло точек ${items.length}, рисую');
 
     /*
      * ПЕРВОЕ ОТКРЫТИЕ: ПОДЪЕЗЖАЕМ ТУДА, ГДЕ ЕСТЬ ОБЪЯВЛЕНИЯ.
@@ -362,9 +382,12 @@ class _MapScreenState extends State<MapScreen> {
     _flag ??= await PriceFlag.price();
     _group ??= await PriceFlag.group();
 
-    if (!mounted) return;
+    if (!mounted || myId != _loadId) return;
 
     final flag = _flag;
+
+    // Порог подобран на глаз: сотня подписей рисуется легко.
+    final withPrice = items.length <= 120;
 
     for (final item in items) {
       final mark = points.addPlacemarkWithImage(
@@ -379,16 +402,29 @@ class _MapScreenState extends State<MapScreen> {
         ),
       );
 
-      // Цена подписью поверх плашки, как число у группы.
-      mark.setTextWithStyle(
-        const ymk.TextStyle(
-          size: 13,
-          color: Color(0xFFFFFFFF),
-          outlineWidth: 0,
-          placement: ymk.TextStylePlacement.Center,
-        ),
-        text: PriceFlag.short(item.price),
-      );
+      /*
+       * ЦЕНА ПОДПИСЬЮ, НО НЕ ВСЕГДА (правка 30.11.2026).
+       *
+       * Подпись на метке карта раскладывает сама, следя, чтобы соседние
+       * не налезали друг на друга. На сотне меток это незаметно, на
+       * пятистах карта начинает думать над каждым кадром и перестаёт
+       * успевать за пальцем.
+       *
+       * Когда точек много, цену не пишем: на таком масштабе они всё
+       * равно склеены в группы, и читать там нечего. Стоит приблизить,
+       * точек становится меньше, и цены появляются.
+       */
+      if (withPrice) {
+        mark.setTextWithStyle(
+          const ymk.TextStyle(
+            size: 13,
+            color: Color(0xFFFFFFFF),
+            outlineWidth: 0,
+            placement: ymk.TextStylePlacement.Center,
+          ),
+          text: PriceFlag.short(item.price),
+        );
+      }
 
       // Чем метка является, храним у себя по её коду: класть сюда саму
       // карточку нельзя, карта держит объекты по-своему.
@@ -416,7 +452,11 @@ class _MapScreenState extends State<MapScreen> {
      * Было 24, под узкую каплю. Флажок с ценой втрое шире, и на прежнем
      * радиусе соседние плашки налезали друг на друга и перекрывали цены.
      */
+    log.w('КАРТА: метки поставлены, склеиваю');
+
     points.clusterPlacemarks(clusterRadius: 58, minZoom: 12);
+
+    log.w('КАРТА: готово');
 
     setState(() {
       _loading = false;
