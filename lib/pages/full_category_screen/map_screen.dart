@@ -781,9 +781,40 @@ class _MapScreenState extends State<MapScreen> {
             mainAxisSize: MainAxisSize.min,
             crossAxisAlignment: CrossAxisAlignment.start,
             children: [
+              /*
+               * СНИМОК (задача 95, 30.11.2026).
+               *
+               * Просьба заказчика: по нажатию на флажок показывать не
+               * только цену, но и фотографию с заголовком, как в ленте.
+               * Человек смотрит несколько вариантов подряд, не выходя с
+               * карты, и по снимку сразу понимает, стоит ли открывать.
+               *
+               * Снимок уменьшенный, его присылает та же ручка точек.
+               * Нет снимка, блока нет совсем: серый прямоугольник с
+               * перечёркнутой картинкой ничего не добавляет.
+               */
+              if (item.image != null) ...[
+                ClipRRect(
+                  borderRadius: BorderRadius.circular(10),
+                  child: Image.network(
+                    item.image!,
+                    width: double.infinity,
+                    height: 170,
+                    fit: BoxFit.cover,
+                    errorBuilder: (_, __, ___) => const SizedBox.shrink(),
+                  ),
+                ),
+                const SizedBox(height: 12),
+              ],
               Text(
                 item.name.isEmpty ? 'Без названия' : item.name,
-                style: const TextStyle(color: textPrimary, fontSize: 16),
+                style: const TextStyle(
+                  color: textPrimary,
+                  fontSize: 16,
+                  fontWeight: FontWeight.w600,
+                ),
+                maxLines: 2,
+                overflow: TextOverflow.ellipsis,
               ),
               const SizedBox(height: 6),
               Text(

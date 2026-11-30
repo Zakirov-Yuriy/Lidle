@@ -16,6 +16,7 @@ class MapItem {
     required this.lon,
     required this.name,
     required this.price,
+    this.image,
   });
 
   /// `advert` или `product`: по нему экран решает, куда вести по нажатию.
@@ -26,6 +27,10 @@ class MapItem {
   final double lon;
   final String name;
   final String price;
+
+  /// Уменьшенный снимок для карточки, которая выезжает по нажатию на
+  /// метку (задача 95, 30.11.2026). Пусто, если снимка нет вовсе.
+  final String? image;
 
   bool get isProduct => type == 'product';
 
@@ -44,6 +49,9 @@ class MapItem {
       lon: lon,
       name: (raw['name'] ?? '').toString(),
       price: (raw['price'] ?? '').toString(),
+      image: (raw['image'] as String?)?.trim().isNotEmpty == true
+          ? (raw['image'] as String).trim()
+          : null,
     );
   }
 }
