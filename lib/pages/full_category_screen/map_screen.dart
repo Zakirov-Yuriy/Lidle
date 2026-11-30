@@ -76,17 +76,15 @@ class _MapScreenState extends State<MapScreen> {
   late final _MapWatch _watch = _MapWatch(_onCameraStopped);
 
   /*
-   * У КАЖДОЙ МЕТКИ СВОЙ СЛУШАТЕЛЬ НАЖАТИЯ (правка 30.11.2026).
+   * ОДИН СЛУШАТЕЛЬ НАЖАТИЯ НА ВСЕ МЕТКИ.
    *
-   * Раньше один и тот же объект вешался на все двести меток разом. Для
-   * групп в этом же файле с самого начала сделано иначе: на каждую свой,
-   * и они хранятся списком. Группы работали, метки вешали приложение.
-   *
-   * Карта держит слушателей слабыми ссылками, поэтому список обязателен:
-   * без него они соберутся сборщиком мусора и нажатия тихо перестанут
-   * работать.
+   * Я менял это на свой слушатель для каждой метки, когда искал причину
+   * зависания, и зря: так было и в той версии, где нажатие работало.
+   * Возвращаю как было, лишних отличий от рабочего состояния быть не
+   * должно.
    */
-  final List<_ItemTap> _taps = [];
+  late final _ItemTap _itemTap = _ItemTap(_openItem);
+
   late final _Clusters _clusters = _Clusters(
     _clusterIcon,
     _onClusterTap,
@@ -362,7 +360,6 @@ class _MapScreenState extends State<MapScreen> {
 
     points.clear();
     _shown.clear();
-    _taps.clear();
 
     /*
      * ФЛАЖКИ С ЦЕНОЙ (задача 95, 30.11.2026).
@@ -445,11 +442,7 @@ class _MapScreenState extends State<MapScreen> {
       // карточку нельзя, карта держит объекты по-своему.
       _shown[identityHashCode(mark)] = item;
       mark.userData = identityHashCode(mark);
-
-      final tap = _ItemTap(_openItem);
-
-      _taps.add(tap);
-      mark.addTapListener(tap);
+      mark.addTapListener(_itemTap);
     }
 
     // Без этого вызова ни метки, ни группы не нарисуются: так устроена
@@ -916,133 +909,124 @@ class _MapScreenState extends State<MapScreen> {
 
     return Material(
       color: Colors.transparent,
-      child: GestureDetector(
-        onTap: () {
-          close();
-          _goTo(item);
-        },
-        child: Container(
-            width: 230,
-            decoration: BoxDecoration(
-              color: formBackground,
-              borderRadius: BorderRadius.circular(12),
-              boxShadow: const [
-                BoxShadow(
-                  color: Color(0x66000000),
-                  blurRadius: 12,
-                  offset: Offset(0, 4),
+      child: SizedBox(
+        width: 230,
+        child: Stack(
+          children: [
+            GestureDetector(
+              onTap: () {
+                close();
+                _goTo(item);
+              },
+              child: Container(
+                decoration: BoxDecoration(
+                  color: formBackground,
+                  borderRadius: BorderRadius.circular(12),
+                  boxShadow: const [
+                    BoxShadow(
+                      color: Color(0x66000000),
+                      blurRadius: 12,
+                      offset: Offset(0, 4),
+                    ),
+                  ],
                 ),
-              ],
-            ),
-            child: Column(
-              mainAxisSize: MainAxisSize.min,
-              crossAxisAlignment: CrossAxisAlignment.start,
-              children: [
-                Stack(
+                child: Column(
+                  mainAxisSize: MainAxisSize.min,
+                  crossAxisAlignment: CrossAxisAlignment.start,
                   children: [
                     if (item.image != null)
                       ClipRRect(
                         borderRadius: const BorderRadius.vertical(
                           top: Radius.circular(12),
                         ),
-                        child: Image.network(
-                          item.image!,
-                          width: 230,
-                          height: 140,
-                          fit: BoxFit.cover,
-                          // Временно: по этой строке видно, дошло ли дело
-                          // до самого снимка.
-                          frameBuilder: (_, child, frame, __) {
-                            if (frame != null) log.w('КАРТА: снимок на месте');
-
-                            return child;
-                          },
-                          errorBuilder: (_, __, ___) => const SizedBox.shrink(),
-                        ),
+                        child: _Photo(item.image!),
                       ),
-
-                    // Крестик: окно закрывается, карта остаётся на месте.
-                    Positioned(
-                      top: 6,
-                      right: 6,
-                      child: GestureDetector(
-                        onTap: close,
-                        child: Container(
-                          padding: const EdgeInsets.all(5),
-                          decoration: BoxDecoration(
-                            color: Colors.black.withValues(alpha: 0.55),
-                            shape: BoxShape.circle,
+                    Padding(
+                      padding: const EdgeInsets.fromLTRB(12, 10, 12, 12),
+                      child: Column(
+                        mainAxisSize: MainAxisSize.min,
+                        crossAxisAlignment: CrossAxisAlignment.start,
+                        children: [
+                          Text(
+                            item.name.isEmpty ? 'Без названия' : item.name,
+                            style: const TextStyle(
+                              color: textPrimary,
+                              fontSize: 14,
+                              height: 1.3,
+                            ),
+                            maxLines: 2,
+                            overflow: TextOverflow.ellipsis,
                           ),
-                          child: const Icon(
-                            Icons.close,
-                            size: 15,
-                            color: Colors.white,
+                          const SizedBox(height: 6),
+                          Text(
+                            PriceFlag.short(item.price),
+                            style: const TextStyle(
+                              color: textPrimary,
+                              fontSize: 16,
+                              fontWeight: FontWeight.w700,
+                            ),
                           ),
-                        ),
+                          if (item.date.isNotEmpty) ...[
+                            const SizedBox(height: 6),
+                            Text(
+                              item.date,
+                              style: const TextStyle(
+                                color: textMuted,
+                                fontSize: 12,
+                              ),
+                            ),
+                          ],
+                          const SizedBox(height: 10),
+                          Row(
+                            children: [
+                              Text(
+                                item.isProduct
+                                    ? 'Открыть товар'
+                                    : 'Открыть объявление',
+                                style: const TextStyle(
+                                  color: accentColor,
+                                  fontSize: 13,
+                                  fontWeight: FontWeight.w600,
+                                ),
+                              ),
+                              const SizedBox(width: 4),
+                              const Icon(
+                                Icons.chevron_right,
+                                size: 18,
+                                color: accentColor,
+                              ),
+                            ],
+                          ),
+                        ],
                       ),
                     ),
                   ],
                 ),
-                Padding(
-                  padding: const EdgeInsets.fromLTRB(12, 10, 12, 12),
-                  child: Column(
-                    mainAxisSize: MainAxisSize.min,
-                    crossAxisAlignment: CrossAxisAlignment.start,
-                    children: [
-                      Text(
-                        item.name.isEmpty ? 'Без названия' : item.name,
-                        style: const TextStyle(
-                          color: textPrimary,
-                          fontSize: 14,
-                          height: 1.3,
-                        ),
-                        maxLines: 2,
-                        overflow: TextOverflow.ellipsis,
-                      ),
-                      const SizedBox(height: 6),
-                      Text(
-                        PriceFlag.short(item.price),
-                        style: const TextStyle(
-                          color: textPrimary,
-                          fontSize: 16,
-                          fontWeight: FontWeight.w700,
-                        ),
-                      ),
-                      if (item.date.isNotEmpty) ...[
-                        const SizedBox(height: 6),
-                        Text(
-                          item.date,
-                          style: const TextStyle(
-                            color: textMuted,
-                            fontSize: 12,
-                          ),
-                        ),
-                      ],
-                      const SizedBox(height: 10),
-                      Row(
-                        children: [
-                          Text(
-                            item.isProduct ? 'Открыть товар' : 'Открыть объявление',
-                            style: const TextStyle(
-                              color: accentColor,
-                              fontSize: 13,
-                              fontWeight: FontWeight.w600,
-                            ),
-                          ),
-                          const SizedBox(width: 4),
-                          const Icon(
-                            Icons.chevron_right,
-                            size: 18,
-                            color: accentColor,
-                          ),
-                        ],
-                      ),
-                    ],
+              ),
+            ),
+
+            // Крестик: окно закрывается, карта остаётся на месте.
+            Positioned(
+              top: 6,
+              right: 6,
+              child: GestureDetector(
+                onTap: close,
+                child: Container(
+                  padding: const EdgeInsets.all(5),
+                  decoration: BoxDecoration(
+                    color: Colors.black.withValues(alpha: 0.55),
+                    shape: BoxShape.circle,
+                  ),
+                  child: const Icon(
+                    Icons.close,
+                    size: 15,
+                    color: Colors.white,
                   ),
                 ),
-              ],
+              ),
             ),
-          ),
+          ],
+        ),
       ),
     );
   }
@@ -1094,6 +1078,62 @@ class _MapScreenState extends State<MapScreen> {
 
 
   ymk_image.ImageProvider _clusterIcon() => _flagIcon();
+}
+
+/// Снимок в окне объявления, который появляется не сразу.
+///
+/// ЗАЧЕМ ЗАДЕРЖКА (проверка 30.11.2026). Окно у нас встаёт поверх нативной
+/// карты, и подозрение теперь на сам снимок: на него карта отдаёт в работу
+/// новую картинку в тот же миг, когда рисует окно. Поэтому окно сначала
+/// появляется с описанием, а снимок встаёт в него через полсекунды, и в
+/// журнале обе эти минуты видно отдельными строками.
+///
+/// Если приложение дойдёт до строки «ставлю снимок» и встанет, виноват
+/// именно он, и это последнее место, где оно может встать.
+class _Photo extends StatefulWidget {
+  const _Photo(this.url);
+
+  final String url;
+
+  @override
+  State<_Photo> createState() => _PhotoState();
+}
+
+class _PhotoState extends State<_Photo> {
+  bool _show = false;
+
+  @override
+  void initState() {
+    super.initState();
+
+    Future<void>.delayed(const Duration(milliseconds: 500), () {
+      if (!mounted) return;
+
+      log.w('КАРТА: ставлю снимок');
+
+      setState(() => _show = true);
+    });
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    if (!_show) {
+      return const SizedBox(width: 230, height: 140);
+    }
+
+    return Image.network(
+      widget.url,
+      width: 230,
+      height: 140,
+      fit: BoxFit.cover,
+      frameBuilder: (_, child, frame, __) {
+        if (frame != null) log.w('КАРТА: снимок на месте');
+
+        return child;
+      },
+      errorBuilder: (_, __, ___) => const SizedBox(width: 230, height: 140),
+    );
+  }
 }
 
 /// Слушатель движения камеры: нас интересует только остановка.
