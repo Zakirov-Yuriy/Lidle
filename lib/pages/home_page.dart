@@ -39,6 +39,7 @@ import 'package:lidle/services/token_service.dart';
 import 'package:lidle/services/wishlist_service.dart';
 import 'package:lidle/widgets/components/custom_error_snackbar.dart';
 import 'package:lidle/pages/full_category_screen/seller_profile_screen.dart';
+import 'package:lidle/widgets/map/map_preview_card.dart';
 
 /// `HomePage` - это StatefulWidget, который отображает главную страницу
 /// приложения с использованием Bloc для управления состоянием.
@@ -457,6 +458,20 @@ class _HomePageState extends State<HomePage>
                                         listingsState,
                                         authState,
                                       ),
+
+                                      /*
+                                       * Карта объявлений (задача 100,
+                                       * 03.12.2026).
+                                       *
+                                       * Стоит между разделами и лентой:
+                                       * человек сначала видит, ЧТО есть
+                                       * рядом, и только потом листает
+                                       * список. Поиск с этого же экрана
+                                       * сужает карту, пустой показывает
+                                       * всю площадку.
+                                       */
+                                      MapPreviewCard(query: _searchQuery),
+
                                       _buildLatestSection(
                                         listingsState,
                                         authState,
