@@ -9,6 +9,7 @@ import 'package:flutter/material.dart';
 import 'package:lidle/constants.dart';
 import 'package:lidle/core/logger.dart';
 import 'package:lidle/models/map_item.dart';
+import 'package:lidle/services/selected_city_service.dart';
 import 'package:lidle/pages/full_category_screen/map_screen.dart';
 import 'package:lidle/services/api_service.dart';
 import 'package:lidle/services/map_service.dart';
@@ -56,9 +57,17 @@ class _MapPreviewCardState extends State<MapPreviewCard> {
 
   double _scale = 1;
 
-  /// Сколько объявлений нашли. Ноль значит, что подпись не показываем:
+  /// Сколько меток нарисовали. Ноль значит, что подпись не показываем:
   /// пустая карта с надписью «0 объявлений» выглядит как поломка.
   int _found = 0;
+
+  /// Сколько объявлений в кадре НА САМОМ ДЕЛЕ: меток сервер отдаёт до
+  /// потолка, и подпись должна говорить про объявления, а не про метки.
+  int? _total;
+
+  /// Кадр собран вокруг города или региона человека. От этого зависит,
+  /// можно ли писать «рядом»: при сброшенном городе рядом не с чем.
+  bool _vokrugMesta = false;
 
   bool _loading = false;
 
@@ -119,19 +128,24 @@ class _MapPreviewCardState extends State<MapPreviewCard> {
     return Column(
       crossAxisAlignment: CrossAxisAlignment.start,
       children: [
+        /*
+         * Поля и отступ ровно как у заголовка «Самое новое» (правка
+         * 04.12.2026): по бокам 12, под заголовком 10. Иначе блок стоит в
+         * ленте с другими полями и выглядит чужим.
+         */
         const Padding(
-          padding: EdgeInsets.fromLTRB(16, 16, 16, 10),
+          padding: EdgeInsets.fromLTRB(12, 10, 12, 10),
           child: Text(
             'Объявления на карте',
             style: TextStyle(
-              color: Colors.white,
-              fontSize: 17,
-              fontWeight: FontWeight.w700,
+              color: textPrimary,
+              fontSize: 18,
+              fontWeight: FontWeight.w600,
             ),
           ),
         ),
         Padding(
-          padding: const EdgeInsets.symmetric(horizontal: 16),
+          padding: const EdgeInsets.symmetric(horizontal: 12),
           child: GestureDetector(
             behavior: HitTestBehavior.opaque,
             onTap: _open,
@@ -204,14 +218,24 @@ class _MapPreviewCardState extends State<MapPreviewCard> {
   }
 
   /// Подпись в углу карты: что на ней сейчас.
+  ///
+  /// «РЯДОМ» ТОЛЬКО КОГДА ЕСТЬ С ЧЕМ РЯДОМ (правка 04.12.2026). Человек
+  /// сбросил город, карта показывает всю площадку, а подпись всё равно
+  /// говорила «400 объявлений рядом». Рядом с чем, если города нет.
+  ///
+  /// Число тоже настоящее, а не количество нарисованных меток: их
+  /// сервер отдаёт до потолка, и «400» значило «потолок», а не «столько
+  /// объявлений».
   String? get _podpis {
-    if (_loading) return 'Ищем, что рядом...';
+    if (_loading) return 'Смотрим, что есть на карте...';
 
-    if (_found <= 0) return null;
+    final total = _total ?? _found;
 
-    return _query.isEmpty
-        ? '$_found объявлений рядом'
-        : '$_query: $_found объявлений';
+    if (total <= 0) return null;
+
+    if (_query.isNotEmpty) return '$_query: $total';
+
+    return _vokrugMesta ? 'Рядом: $total' : 'На карте: $total';
   }
 
   /// Открыть большую карту с тем же запросом.
@@ -257,17 +281,32 @@ class _MapPreviewCardState extends State<MapPreviewCard> {
 
     setState(() => _loading = true);
 
-    List<MapItem> items;
+    /*
+     * КАДР БЕРЁМ ПО ВЫБРАННОМУ МЕСТУ (правка 04.12.2026).
+     *
+     * Раньше точки спрашивались по всему шару, и карта в ленте у человека
+     * с выбранными Кузьминками открывалась на Мариуполе: объявлений там
+     * больше всего, и в потолок попадали именно они. Теперь, как и на
+     * большой карте, сначала смотрим, что человек выбрал.
+     *
+     * Сброшенный город значит «покажи всё»: тогда шар и остаётся.
+     */
+    final ramka = await _ramka();
+
+    if (!mounted || myId != _loadId) return;
+
+    MapPointsResult result;
 
     try {
-      items = await ApiService.mapPoints(
-        north: 85,
-        south: -85,
-        east: 180,
-        west: -180,
+      result = await ApiService.mapPointsResult(
+        north: ramka.north,
+        south: ramka.south,
+        east: ramka.east,
+        west: ramka.west,
         kind: 'all',
         query: query.isEmpty ? null : query,
         limit: _limit,
+        withTotal: true,
       );
     } catch (e) {
       log.e('Карта в ленте: точки не пришли: $e');
@@ -280,6 +319,8 @@ class _MapPreviewCardState extends State<MapPreviewCard> {
     }
 
     if (!mounted || myId != _loadId) return;
+
+    final items = result.items;
 
     _scale = MediaQuery.of(context).devicePixelRatio / 3;
 
@@ -301,21 +342,85 @@ class _MapPreviewCardState extends State<MapPreviewCard> {
     // Без этого вызова ни метки, ни группы не нарисуются.
     points.clusterPlacemarks(clusterRadius: 58, minZoom: 12);
 
-    _fit(map, items);
+    _fit(map, items, ramka);
 
     setState(() {
       _loading = false;
       _found = items.length;
+      _total = result.total;
       _drawnFor = query;
     });
+  }
+
+  /// Кадр, по которому спрашиваем точки: вокруг выбранного места или весь шар.
+  Future<_Ramka> _ramka() async {
+    final place = SelectedCityService();
+
+    /*
+     * Та же развилка, что на большом экране карты: `cityId` это город,
+     * выбранный в шапке, `mapCityId` это город из профиля, когда человек
+     * ничего не выбирал. Нажал «Сбросить» значит города нет совсем.
+     */
+    final cityId = place.isAllRegions || place.feedAllRegions
+        ? place.cityId
+        : place.mapCityId;
+
+    if (cityId != null) {
+      final city = await ApiService.geoResolve(cityId: cityId);
+
+      if (city != null) {
+        _vokrugMesta = true;
+
+        // Примерно шестьдесят километров в каждую сторону: город с
+        // ближними окрестностями.
+        return _Ramka.vokrug(city.lat, city.lon, 0.6, 1.0);
+      }
+    }
+
+    final regionId = place.regionId;
+
+    if (regionId != null) {
+      final region = await ApiService.geoResolve(regionId: regionId);
+
+      if (region != null) {
+        _vokrugMesta = true;
+
+        return _Ramka.vokrug(region.lat, region.lon, 2.2, 3.4);
+      }
+    }
+
+    _vokrugMesta = false;
+
+    return const _Ramka(north: 85, south: -85, east: 180, west: -180);
   }
 
   /// Подводит камеру так, чтобы точки попали в кадр.
   ///
   /// Считаем по основной массе: одно объявление на другом конце страны
   /// иначе уводит камеру в космос, и человек видит глобус вместо города.
-  void _fit(ymk.Map map, List<MapItem> items) {
-    if (items.isEmpty) return;
+  void _fit(ymk.Map map, List<MapItem> items, _Ramka ramka) {
+    /*
+     * ПУСТО, НО МЕСТО ИЗВЕСТНО. Человек выбрал город, а объявлений там
+     * нет: показываем сам город, иначе в ленте остался бы глобус и
+     * выглядело бы это как поломка карты.
+     */
+    if (items.isEmpty) {
+      final lat = ramka.centerLat;
+      final lon = ramka.centerLon;
+
+      if (lat != null && lon != null) {
+        map.move(
+          ymk.CameraPosition(
+            ymk.Point(latitude: lat, longitude: lon),
+            zoom: 10.5,
+            azimuth: 0.0,
+            tilt: 0.0,
+          ),
+        );
+      }
+
+      return;
+    }
 
     final core = _core(items);
 
@@ -415,4 +520,37 @@ class _PreviewClusters extends ymk.ClusterListener {
       text: cluster.size > 99 ? '99+' : '${cluster.size}',
     );
   }
+}
+
+/// Прямоугольник, по которому спрашиваем точки.
+class _Ramka {
+  const _Ramka({
+    required this.north,
+    required this.south,
+    required this.east,
+    required this.west,
+    this.centerLat,
+    this.centerLon,
+  });
+
+  /// Кадр вокруг точки с запасом в градусах по широте и долготе.
+  factory _Ramka.vokrug(double lat, double lon, double latSpan, double lonSpan) {
+    return _Ramka(
+      north: (lat + latSpan).clamp(-85.0, 85.0),
+      south: (lat - latSpan).clamp(-85.0, 85.0),
+      east: (lon + lonSpan).clamp(-180.0, 180.0),
+      west: (lon - lonSpan).clamp(-180.0, 180.0),
+      centerLat: lat,
+      centerLon: lon,
+    );
+  }
+
+  final double north;
+  final double south;
+  final double east;
+  final double west;
+
+  /// Середина выбранного места. Пусто, когда кадр это весь шар.
+  final double? centerLat;
+  final double? centerLon;
 }

@@ -9,6 +9,8 @@ import 'package:flutter/foundation.dart' show Factory;
 import 'package:flutter/gestures.dart';
 import 'package:flutter/material.dart';
 import 'package:lidle/constants.dart';
+import 'package:lidle/core/logger.dart';
+import 'package:lidle/models/catalog_category_model.dart' show SimpleCatalog;
 import 'package:lidle/models/home_models.dart' as home;
 import 'package:lidle/models/map_item.dart';
 import 'package:lidle/models/map_point.dart';
@@ -97,6 +99,23 @@ class _MapScreenState extends State<MapScreen> {
   Timer? _debounce;
   bool _loading = false;
 
+  /*
+   * ПОИСК И РАЗДЕЛЫ ПРЯМО НА КАРТЕ (задача 100, 04.12.2026).
+   *
+   * Раньше карта показывала ровно то, с чем её открыли, и поменять это
+   * можно было только вернувшись назад. Теперь запрос и раздел живут в
+   * состоянии экрана: строка поиска и полоса разделов сверху меняют их,
+   * и карта перерисовывается на месте.
+   */
+  late String? _query = widget.query;
+  late int? _catalogId = widget.catalogId;
+
+  late final TextEditingController _search =
+      TextEditingController(text: widget.query ?? '');
+
+  /// Разделы для полосы переключателей. Пусто, пока не приехали.
+  List<SimpleCatalog> _catalogs = const [];
+
   /// Первая загрузка на этом экране: после неё камера один раз подъезжает
   /// к найденным объявлениям.
   bool _firstLoad = true;
@@ -127,10 +146,37 @@ class _MapScreenState extends State<MapScreen> {
   void initState() {
     super.initState();
     MapService.mapShown();
+    _loadCatalogs();
+  }
+
+  /// Разделы для полосы переключателей.
+  ///
+  /// Не приехали, значит полосы просто нет: карта от этого работать не
+  /// перестаёт, а пустая полоса выглядела бы поломкой.
+  Future<void> _loadCatalogs() async {
+    try {
+      final response = await ApiService.getCatalogs();
+
+      if (!mounted) return;
+
+      setState(() => _catalogs = response.data);
+    } catch (e) {
+      log.d('Карта: разделы для полосы не пришли: $e');
+    }
+  }
+
+  /// Поменяли запрос или раздел: перерисовываем карту и подводим камеру
+  /// заново, иначе человек остаётся смотреть на пустой кадр, когда то,
+  /// что он выбрал, находится в другом месте.
+  void _refilter() {
+    _debounce?.cancel();
+    _firstLoad = true;
+    _load();
   }
 
   @override
   void dispose() {
+    _search.dispose();
     _debounce?.cancel();
     _map?.removeCameraListener(_watch);
     MapService.mapHidden();
@@ -182,20 +228,41 @@ class _MapScreenState extends State<MapScreen> {
         children: [
           Positioned.fill(child: _mapView),
 
-          // Возврат тем же значком, что и на карте объявления.
-          SafeArea(
-            child: Align(
-              alignment: Alignment.topLeft,
-              child: Padding(
-                padding: const EdgeInsets.all(12),
-                child: GestureDetector(
+          // Возврат, поиск и разделы одной полосой сверху.
+          _verh(),
+
+          // Надпись: одна на все случаи.
+          _note(),
+        ],
+      ),
+    );
+  }
+
+  /// Полоса сверху: возврат, строка поиска и разделы.
+  ///
+  /// ЗАЧЕМ ПОИСК ПРЯМО ЗДЕСЬ. Человек приходит на карту посмотреть, что
+  /// есть рядом, и первое, что он хочет, это сузить: не всё подряд, а
+  /// квартиры. Возвращаться на главную ради этого он не станет.
+  ///
+  /// ПОИСК ПО ВВОДУ С КЛАВИАТУРЫ, А НЕ ПО КАЖДОМУ СИМВОЛУ. Карта тяжелее
+  /// списка: каждая перерисовка это запрос и пересборка меток.
+  Widget _verh() {
+    return SafeArea(
+      child: Column(
+        mainAxisSize: MainAxisSize.min,
+        children: [
+          Padding(
+            padding: const EdgeInsets.fromLTRB(12, 12, 12, 0),
+            child: Row(
+              children: [
+                GestureDetector(
                   behavior: HitTestBehavior.opaque,
                   onTap: () => Navigator.of(context).maybePop(),
                   child: Container(
-                    padding: const EdgeInsets.all(8),
+                    padding: const EdgeInsets.all(10),
                     decoration: BoxDecoration(
-                      color: Colors.black.withValues(alpha: 0.55),
-                      borderRadius: BorderRadius.circular(8),
+                      color: Colors.black.withValues(alpha: 0.6),
+                      borderRadius: BorderRadius.circular(10),
                     ),
                     child: const Icon(
                       Icons.arrow_back,
@@ -204,13 +271,139 @@ class _MapScreenState extends State<MapScreen> {
                     ),
                   ),
                 ),
-              ),
+                const SizedBox(width: 8),
+                Expanded(
+                  child: Container(
+                    height: 40,
+                    padding: const EdgeInsets.symmetric(horizontal: 12),
+                    decoration: BoxDecoration(
+                      color: Colors.black.withValues(alpha: 0.6),
+                      borderRadius: BorderRadius.circular(10),
+                    ),
+                    child: Row(
+                      children: [
+                        const Icon(Icons.search, size: 18, color: Colors.white70),
+                        const SizedBox(width: 8),
+                        Expanded(
+                          child: TextField(
+                            controller: _search,
+                            textInputAction: TextInputAction.search,
+                            style: const TextStyle(
+                              color: Colors.white,
+                              fontSize: 14,
+                            ),
+                            decoration: const InputDecoration(
+                              isDense: true,
+                              border: InputBorder.none,
+                              hintText: 'Поиск по карте',
+                              hintStyle: TextStyle(
+                                color: Colors.white54,
+                                fontSize: 14,
+                              ),
+                            ),
+                            onSubmitted: (value) {
+                              final text = value.trim();
+
+                              setState(() => _query = text.isEmpty ? null : text);
+                              _refilter();
+                            },
+                          ),
+                        ),
+                        if ((_query ?? '').isNotEmpty)
+                          GestureDetector(
+                            behavior: HitTestBehavior.opaque,
+                            onTap: () {
+                              _search.clear();
+                              setState(() => _query = null);
+                              _refilter();
+                            },
+                            child: const Padding(
+                              padding: EdgeInsets.only(left: 6),
+                              child: Icon(
+                                Icons.close,
+                                size: 18,
+                                color: Colors.white70,
+                              ),
+                            ),
+                          ),
+                      ],
+                    ),
+                  ),
+                ),
+              ],
             ),
           ),
 
-          // Надпись сверху: одна на все случаи.
-          _note(),
+          if (_catalogs.isNotEmpty) _razdely(),
         ],
+      ),
+    );
+  }
+
+  /// Полоса разделов: нажал «Недвижимость», на карте остались только она.
+  ///
+  /// КАТАЛОГ, А НЕ КАТЕГОРИЯ. В руках у полосы верхний уровень дерева, и
+  /// ручка точек умеет отбирать по нему целиком, со всеми вложенными.
+  Widget _razdely() {
+    return SizedBox(
+      height: 44,
+      child: ListView.separated(
+        scrollDirection: Axis.horizontal,
+        padding: const EdgeInsets.fromLTRB(12, 8, 12, 0),
+        itemCount: _catalogs.length + 1,
+        separatorBuilder: (_, __) => const SizedBox(width: 8),
+        itemBuilder: (context, index) {
+          if (index == 0) {
+            return _chip(
+              'Все объявления',
+              _catalogId == null,
+              () {
+                if (_catalogId == null) return;
+
+                setState(() => _catalogId = null);
+                _refilter();
+              },
+            );
+          }
+
+          final catalog = _catalogs[index - 1];
+
+          return _chip(
+            catalog.name,
+            _catalogId == catalog.id,
+            () {
+              if (_catalogId == catalog.id) return;
+
+              setState(() => _catalogId = catalog.id);
+              _refilter();
+            },
+          );
+        },
+      ),
+    );
+  }
+
+  Widget _chip(String text, bool selected, VoidCallback onTap) {
+    return GestureDetector(
+      behavior: HitTestBehavior.opaque,
+      onTap: onTap,
+      child: Container(
+        alignment: Alignment.center,
+        padding: const EdgeInsets.symmetric(horizontal: 14),
+        decoration: BoxDecoration(
+          color: selected
+              ? activeIconColor.withValues(alpha: 0.9)
+              : Colors.black.withValues(alpha: 0.6),
+          borderRadius: BorderRadius.circular(999),
+        ),
+        child: Text(
+          text,
+          style: TextStyle(
+            color: Colors.white,
+            fontSize: 12,
+            fontWeight: selected ? FontWeight.w700 : FontWeight.w500,
+          ),
+        ),
       ),
     );
   }
@@ -230,7 +423,12 @@ class _MapScreenState extends State<MapScreen> {
       child: Align(
         alignment: Alignment.topCenter,
         child: Container(
-          margin: const EdgeInsets.only(top: 16),
+          /*
+           * Под полосой поиска и разделов (правка 04.12.2026): раньше
+           * надпись стояла у самого верха, а теперь там строка поиска, и
+           * они налезали друг на друга.
+           */
+          margin: EdgeInsets.only(top: _catalogs.isEmpty ? 68 : 112),
           padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 8),
           decoration: BoxDecoration(
             color: Colors.black.withValues(alpha: 0.55),
@@ -327,8 +525,8 @@ class _MapScreenState extends State<MapScreen> {
       west: west,
       kind: widget.kind,
       categoryId: widget.categoryId,
-      catalogId: widget.catalogId,
-      query: widget.query,
+      catalogId: _catalogId,
+      query: _query,
     );
 
     if (!mounted || myId != _loadId) return;
@@ -610,8 +808,8 @@ class _MapScreenState extends State<MapScreen> {
       west: (place.lon - lonSpan).clamp(-180.0, 180.0),
       kind: widget.kind,
       categoryId: widget.categoryId,
-      catalogId: widget.catalogId,
-      query: widget.query,
+      catalogId: _catalogId,
+      query: _query,
     );
 
     if (!mounted) return;

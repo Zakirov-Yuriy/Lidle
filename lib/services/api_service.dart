@@ -1930,9 +1930,52 @@ class ApiService {
      * при каждом движении пальца. Две сотни рисуются легко.
      */
     int limit = 200,
+
+    /*
+     * Сколько объявлений там НА САМОМ ДЕЛЕ (задача 100, 04.12.2026).
+     *
+     * Точек сервер отдаёт до потолка, и подпись «400 объявлений» под
+     * картой в ленте означала число нарисованных меток, а не число
+     * объявлений. Просим настоящее количество отдельно: это два счётных
+     * запроса на сервере, и большой карте при каждом движении пальца они
+     * не нужны.
+     */
+    bool withTotal = false,
+  }) async {
+    final result = await mapPointsResult(
+      north: north,
+      south: south,
+      east: east,
+      west: west,
+      kind: kind,
+      categoryId: categoryId,
+      catalogId: catalogId,
+      query: query,
+      token: token,
+      limit: limit,
+      withTotal: withTotal,
+    );
+
+    return result.items;
+  }
+
+  /// То же, что `mapPoints`, но вместе с настоящим количеством.
+  static Future<MapPointsResult> mapPointsResult({
+    required double north,
+    required double south,
+    required double east,
+    required double west,
+    String kind = 'all',
+    int? categoryId,
+    int? catalogId,
+    String? query,
+    String? token,
+    int limit = 200,
+    bool withTotal = false,
   }) async {
     try {
       final params = <String, String>{
+        if (withTotal) 'with_total': '1',
         'north': north.toString(),
         'south': south.toString(),
         'east': east.toString(),
@@ -1955,10 +1998,16 @@ class ApiService {
       if (data is! List) {
         log.w('Карта: сервер ответил без списка точек: $response');
 
-        return const [];
+        return const MapPointsResult(items: [], total: null);
       }
 
-      return data.map(MapItem.fromJson).whereType<MapItem>().toList();
+      final items = data.map(MapItem.fromJson).whereType<MapItem>().toList();
+      final total = response['total'];
+
+      return MapPointsResult(
+        items: items,
+        total: total is num ? total.toInt() : null,
+      );
     } catch (e) {
       /*
        * ОШИБКУ ПИШЕМ, А НЕ ПРЯЧЕМ. Сначала здесь стоял молчаливый возврат
@@ -1968,7 +2017,7 @@ class ApiService {
        */
       log.e('Карта: запрос точек не удался: $e');
 
-      return const [];
+      return const MapPointsResult(items: [], total: null);
     }
   }
 
