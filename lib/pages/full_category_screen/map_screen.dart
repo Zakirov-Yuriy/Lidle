@@ -10,7 +10,7 @@ import 'package:flutter/gestures.dart';
 import 'package:flutter/material.dart';
 import 'package:lidle/constants.dart';
 import 'package:lidle/core/logger.dart';
-import 'package:lidle/models/catalog_category_model.dart' show SimpleCatalog;
+import 'package:lidle/models/catalog_model.dart' show Catalog;
 import 'package:lidle/models/home_models.dart' as home;
 import 'package:lidle/models/map_item.dart';
 import 'package:lidle/models/map_point.dart';
@@ -114,7 +114,7 @@ class _MapScreenState extends State<MapScreen> {
       TextEditingController(text: widget.query ?? '');
 
   /// Разделы для полосы переключателей. Пусто, пока не приехали.
-  List<SimpleCatalog> _catalogs = const [];
+  List<Catalog> _catalogs = const [];
 
   /// Первая загрузка на этом экране: после неё камера один раз подъезжает
   /// к найденным объявлениям.
