@@ -1959,6 +1959,27 @@ class ApiService {
     return result.items;
   }
 
+  /// Номера разделов, в которых объявления на самом деле есть.
+  ///
+  /// ЗАЧЕМ. Полоса переключателей над картой строилась по всем каталогам
+  /// площадки, и в ней висели разделы без единого объявления: человек
+  /// нажимал и получал пустую карту. Пустой список значит, что ответа нет
+  /// и полосу надо строить как раньше, по всем разделам.
+  static Future<List<int>> mapCatalogs({String? token}) async {
+    try {
+      final response = await get('/geo/map-catalogs', token: token);
+      final data = response['data'];
+
+      if (data is! List) return const [];
+
+      return data.whereType<num>().map((e) => e.toInt()).toList();
+    } catch (e) {
+      log.w('Карта: разделы с объявлениями не пришли: $e');
+
+      return const [];
+    }
+  }
+
   /// То же, что `mapPoints`, но вместе с настоящим количеством.
   static Future<MapPointsResult> mapPointsResult({
     required double north,

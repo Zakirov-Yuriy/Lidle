@@ -10,7 +10,7 @@ import 'package:flutter/gestures.dart';
 import 'package:flutter/material.dart';
 import 'package:lidle/constants.dart';
 import 'package:lidle/core/logger.dart';
-import 'package:lidle/models/catalog_model.dart' show Catalog;
+import 'package:lidle/models/catalog_model.dart' as catalog_models show Catalog, CatalogsResponse;
 import 'package:lidle/models/home_models.dart' as home;
 import 'package:lidle/models/map_item.dart';
 import 'package:lidle/models/map_point.dart';
@@ -114,7 +114,7 @@ class _MapScreenState extends State<MapScreen> {
       TextEditingController(text: widget.query ?? '');
 
   /// Разделы для полосы переключателей. Пусто, пока не приехали.
-  List<Catalog> _catalogs = const [];
+  List<catalog_models.Catalog> _catalogs = const [];
 
   /// Первая загрузка на этом экране: после неё камера один раз подъезжает
   /// к найденным объявлениям.
@@ -155,11 +155,32 @@ class _MapScreenState extends State<MapScreen> {
   /// перестаёт, а пустая полоса выглядела бы поломкой.
   Future<void> _loadCatalogs() async {
     try {
-      final response = await ApiService.getCatalogs();
+      /*
+       * ТОЛЬКО ТЕ РАЗДЕЛЫ, ГДЕ ЕСТЬ ОБЪЯВЛЕНИЯ (правка 04.12.2026).
+       *
+       * Полоса строилась по всем каталогам площадки, и в ней висели
+       * «Афиша» и «Животные», где нет ни одного объявления. Человек
+       * нажимает и получает пустую карту, то есть мы сами предложили ему
+       * тупик.
+       *
+       * Сервер отдаёт номера разделов, в которых что-то есть. Не ответил,
+       * значит показываем все: полоса без разделов хуже полосы с лишними.
+       */
+      final results = await Future.wait([
+        ApiService.getCatalogs(),
+        ApiService.mapCatalogs(),
+      ]);
 
       if (!mounted) return;
 
-      setState(() => _catalogs = response.data);
+      final all = (results[0] as catalog_models.CatalogsResponse).data;
+      final suschestvuyut = results[1] as List<int>;
+
+      final spisok = suschestvuyut.isEmpty
+          ? all
+          : all.where((c) => suschestvuyut.contains(c.id)).toList();
+
+      setState(() => _catalogs = spisok);
     } catch (e) {
       log.d('Карта: разделы для полосы не пришли: $e');
     }

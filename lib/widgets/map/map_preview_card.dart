@@ -57,19 +57,8 @@ class _MapPreviewCardState extends State<MapPreviewCard> {
 
   double _scale = 1;
 
-  /// Сколько меток нарисовали. Ноль значит, что подпись не показываем:
-  /// пустая карта с надписью «0 объявлений» выглядит как поломка.
-  int _found = 0;
-
-  /// Сколько объявлений в кадре НА САМОМ ДЕЛЕ: меток сервер отдаёт до
-  /// потолка, и подпись должна говорить про объявления, а не про метки.
-  int? _total;
-
-  /// Кадр собран вокруг города или региона человека. От этого зависит,
-  /// можно ли писать «рядом»: при сброшенном городе рядом не с чем.
-  bool _vokrugMesta = false;
-
-  bool _loading = false;
+  /// Точки ещё ни разу не приезжали: на месте карты стоит скелетон.
+  bool _pervayaZagruzka = true;
 
   /// Запрос, по которому карта нарисована сейчас. По нему понимаем, что
   /// человек изменил поиск и карту надо перерисовать.
@@ -129,12 +118,14 @@ class _MapPreviewCardState extends State<MapPreviewCard> {
       crossAxisAlignment: CrossAxisAlignment.start,
       children: [
         /*
-         * Поля и отступ ровно как у заголовка «Самое новое» (правка
-         * 04.12.2026): по бокам 12, под заголовком 10. Иначе блок стоит в
-         * ленте с другими полями и выглядит чужим.
+         * Поля как у ленты, отступы вполовину меньше (правка 04.12.2026).
+         *
+         * По бокам 12, как у «Самого нового», а сверху и снизу по пять:
+         * блок с картой и так заметный, лишний воздух вокруг заголовка
+         * только растягивал экран.
          */
         const Padding(
-          padding: EdgeInsets.fromLTRB(12, 10, 12, 10),
+          padding: EdgeInsets.fromLTRB(12, 5, 12, 5),
           child: Text(
             'Объявления на карте',
             style: TextStyle(
@@ -162,30 +153,21 @@ class _MapPreviewCardState extends State<MapPreviewCard> {
                      */
                     Positioned.fill(child: IgnorePointer(child: _mapView)),
 
-                    if (_podpis != null)
-                      Positioned(
-                        left: 10,
-                        bottom: 10,
-                        child: Container(
-                          padding: const EdgeInsets.symmetric(
-                            horizontal: 11,
-                            vertical: 7,
-                          ),
-                          decoration: BoxDecoration(
-                            color: Colors.black.withValues(alpha: 0.6),
-                            borderRadius: BorderRadius.circular(10),
-                          ),
-                          child: Text(
-                            _podpis!,
-                            style: const TextStyle(
-                              color: Colors.white,
-                              fontSize: 12,
-                            ),
-                          ),
-                        ),
+                    /*
+                     * СКЕЛЕТОН, ПОКА ТОЧКИ НЕ ПРИЕХАЛИ (правка 04.12.2026).
+                     *
+                     * Лента на обновлении вся уходит в скелетон, и только
+                     * карта оставалась живой: сначала пустой серой, потом
+                     * рывком с метками. Теперь место карты ведёт себя как
+                     * остальные блоки.
+                     */
+                    if (_pervayaZagruzka)
+                      Positioned.fill(
+                        child: Container(color: secondaryBackground),
                       ),
 
-                    Positioned(
+                    if (!_pervayaZagruzka)
+                      Positioned(
                       right: 10,
                       bottom: 10,
                       child: Container(
@@ -215,27 +197,6 @@ class _MapPreviewCardState extends State<MapPreviewCard> {
         ),
       ],
     );
-  }
-
-  /// Подпись в углу карты: что на ней сейчас.
-  ///
-  /// «РЯДОМ» ТОЛЬКО КОГДА ЕСТЬ С ЧЕМ РЯДОМ (правка 04.12.2026). Человек
-  /// сбросил город, карта показывает всю площадку, а подпись всё равно
-  /// говорила «400 объявлений рядом». Рядом с чем, если города нет.
-  ///
-  /// Число тоже настоящее, а не количество нарисованных меток: их
-  /// сервер отдаёт до потолка, и «400» значило «потолок», а не «столько
-  /// объявлений».
-  String? get _podpis {
-    if (_loading) return 'Смотрим, что есть на карте...';
-
-    final total = _total ?? _found;
-
-    if (total <= 0) return null;
-
-    if (_query.isNotEmpty) return '$_query: $total';
-
-    return _vokrugMesta ? 'Рядом: $total' : 'На карте: $total';
   }
 
   /// Открыть большую карту с тем же запросом.
@@ -279,8 +240,6 @@ class _MapPreviewCardState extends State<MapPreviewCard> {
     final myId = ++_loadId;
     final query = _query;
 
-    setState(() => _loading = true);
-
     /*
      * КАДР БЕРЁМ ПО ВЫБРАННОМУ МЕСТУ (правка 04.12.2026).
      *
@@ -306,14 +265,15 @@ class _MapPreviewCardState extends State<MapPreviewCard> {
         kind: 'all',
         query: query.isEmpty ? null : query,
         limit: _limit,
-        withTotal: true,
       );
     } catch (e) {
       log.e('Карта в ленте: точки не пришли: $e');
 
       if (!mounted || myId != _loadId) return;
 
-      setState(() => _loading = false);
+      // Скелетон снимаем и при неудаче: иначе на его месте навсегда
+      // остался бы серый прямоугольник.
+      setState(() => _pervayaZagruzka = false);
 
       return;
     }
@@ -345,9 +305,7 @@ class _MapPreviewCardState extends State<MapPreviewCard> {
     _fit(map, items, ramka);
 
     setState(() {
-      _loading = false;
-      _found = items.length;
-      _total = result.total;
+      _pervayaZagruzka = false;
       _drawnFor = query;
     });
   }
@@ -369,8 +327,6 @@ class _MapPreviewCardState extends State<MapPreviewCard> {
       final city = await ApiService.geoResolve(cityId: cityId);
 
       if (city != null) {
-        _vokrugMesta = true;
-
         // Примерно шестьдесят километров в каждую сторону: город с
         // ближними окрестностями.
         return _Ramka.vokrug(city.lat, city.lon, 0.6, 1.0);
@@ -383,13 +339,9 @@ class _MapPreviewCardState extends State<MapPreviewCard> {
       final region = await ApiService.geoResolve(regionId: regionId);
 
       if (region != null) {
-        _vokrugMesta = true;
-
         return _Ramka.vokrug(region.lat, region.lon, 2.2, 3.4);
       }
     }
-
-    _vokrugMesta = false;
 
     return const _Ramka(north: 85, south: -85, east: 180, west: -180);
   }
