@@ -335,6 +335,25 @@ class ListingsBloc extends Bloc<ListingsEvent, ListingsState> {
             _cachedAllListings = listings;
             _cachedCategories = categories;
 
+            /*
+             * ГОРОД ЛЕНТЫ ИЗ КЕША (задача 100, 04.12.2026).
+             *
+             * Он лежит рядом со списком, и без него первая отрисовка шла
+             * без подписи «Сначала показываем ваш город», а карта
+             * открывалась по всей площадке вместо города человека.
+             */
+            final cityName = cachedListings['feedCityName'];
+            final cityId = cachedListings['feedCityId'];
+
+            if (cityName is String && cityName.trim().isNotEmpty) {
+              _feedCityName = cityName;
+
+              SelectedCityService().setHomeCity(
+                cityId is num ? cityId.toInt() : null,
+                cityName,
+              );
+            }
+
             emit(
               ListingsLoaded(
                 listings: listings,
@@ -1872,6 +1891,17 @@ class ListingsBloc extends Bloc<ListingsEvent, ListingsState> {
               'currentPage': 1,
               'totalPages': (finalSortedListings.length / 50).ceil(),
               'itemsPerPage': 50,
+
+              /*
+               * ГОРОД ЛЕНТЫ ТОЖЕ В КЕШ (задача 100, 04.12.2026).
+               *
+               * Без него при запуске лента поднималась из кеша, а подпись
+               * «Сначала показываем ваш город» не появлялась до первого
+               * похода на сервер: имя города жило только в памяти блока.
+               * Этот же город нужен карте, иначе она открывалась не там.
+               */
+              'feedCityName': _feedCityName,
+              'feedCityId': SelectedCityService().homeCityId,
             },
             persist: true,
           );
@@ -1919,6 +1949,10 @@ class ListingsBloc extends Bloc<ListingsEvent, ListingsState> {
               'currentPage': 1,
               'totalPages': totalPages,
               'itemsPerPage': itemsPerPage,
+
+              // Город ленты: см. пояснение выше.
+              'feedCityName': _feedCityName,
+              'feedCityId': SelectedCityService().homeCityId,
             },
             persist: true,
           );
