@@ -361,9 +361,21 @@ class _HomePageState extends State<HomePage>
                                   );
                                   return;
                                 }
-                                await Navigator.pushNamed(
+                                /*
+                                 * Поисковое слово уезжает в фильтры
+                                 * (задача 100, 04.12.2026): человек искал
+                                 * «квартиры», значит раздел подставится
+                                 * сам, а не будет спрошен заново.
+                                 */
+                                await Navigator.push(
                                   context,
-                                  FiltersScreen.routeName,
+                                  MaterialPageRoute(
+                                    builder: (_) => FiltersScreen(
+                                      query: _searchQuery.trim().isEmpty
+                                          ? null
+                                          : _searchQuery.trim(),
+                                    ),
+                                  ),
                                 );
                               },
                               onMenuPressed: () {

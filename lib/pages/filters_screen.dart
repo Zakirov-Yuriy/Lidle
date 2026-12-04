@@ -1,13 +1,27 @@
 import 'package:flutter/material.dart';
+import 'package:flutter_bloc/flutter_bloc.dart';
+import 'package:lidle/blocs/listings/listings_bloc.dart';
+import 'package:lidle/blocs/listings/listings_event.dart';
 import 'package:lidle/constants.dart';
+import 'package:lidle/core/logger.dart';
+import 'package:lidle/models/catalog_model.dart' as catalog_models;
+import 'package:lidle/pages/full_category_screen/map_screen.dart';
 import 'package:lidle/widgets/dialogs/cities_filter_dialog.dart';
 import 'package:lidle/pages/full_category_screen/full_category_screen.dart';
+import 'package:lidle/services/api_service.dart';
 import 'package:lidle/services/selected_city_service.dart';
 
 class FiltersScreen extends StatefulWidget {
   static const routeName = '/filters';
 
-  const FiltersScreen({super.key});
+  const FiltersScreen({super.key, this.query});
+
+  /// Что человек набрал в строке поиска на главной.
+  ///
+  /// ЗАЧЕМ. Экран фильтров открывается прямо из этой строки, и если
+  /// человек искал «квартиры», раздел «Недвижимость» должен подставиться
+  /// сам: заставлять его выбирать то, что он уже написал, незачем.
+  final String? query;
 
   @override
   State<FiltersScreen> createState() => _FiltersScreenState();
@@ -31,6 +45,11 @@ class _FiltersScreenState extends State<FiltersScreen> {
 
   Set<String> _selectedCity = {_cityPlaceholder};
   Set<String> _selectedCategories = {}; // «Выберите категорию»
+
+  /// Номер выбранного раздела. Нужен карте: по названию она ничего найти
+  /// не может, а раньше тут оставалось только название.
+  int? _catalogId;
+  int? _categoryId;
   DateSort? _dateSort = DateSort.newest;
   PriceSort? _priceSort;
   AccountKind _account = AccountKind.all; // 👈 По умолчанию кнопка "Все" нажата
@@ -53,6 +72,63 @@ class _FiltersScreenState extends State<FiltersScreen> {
       _selectedCity = {};
     } else if (place.name.trim().isNotEmpty) {
       _selectedCity = {place.name.trim()};
+    } else {
+      /*
+       * ГОРОД ИЗ ПРОФИЛЯ ТОЖЕ (правка 04.12.2026).
+       *
+       * Человек мог не выбирать город руками: тогда в выборе пусто, а
+       * лента всё равно идёт по городу из профиля, с подписью «Сначала
+       * показываем ваш город». Экран фильтров при этом открывался с
+       * «Выберете город», то есть врал.
+       */
+      final svoy = SelectedCityService().homeCityName;
+
+      if (svoy.trim().isNotEmpty) {
+        _selectedCity = {svoy.trim()};
+      }
+    }
+
+    _podskazatRazdel();
+  }
+
+  /*
+   * РАЗДЕЛ ПО ПОИСКОВОМУ СЛОВУ (задача 100, 04.12.2026).
+   *
+   * Искал «квартиры» значит, скорее всего, ему нужна недвижимость.
+   * Угадывать по словарю слов мы не стали: спрашиваем сервер, в каких
+   * разделах по этому слову вообще что-то есть, и берём первый, то есть
+   * тот, где таких объявлений больше всего.
+   *
+   * Ничего не искал, значит раздел не подставляем: пусть выбирает сам.
+   */
+  Future<void> _podskazatRazdel() async {
+    final q = (widget.query ?? '').trim();
+
+    if (q.isEmpty) return;
+
+    try {
+      final ids = await ApiService.mapCatalogs(q: q);
+
+      if (!mounted || ids.isEmpty) return;
+
+      final response = await ApiService.getCatalogs();
+
+      if (!mounted) return;
+
+      final catalog = response.data.cast<catalog_models.Catalog?>().firstWhere(
+            (c) => c != null && c.id == ids.first,
+            orElse: () => null,
+          );
+
+      if (catalog == null || !mounted) return;
+
+      setState(() {
+        _catalogId = catalog.id;
+        _selectedCategories = {catalog.name};
+        _showCategoryError = false;
+      });
+    } catch (e) {
+      log.d('Фильтры: раздел по запросу не подобрался: $e');
     }
   }
 
@@ -64,6 +140,8 @@ class _FiltersScreenState extends State<FiltersScreen> {
       // город» значило бы показывать одно, а искать другое.
       _selectedCity = {};
       _selectedCategories = {};
+      _categoryId = null;
+      _catalogId = null;
       _dateSort = DateSort.newest;
       _priceSort = null;
       _account = AccountKind.all; // 👈 При сбросе тоже выбираем "Все"
@@ -77,19 +155,70 @@ class _FiltersScreenState extends State<FiltersScreen> {
     SelectedCityService().setAllRegions(isFromFiltersScreen: true);
   }
 
+  /*
+   * «ПОКАЗАТЬ» ТЕПЕРЬ ПОКАЗЫВАЕТ (задача 100, 04.12.2026).
+   *
+   * До этой правки кнопка просто закрывала экран: в коде на её месте
+   * стояло «TODO: применить фильтры». То есть человек выбирал раздел,
+   * сортировку и тип продавца, нажимал, и не происходило ровно ничего.
+   *
+   * Теперь выбранное уходит в два места сразу. Лента на главной получает
+   * раздел и поисковое слово, чтобы после возврата список совпадал с
+   * картой. А поверх открывается карта с теми же фильтрами, включая
+   * сортировку и «частное лицо или бизнес», которых лента пока не умеет.
+   *
+   * КАТЕГОРИЯ БОЛЬШЕ НЕ ОБЯЗАТЕЛЬНА. Раньше без неё экран не закрывался
+   * вовсе, хотя «покажи всё, что рядом» это нормальный запрос.
+   */
   void _submit() async {
-    // 🔴 Проверяем валидность категории
-    if (_selectedCategories.isEmpty) {
-      setState(() {
-        _showCategoryError = true;
-      });
-      return;  // Не закрываем экран пока не выбрана категория
+    final query = (widget.query ?? '').trim();
+
+    // Лента: раздел и слово. Сортировку и тип продавца выдача пока не
+    // принимает, поэтому в ленту уходит то, что она понимает.
+    final bloc = context.read<ListingsBloc>();
+
+    if (_categoryId != null) {
+      bloc.add(FilterListingsByCategoryEvent(categoryId: '$_categoryId'));
+    } else if (query.isNotEmpty) {
+      bloc.add(SearchListingsEvent(query: query));
     }
 
-    // Место уже сохранено диалогом выбора: здесь дублировать его названием
-    // не нужно, иначе номер города потеряется.
-    // TODO: Вернуть выбранные фильтры на предыдущий экран или применить их
-    Navigator.maybePop(context);
+    final navigator = Navigator.of(context);
+
+    navigator.pop();
+
+    await navigator.push(
+      MaterialPageRoute(
+        builder: (_) => MapScreen(
+          query: query.isEmpty ? null : query,
+          categoryId: _categoryId,
+          catalogId: _categoryId == null ? _catalogId : null,
+          seller: switch (_account) {
+            AccountKind.private => 'private',
+            AccountKind.business => 'business',
+            AccountKind.all => null,
+          },
+          sort: _sortKey(),
+          title: _selectedCategories.isEmpty
+              ? 'Объявления на карте'
+              : _selectedCategories.first,
+        ),
+      ),
+    );
+  }
+
+  /// Порядок для карты: цена важнее даты, если выбрана и она.
+  ///
+  /// На экране это два отдельных ряда кнопок, и выбрать можно оба. На
+  /// карте порядок решает не вид списка, а то, какие объявления попадут в
+  /// кадр при потолке, поэтому берём одно.
+  String? _sortKey() {
+    if (_priceSort == PriceSort.expensive) return 'price_desc';
+    if (_priceSort == PriceSort.cheap) return 'price_asc';
+    if (_dateSort == DateSort.oldest) return 'oldest';
+    if (_dateSort == DateSort.newest) return 'newest';
+
+    return null;
   }
 
   @override
@@ -255,9 +384,15 @@ class _FiltersScreenState extends State<FiltersScreen> {
                               preSelectedCity: hasCity ? selectedCity : null,
                               onCategorySelected: (categoryName, categoryId) {
                                 // После выбора категории и подкатегории,
-                                // вернёмся с выбранной категорией
+                                // вернёмся с выбранной категорией.
+                                //
+                                // НОМЕР ТОЖЕ ЗАПОМИНАЕМ (04.12.2026): по
+                                // одному названию карта ничего найти не
+                                // может, а раньше номер здесь терялся.
                                 setState(() {
                                   _selectedCategories = {categoryName};
+                                  _categoryId = categoryId;
+                                  _catalogId = null;
                                   _showCategoryError = false;
                                 });
                               },

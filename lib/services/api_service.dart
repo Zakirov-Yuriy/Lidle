@@ -1941,6 +1941,12 @@ class ApiService {
      * не нужны.
      */
     bool withTotal = false,
+
+    /// Кто продаёт: `private` или `business`. Отбор делает сервер.
+    String? seller,
+
+    /// Порядок выборки: `newest`, `oldest`, `price_desc`, `price_asc`.
+    String? sort,
   }) async {
     final result = await mapPointsResult(
       north: north,
@@ -1954,6 +1960,8 @@ class ApiService {
       token: token,
       limit: limit,
       withTotal: withTotal,
+      seller: seller,
+      sort: sort,
     );
 
     return result.items;
@@ -1965,9 +1973,13 @@ class ApiService {
   /// площадки, и в ней висели разделы без единого объявления: человек
   /// нажимал и получал пустую карту. Пустой список значит, что ответа нет
   /// и полосу надо строить как раньше, по всем разделам.
-  static Future<List<int>> mapCatalogs({String? token}) async {
+  static Future<List<int>> mapCatalogs({String? q, String? token}) async {
     try {
-      final response = await get('/geo/map-catalogs', token: token);
+      final suffix = q != null && q.trim().isNotEmpty
+          ? '?q=${Uri.encodeQueryComponent(q.trim())}'
+          : '';
+
+      final response = await get('/geo/map-catalogs$suffix', token: token);
       final data = response['data'];
 
       if (data is! List) return const [];
@@ -1993,10 +2005,14 @@ class ApiService {
     String? token,
     int limit = 200,
     bool withTotal = false,
+    String? seller,
+    String? sort,
   }) async {
     try {
       final params = <String, String>{
         if (withTotal) 'with_total': '1',
+        if (seller != null && seller.isNotEmpty) 'seller': seller,
+        if (sort != null && sort.isNotEmpty) 'sort': sort,
         'north': north.toString(),
         'south': south.toString(),
         'east': east.toString(),

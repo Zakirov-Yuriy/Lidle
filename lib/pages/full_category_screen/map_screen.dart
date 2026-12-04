@@ -47,6 +47,8 @@ class MapScreen extends StatefulWidget {
     this.catalogId,
     this.query,
     this.kind = 'all',
+    this.seller,
+    this.sort,
     this.title = 'На карте',
   });
 
@@ -62,6 +64,19 @@ class MapScreen extends StatefulWidget {
 
   /// `adverts`, `products` или `all`.
   final String kind;
+
+  /// Кто продаёт: `private` или `business`. Пусто значит без разницы.
+  ///
+  /// Приходит с экрана фильтров. У нас это не поле пользователя, а
+  /// характеристика объявления «Частное лицо / Бизнес», отбор делает
+  /// сервер.
+  final String? seller;
+
+  /// Порядок выборки: `newest`, `oldest`, `price_desc`, `price_asc`.
+  ///
+  /// На карте он решает не вид списка, а КАКИЕ объявления попадут в кадр,
+  /// когда их больше потолка.
+  final String? sort;
 
   final String title;
 
@@ -548,6 +563,8 @@ class _MapScreenState extends State<MapScreen> {
       categoryId: widget.categoryId,
       catalogId: _catalogId,
       query: _query,
+      seller: widget.seller,
+      sort: widget.sort,
     );
 
     if (!mounted || myId != _loadId) return;
@@ -831,6 +848,8 @@ class _MapScreenState extends State<MapScreen> {
       categoryId: widget.categoryId,
       catalogId: _catalogId,
       query: _query,
+      seller: widget.seller,
+      sort: widget.sort,
     );
 
     if (!mounted) return;
