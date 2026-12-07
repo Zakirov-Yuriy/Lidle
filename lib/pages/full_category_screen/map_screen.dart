@@ -756,9 +756,9 @@ class _MapScreenState extends State<MapScreen> {
        * Метка магазина идёт в свой слой, мимо группировки: иначе она
        * слипается с объявлениями и пропадает внутри красного числа.
        */
-      final kuda = item.isShop ? _shops : points;
+      final shops = _shops;
 
-      if (kuda == null) continue;
+      if (item.isShop && shops == null) continue;
 
       /*
        * БЕЗ ЦЕНЫ СТАВИМ КАПЛЮ, А НЕ ПУСТУЮ ПЛАШКУ (задача 104, 07.12.2026).
@@ -788,12 +788,20 @@ class _MapScreenState extends State<MapScreen> {
 
       final cena = podpis == 'Без цены' ? null : podpis;
 
-      final mark = kuda.addPlacemarkWithImage(
-        ymk.Point(latitude: item.lat, longitude: item.lon),
-        cena == null
-            ? _pinIcon()
-            : _flagFor(cena, magazin: item.isShop),
-      );
+      /*
+       * ДВА РАЗНЫХ ВЫЗОВА, А НЕ ОДНА ПЕРЕМЕННАЯ НА ОБЕ КОЛЛЕКЦИИ: у
+       * коллекции с группировкой и у обычной общий родитель, но метода
+       * постановки метки у него нет, и сборка на этом падает.
+       */
+      final tochka = ymk.Point(latitude: item.lat, longitude: item.lon);
+
+      final kartinka = cena == null
+          ? _pinIcon()
+          : _flagFor(cena, magazin: item.isShop);
+
+      final mark = item.isShop
+          ? shops!.addPlacemarkWithImage(tochka, kartinka)
+          : points.addPlacemarkWithImage(tochka, kartinka);
 
       mark.setIconStyle(
         ymk.IconStyle(
