@@ -803,9 +803,17 @@ class _MapScreenState extends State<MapScreen> {
           ? shops!.addPlacemarkWithImage(tochka, kartinka)
           : points.addPlacemarkWithImage(tochka, kartinka);
 
+      /*
+       * МЕТКУ МАГАЗИНА ПОДНИМАЕМ НАД ТОЧКОЙ (задача 102, 07.12.2026).
+       *
+       * Магазин стоит там же, где его товары и соседние объявления, и
+       * зелёная плашка ложилась прямо на красную: на экране это читалось
+       * как одна каша из двух цветов. Поднимаем её на высоту плашки,
+       * остриё при этом смотрит в ту же точку.
+       */
       mark.setIconStyle(
         ymk.IconStyle(
-          anchor: const math.Point(0.5, 1.0),
+          anchor: math.Point(0.5, item.isShop ? 2.05 : 1.0),
           // Картинка нарисована под плотный экран: уменьшаем или
           // увеличиваем её под плотность этого.
           scale: _scale,
@@ -820,9 +828,10 @@ class _MapScreenState extends State<MapScreen> {
        */
       if (cena != null) {
         mark.setTextWithStyle(
-          const ymk.TextStyle(
-            size: 13,
-            color: Color(0xFFFFFFFF),
+          ymk.TextStyle(
+            // У магазина подпись мельче: имя длиннее числа.
+            size: item.isShop ? _razmerImeni : 13.0,
+            color: const Color(0xFFFFFFFF),
             outlineWidth: 0,
             placement: ymk.TextStylePlacement.Center,
           ),
@@ -1788,8 +1797,13 @@ class _MapScreenState extends State<MapScreen> {
   /// широкая, буква посередине, и девять знаков бывают разной длины.
   /// Теперь подпись меряется так же, как её нарисует карта, и плашка
   /// берётся первая, в которую она помещается с полями.
-  ymk_image.ImageProvider _flagFor(String text, {bool magazin = false}) =>
-      _asset('map_${magazin ? 'shop' : 'flag'}_w${_shirinaPlashki(text)}.png');
+  ymk_image.ImageProvider _flagFor(String text, {bool magazin = false}) => _asset(
+        'map_${magazin ? 'shop' : 'flag'}_w${_shirinaPlashki(text, magazin: magazin)}.png',
+      );
+
+  /// Подпись на метке магазина мельче, чем цена: имя длиннее числа, а
+  /// плашка шире 132 точек не бывает.
+  static const double _razmerImeni = 11;
 
   /// Короткое имя магазина для метки.
   ///
@@ -1800,12 +1814,17 @@ class _MapScreenState extends State<MapScreen> {
 
     if (chistoe.isEmpty) return 'Магазин';
 
-    return chistoe.length <= 16 ? chistoe : '${chistoe.substring(0, 15)}…';
+    return chistoe.length <= 14 ? chistoe : '${chistoe.substring(0, 13)}…';
   }
 
   /// Какая плашка возьмётся под эту подпись, в логических точках.
-  int _shirinaPlashki(String text) {
-    final nuzhno = _shirinaTeksta(text) + _polya;
+  ///
+  /// ЗАПАС ДЕСЯТЬ ПРОЦЕНТОВ. Меряем мы шрифтом приложения, а рисует
+  /// подпись сама карта, своим: буквы у неё выходят чуть шире, и без
+  /// запаса «Проверочная точ…» вылезало за края плашки.
+  int _shirinaPlashki(String text, {bool magazin = false}) {
+    final razmer = magazin ? _razmerImeni : 13.0;
+    final nuzhno = _shirinaTeksta(text, razmer) * 1.1 + _polya;
 
     for (final w in _shiriny) {
       if (nuzhno <= w) return w;
@@ -1820,12 +1839,12 @@ class _MapScreenState extends State<MapScreen> {
   /// разных среди них десятки.
   final Map<String, double> _shirinyTeksta = {};
 
-  double _shirinaTeksta(String text) {
-    return _shirinyTeksta[text] ??= (() {
+  double _shirinaTeksta(String text, double razmer) {
+    return _shirinyTeksta['$razmer|$text'] ??= (() {
       final painter = TextPainter(
         text: TextSpan(
           text: text,
-          style: const TextStyle(fontSize: 13, fontWeight: FontWeight.w500),
+          style: TextStyle(fontSize: razmer, fontWeight: FontWeight.w500),
         ),
         textDirection: TextDirection.ltr,
       )..layout();
