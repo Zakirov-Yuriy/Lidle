@@ -162,6 +162,10 @@ class _MapScreenState extends State<MapScreen> {
   /// Что сейчас показано на карте. По нажатию на метку ищем здесь.
   final Map<int, MapItem> _shown = {};
 
+  /// Последние приехавшие точки: по ним возвращаем метки, когда
+  /// схлопывается веер, не дёргая сервер заново.
+  List<MapItem> _poslednie = const [];
+
   /*
    * ВЕЕР: МЕТКИ, РАЗЛЕТЕВШИЕСЯ ИЗ ОДНОЙ ТОЧКИ (задача 104, 07.12.2026).
    *
@@ -639,9 +643,35 @@ class _MapScreenState extends State<MapScreen> {
       return;
     }
 
+    _zakrytVeer(vernut: false);
+    _narisovatMetki(items);
+
+    setState(() {
+      _loading = false;
+      _found = total;
+      _narisovano = items.length;
+    });
+  }
+
+
+
+
+  /*
+   * ОТРИСОВКА МЕТОК ОТДЕЛЬНЫМ МЕТОДОМ (правка 07.12.2026).
+   *
+   * Нужна не только после загрузки: когда схлопывается веер, метки надо
+   * вернуть на место, и ходить за ними на сервер ради этого незачем.
+   */
+  void _narisovatMetki(List<MapItem> items) {
+    final points = _points;
+
+    if (points == null || !mounted) return;
+
+    _poslednie = items;
+
     points.clear();
     _shown.clear();
-    _zakrytVeer();
+
 
     /*
      * ФЛАЖКИ С ЦЕНОЙ (задача 95, 30.11.2026).
@@ -797,14 +827,8 @@ class _MapScreenState extends State<MapScreen> {
      */
     points.clusterPlacemarks(clusterRadius: 72, minZoom: 21);
 
-    setState(() {
-      _loading = false;
-      _found = total;
-      _narisovano = items.length;
-    });
+
   }
-
-
 
   /// Куда смотреть при открытии карты.
   ///
@@ -1149,6 +1173,21 @@ class _MapScreenState extends State<MapScreen> {
 
       veer.clear();
 
+      /*
+       * НА ВРЕМЯ ВЕЕРА УБИРАЕМ ОСТАЛЬНЫЕ МЕТКИ (правка 07.12.2026).
+       *
+       * Веер развёл свои плашки между собой, но вокруг стоят метки
+       * соседних объявлений, и разлетевшаяся цена ложилась прямо на
+       * чужую: Анна прислала экран, где «2,6 млн ₽» наехало на
+       * «3,3 млн ₽». Разводить веер ещё шире бессмысленно, рядом всегда
+       * может оказаться чужая метка.
+       *
+       * Поэтому на время разлёта на карте остаётся только то, что человек
+       * раскрыл. Так же делает Авито. Метки возвращаются, как только он
+       * двинет карту или раскроет другую группу.
+       */
+      _points?.clear();
+
       final lat = items.map((i) => i.lat).reduce((a, b) => a + b) / items.length;
       final lon = items.map((i) => i.lon).reduce((a, b) => a + b) / items.length;
 
@@ -1254,11 +1293,17 @@ class _MapScreenState extends State<MapScreen> {
 
   /// Схлопнуть веер: человек поехал дальше, и метки не у своих домов
   /// только мешают.
-  void _zakrytVeer() {
+  ///
+  /// `vernut` ставит на место обычные метки, которые мы убирали на время
+  /// разлёта. Перед новой загрузкой он не нужен: там метки всё равно
+  /// перерисуются свежим списком.
+  void _zakrytVeer({bool vernut = true}) {
     if (!_veerOtkryt) return;
 
     _veer?.clear();
     _veerOtkryt = false;
+
+    if (vernut && _poslednie.isNotEmpty) _narisovatMetki(_poslednie);
   }
 
   /// Список объявлений, стоящих в одной точке.
