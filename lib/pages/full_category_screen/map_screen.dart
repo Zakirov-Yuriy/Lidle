@@ -103,33 +103,36 @@ class _MapScreenState extends State<MapScreen> {
   late final _ItemTap _itemTap = _ItemTap(_openItem);
 
   late final _Clusters _clusters = _Clusters(
-    _clusterIcon,
+    _flagFor,
     _onClusterTap,
     () => _scale,
     (n) => n > 99 ? '99+' : '$n',
+    _vGruppeMagazin,
   );
 
   /*
-   * СВОЯ ГРУППИРОВКА У МАГАЗИНОВ (задача 102, 07.12.2026).
+   * ОДИН СЛОЙ НА ВСЁ (правка 07.12.2026, третий заход).
    *
-   * Отдельным слоем они перестали прятаться среди объявлений, но между
-   * собой всё равно наползали: два магазина в соседних кварталах давали
-   * две зелёные плашки с именами одна поверх другой, и прочитать нельзя
-   * было ни одну.
+   * Сначала магазины ехали вместе со всеми, и терялись внутри красных
+   * групп. Тогда я вынес их отдельным слоем, и они перестали теряться,
+   * но начали НАЛЕЗАТЬ: два слоя группируются независимо, и зелёная
+   * двойка спокойно встаёт поверх красного «99+». Смещениями это не
+   * лечится, при любом смещении найдётся случай, когда они сойдутся.
    *
-   * Теперь магазины слипаются в свою группу, зелёную.
-   *
-   * НА ГРУППЕ ТОЛЬКО ЧИСЛО, как у объявлений. Сначала писали «2
-   * магазина», и широкая зелёная плашка закрывала собой красные метки
-   * под ней: цвет и так говорит, что это компании, а лишние буквы
-   * только отнимают место.
+   * Поэтому слой снова один, а магазин в нём виден по цвету: группа, в
+   * которой есть хоть одна компания, рисуется зелёной. Наложений нет по
+   * построению, а человек видит, что в этой точке есть магазин, и
+   * доберётся до него приближением.
    */
-  late final _Clusters _shopClusters = _Clusters(
-    (text) => _flagFor(text, magazin: true),
-    _onClusterTap,
-    () => _scale,
-    (n) => n > 99 ? '99+' : '$n',
-  );
+  bool _vGruppeMagazin(ymk.Cluster cluster) {
+    for (final mark in cluster.placemarks) {
+      final data = mark.userData;
+
+      if (data is int && (_shown[data]?.isShop ?? false)) return true;
+    }
+
+    return false;
+  }
 
   /// Во сколько раз уменьшать картинку флажка. Она нарисована под экран с
   /// тройной плотностью, то есть ширина плашки там 120 точек.
@@ -198,17 +201,6 @@ class _MapScreenState extends State<MapScreen> {
    * иначе они тут же слиплись бы обратно.
    */
   ymk.MapObjectCollection? _veer;
-
-  /*
-   * МАГАЗИНЫ ОТДЕЛЬНЫМ СЛОЕМ (задача 102, 07.12.2026).
-   *
-   * Сначала они ехали в общей коллекции, и на карте их не было видно
-   * вовсе: две зелёные точки среди сотни объявлений слипались с ними в
-   * группы и прятались внутри красного числа. Компанию надо видеть
-   * всегда, поэтому она не участвует в группировке: магазинов в кадре
-   * десятки, а не тысячи.
-   */
-  ymk.ClusterizedPlacemarkCollection? _shops;
 
   /// Раскрыт ли сейчас веер. По нему прячем его при движении карты.
   bool _veerOtkryt = false;
@@ -557,9 +549,7 @@ class _MapScreenState extends State<MapScreen> {
     // Коллекция, которая умеет слипать метки в группы.
     _points = map.mapObjects.addClusterizedPlacemarkCollection(_clusters);
 
-    // Магазины и веер добавляем ПОСЛЕ, чтобы их метки рисовались поверх
-    // обычных.
-    _shops = map.mapObjects.addClusterizedPlacemarkCollection(_shopClusters);
+    // Веер добавляем ПОСЛЕ, чтобы его метки рисовались поверх обычных.
     _veer = map.mapObjects.addCollection();
 
     map.addCameraListener(_watch);
@@ -719,7 +709,6 @@ class _MapScreenState extends State<MapScreen> {
     _poslednie = items;
 
     points.clear();
-    _shops?.clear();
     _shown.clear();
 
 
@@ -776,14 +765,6 @@ class _MapScreenState extends State<MapScreen> {
 
     for (final item in items) {
       /*
-       * Метка магазина идёт в свой слой, мимо группировки: иначе она
-       * слипается с объявлениями и пропадает внутри красного числа.
-       */
-      final shops = _shops;
-
-      if (item.isShop && shops == null) continue;
-
-      /*
        * БЕЗ ЦЕНЫ СТАВИМ КАПЛЮ, А НЕ ПУСТУЮ ПЛАШКУ (задача 104, 07.12.2026).
        *
        * Александр прислал экран, где по городу стоят пустые красные
@@ -822,21 +803,11 @@ class _MapScreenState extends State<MapScreen> {
           ? _pinIcon()
           : _flagFor(cena, magazin: item.isShop);
 
-      final mark = item.isShop
-          ? shops!.addPlacemarkWithImage(tochka, kartinka)
-          : points.addPlacemarkWithImage(tochka, kartinka);
+      final mark = points.addPlacemarkWithImage(tochka, kartinka);
 
-      /*
-       * МЕТКУ МАГАЗИНА ПОДНИМАЕМ НАД ТОЧКОЙ (задача 102, 07.12.2026).
-       *
-       * Магазин стоит там же, где его товары и соседние объявления, и
-       * зелёная плашка ложилась прямо на красную: на экране это читалось
-       * как одна каша из двух цветов. Поднимаем её на высоту плашки,
-       * остриё при этом смотрит в ту же точку.
-       */
       mark.setIconStyle(
         ymk.IconStyle(
-          anchor: math.Point(0.5, item.isShop ? 2.05 : 1.0),
+          anchor: const math.Point(0.5, 1.0),
           // Картинка нарисована под плотный экран: уменьшаем или
           // увеличиваем её под плотность этого.
           scale: _scale,
@@ -911,14 +882,16 @@ class _MapScreenState extends State<MapScreen> {
      * Теперь группа остаётся группой на любом масштабе, а чтобы её
      * раскрыть, по ней надо нажать: объявления разлетятся веером.
      */
-    points.clusterPlacemarks(clusterRadius: 72, minZoom: 21);
-
     /*
-     * Магазины группируем щедрее: их плашка с именем шире ценника, и
-     * сходятся они заметнее. Как и у объявлений, группа живёт на любом
-     * масштабе, а раскрывается нажатием.
+     * РАДИУС ЧУТЬ ЩЕДРЕЕ, ЧЕМ У ОДНИХ ЦЕННИКОВ (правка 07.12.2026).
+     *
+     * В одном слое с объявлениями теперь едут и магазины, а их плашка с
+     * названием шире ценника. На прежних 72 точках соседние плашки
+     * касались краями.
      */
-    _shops?.clusterPlacemarks(clusterRadius: 96, minZoom: 21);
+    points.clusterPlacemarks(clusterRadius: 84, minZoom: 21);
+
+
 
 
   }
@@ -1288,7 +1261,6 @@ class _MapScreenState extends State<MapScreen> {
        * двинет карту или раскроет другую группу.
        */
       _points?.clear();
-      _shops?.clear();
 
       final lat = items.map((i) => i.lat).reduce((a, b) => a + b) / items.length;
       final lon = items.map((i) => i.lon).reduce((a, b) => a + b) / items.length;
@@ -1894,7 +1866,7 @@ class _MapScreenState extends State<MapScreen> {
   /// Капля: метка без подписи.
   ymk_image.ImageProvider _pinIcon() => _asset('map_pin.png');
 
-  ymk_image.ImageProvider _clusterIcon(String text) => _flagFor(text);
+
 }
 
 /// Снимок в окне объявления, который появляется не сразу.
@@ -1974,15 +1946,18 @@ class _MapWatch extends ymk.MapCameraListener {
 
 /// Оформление групп: кружок с числом вместо кучи меток.
 class _Clusters extends ymk.ClusterListener {
-  _Clusters(this.icon, this.onTap, this.scale, this.podpis);
+  _Clusters(this.icon, this.onTap, this.scale, this.podpis, this.magazinVnutri);
 
-  /// Что написать на группе. У объявлений это число, у магазинов
-  /// «2 магазина»: иначе зелёную группу не отличить от красной.
+  /// Что написать на группе: число или «99+».
   final String Function(int size) podpis;
+
+  /// Есть ли внутри группы компания. Такая группа рисуется зелёной,
+  /// иначе магазин не отличить от объявлений, пока не приблизишь.
+  final bool Function(ymk.Cluster cluster) magazinVnutri;
 
   /// Плашка под длину подписи: число 2 не должно занимать столько же
   /// места, сколько «450 тыс ₽».
-  final ymk_image.ImageProvider Function(String text) icon;
+  final ymk_image.ImageProvider Function(String text, {bool magazin}) icon;
 
   /// Во сколько раз уменьшать картинку флажка. Функцией, а не числом:
   /// плотность экрана становится известна позже, чем создаётся слушатель.
@@ -1999,7 +1974,7 @@ class _Clusters extends ymk.ClusterListener {
     final text = podpis(cluster.size);
 
     cluster.appearance.setIconWithStyle(
-      icon(text),
+      icon(text, magazin: magazinVnutri(cluster)),
       // Остриё плашки стоит на месте, как у одиночной метки.
       ymk.IconStyle(anchor: const math.Point(0.5, 1.0), scale: scale()),
     );
