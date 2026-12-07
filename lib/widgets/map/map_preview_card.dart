@@ -305,7 +305,10 @@ class _MapPreviewCardState extends State<MapPreviewCard> {
     }
 
     // Без этого вызова ни метки, ни группы не нарисуются.
-    points.clusterPlacemarks(clusterRadius: 58, minZoom: 12);
+    // Те же настройки, что на большой карте (задача 104, 07.12.2026):
+    // группы вплоть до масштаба улицы, иначе город превращается в
+    // сплошное красное пятно из налезающих меток.
+    points.clusterPlacemarks(clusterRadius: 72, minZoom: 17);
 
     _fit(map, items, ramka);
 
