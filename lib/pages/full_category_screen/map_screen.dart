@@ -784,7 +784,18 @@ class _MapScreenState extends State<MapScreen> {
      * любом приближении видно числа, а не кашу. Отдельные плашки с ценой
      * появляются там, где объявления действительно стоят порознь.
      */
-    points.clusterPlacemarks(clusterRadius: 72, minZoom: 17);
+    /*
+     * ГРУППИРУЕМ НА ВСЕХ МАСШТАБАХ (правка 07.12.2026).
+     *
+     * Было minZoom 17, и на самом близком приближении группировка
+     * отключалась. Объявления, стоящие в ОДНОЙ точке, переставали быть
+     * группой и просто ложились друг на друга: Анна прислала экран, где
+     * из семи плашек получилась одна нечитаемая каша.
+     *
+     * Теперь группа остаётся группой на любом масштабе, а чтобы её
+     * раскрыть, по ней надо нажать: объявления разлетятся веером.
+     */
+    points.clusterPlacemarks(clusterRadius: 72, minZoom: 21);
 
     setState(() {
       _loading = false;
@@ -1497,17 +1508,49 @@ class _MapScreenState extends State<MapScreen> {
     );
   }
 
+  /// Ширины плашек в логических точках. Файлы нарисованы втрое крупнее.
+  static const List<int> _shiriny = [44, 64, 84, 108, 132];
+
+  /// Поля по краям плашки, чтобы подпись не липла к её границе.
+  static const double _polya = 26;
+
   /// Плашка, в которую подпись влезает, но не болтается.
   ///
-  /// Пороги на глаз по ширине картинок: узкая держит «99+», средняя
-  /// «15 млн ₽», широкая остальное вроде «1 250 000 ₽».
+  /// ШИРИНУ ПОДПИСИ ИЗМЕРЯЕМ, А НЕ СЧИТАЕМ ЗНАКИ (правка 07.12.2026).
+  ///
+  /// Сначала ширина выбиралась по числу знаков, и «4 млн ₽» выглядело
+  /// хорошо, а «3,4 млн ₽» вылезало за края: запятая узкая, цифра
+  /// широкая, буква посередине, и девять знаков бывают разной длины.
+  /// Теперь подпись меряется так же, как её нарисует карта, и плашка
+  /// берётся первая, в которую она помещается с полями.
   ymk_image.ImageProvider _flagFor(String text) {
-    final n = text.length;
+    final shirina = _shirinaTeksta(text) + _polya;
 
-    if (n <= 3) return _asset('map_flag_s.png');
-    if (n <= 9) return _asset('map_flag_m.png');
+    for (final w in _shiriny) {
+      if (shirina <= w) return _asset('map_flag_w$w.png');
+    }
 
-    return _asset('map_flag.png');
+    return _asset('map_flag_w${_shiriny.last}.png');
+  }
+
+  /// Ширина подписи в логических точках.
+  ///
+  /// Меряем один раз на текст и запоминаем: подписей на карте сотни, а
+  /// разных среди них десятки.
+  final Map<String, double> _shirinyTeksta = {};
+
+  double _shirinaTeksta(String text) {
+    return _shirinyTeksta[text] ??= (() {
+      final painter = TextPainter(
+        text: TextSpan(
+          text: text,
+          style: const TextStyle(fontSize: 13, fontWeight: FontWeight.w500),
+        ),
+        textDirection: TextDirection.ltr,
+      )..layout();
+
+      return painter.width;
+    })();
   }
 
   /// Капля: метка без подписи.

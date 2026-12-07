@@ -316,7 +316,9 @@ class _MapPreviewCardState extends State<MapPreviewCard> {
     // Те же настройки, что на большой карте (задача 104, 07.12.2026):
     // группы вплоть до масштаба улицы, иначе город превращается в
     // сплошное красное пятно из налезающих меток.
-    points.clusterPlacemarks(clusterRadius: 72, minZoom: 17);
+    // Группы на всех масштабах, как на большой карте: иначе объявления
+    // из одной точки лягут друг на друга.
+    points.clusterPlacemarks(clusterRadius: 72, minZoom: 21);
 
     _fit(map, items, ramka);
 
@@ -463,11 +465,13 @@ class _MapPreviewCardState extends State<MapPreviewCard> {
   ymk_image.ImageProvider _pinIcon() => _asset('map_pin.png');
 
   /// Плашка под длину числа в группе.
+  ///
+  /// Чисел тут немного, «2», «37», «99+», поэтому меряем проще, чем на
+  /// большой карте: до трёх знаков узкая, дальше следующая.
   ymk_image.ImageProvider _flagFor(String text) {
-    if (text.length <= 3) return _asset('map_flag_s.png');
-    if (text.length <= 9) return _asset('map_flag_m.png');
+    if (text.length <= 3) return _asset('map_flag_w44.png');
 
-    return _asset('map_flag.png');
+    return _asset('map_flag_w64.png');
   }
 }
 
