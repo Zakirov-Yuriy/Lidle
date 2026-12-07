@@ -162,6 +162,18 @@ class _MapScreenState extends State<MapScreen> {
   /// Что сейчас показано на карте. По нажатию на метку ищем здесь.
   final Map<int, MapItem> _shown = {};
 
+  /*
+   * ВЕЕР: МЕТКИ, РАЗЛЕТЕВШИЕСЯ ИЗ ОДНОЙ ТОЧКИ (задача 104, 07.12.2026).
+   *
+   * Отдельной коллекцией, а не в общей: эти метки стоят не там, где
+   * объявление, а вокруг него, и попадать в группировку им нельзя,
+   * иначе они тут же слиплись бы обратно.
+   */
+  ymk.MapObjectCollection? _veer;
+
+  /// Раскрыт ли сейчас веер. По нему прячем его при движении карты.
+  bool _veerOtkryt = false;
+
   @override
   void initState() {
     super.initState();
@@ -502,6 +514,9 @@ class _MapScreenState extends State<MapScreen> {
     // Коллекция, которая умеет слипать метки в группы.
     _points = map.mapObjects.addClusterizedPlacemarkCollection(_clusters);
 
+    // Веер добавляем ПОСЛЕ, чтобы его метки рисовались поверх обычных.
+    _veer = map.mapObjects.addCollection();
+
     map.addCameraListener(_watch);
 
     // Первая загрузка: камера уже где-то стоит, слушатель сработает не
@@ -510,6 +525,10 @@ class _MapScreenState extends State<MapScreen> {
   }
 
   void _onCameraStopped() {
+    // Поехали дальше: веер больше не к месту, его метки стоят не там,
+    // где объявления.
+    _zakrytVeer();
+
     // Ждём, пока человек перестанет возить пальцем. Без этой паузы одно
     // движение карты даёт десяток запросов подряд.
     _debounce?.cancel();
@@ -622,6 +641,7 @@ class _MapScreenState extends State<MapScreen> {
 
     points.clear();
     _shown.clear();
+    _zakrytVeer();
 
     /*
      * ФЛАЖКИ С ЦЕНОЙ (задача 95, 30.11.2026).
@@ -1078,7 +1098,112 @@ class _MapScreenState extends State<MapScreen> {
       return;
     }
 
+    /*
+     * ВЕЕР ВМЕСТО СПИСКА (задача 104, 07.12.2026, просьба Анны).
+     *
+     * Объявления в одной точке раньше показывались списком снизу. Так
+     * понятнее, чем ничего, но человек теряет карту из виду. У Авито
+     * метки просто разлетаются по кругу, и это читается сразу.
+     *
+     * СПИСОК ОСТАЁТСЯ ДЛЯ БОЛЬШИХ КУЧ. Разлёт сотни ценников в круг это
+     * та же каша, от которой мы уходили: до дюжины веер, дальше список.
+     */
+    if (items.length <= 12) {
+      _raskrytVeer(items);
+
+      return;
+    }
+
     _showList(items);
+  }
+
+  /// Разложить объявления из одной точки по кругу вокруг неё.
+  ///
+  /// РАДИУС СЧИТАЕМ В ЭКРАННЫХ ТОЧКАХ, а не в метрах: веер должен
+  /// выглядеть одинаково на любом масштабе. Отсюда перевод через размер
+  /// одного пикселя в градусах, он зависит от приближения.
+  void _raskrytVeer(List<MapItem> items) {
+    /*
+     * Трогать объекты карты изнутри её же обработчика нажатия нельзя:
+     * приложение виснет и его убивает система. Та же причина, что у
+     * движения камеры выше, и то же лечение: отдаём в очередь.
+     */
+    Future<void>.delayed(Duration.zero, () {
+      if (!mounted) return;
+
+      final map = _map;
+      final veer = _veer;
+
+      if (map == null || veer == null) return;
+
+      veer.clear();
+
+      final lat = items.map((i) => i.lat).reduce((a, b) => a + b) / items.length;
+      final lon = items.map((i) => i.lon).reduce((a, b) => a + b) / items.length;
+
+      final zoom = map.cameraPosition.zoom;
+
+      // Сколько градусов долготы приходится на экранную точку при этом
+      // приближении. Плитка карты 256 точек, и каждый шаг масштаба делит
+      // мир пополам.
+      final naTochku = 360 / (256 * math.pow(2, zoom));
+
+      // Радиус круга: подальше, чем сама плашка, чтобы она не накрывала
+      // середину. Больше восьми объявлений раздвигаем ещё шире.
+      final radius = (items.length <= 8 ? 78.0 : 104.0) * naTochku;
+      final radiusLat = radius * math.cos(lat * math.pi / 180);
+
+      for (var i = 0; i < items.length; i++) {
+        final item = items[i];
+
+        // Первую метку ставим наверх, дальше по часовой стрелке.
+        final ugol = 2 * math.pi * i / items.length - math.pi / 2;
+
+        final point = ymk.Point(
+          latitude: lat + radiusLat * -math.sin(ugol),
+          longitude: lon + radius * math.cos(ugol),
+        );
+
+        final podpis = PriceFlag.short(item.price);
+        final cena = podpis == 'Без цены' ? null : podpis;
+
+        final mark = veer.addPlacemarkWithImage(
+          point,
+          cena == null ? _pinIcon() : _flagFor(cena),
+        );
+
+        mark.setIconStyle(
+          ymk.IconStyle(anchor: const math.Point(0.5, 1.0), scale: _scale),
+        );
+
+        if (cena != null) {
+          mark.setTextWithStyle(
+            const ymk.TextStyle(
+              size: 13,
+              color: Color(0xFFFFFFFF),
+              outlineWidth: 0,
+              placement: ymk.TextStylePlacement.Center,
+            ),
+            text: cena,
+          );
+        }
+
+        _shown[identityHashCode(mark)] = item;
+        mark.userData = identityHashCode(mark);
+        mark.addTapListener(_itemTap);
+      }
+
+      _veerOtkryt = true;
+    });
+  }
+
+  /// Схлопнуть веер: человек поехал дальше, и метки не у своих домов
+  /// только мешают.
+  void _zakrytVeer() {
+    if (!_veerOtkryt) return;
+
+    _veer?.clear();
+    _veerOtkryt = false;
   }
 
   /// Список объявлений, стоящих в одной точке.
