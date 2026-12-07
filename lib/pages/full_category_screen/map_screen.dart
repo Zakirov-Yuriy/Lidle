@@ -176,6 +176,17 @@ class _MapScreenState extends State<MapScreen> {
    */
   ymk.MapObjectCollection? _veer;
 
+  /*
+   * МАГАЗИНЫ ОТДЕЛЬНЫМ СЛОЕМ (задача 102, 07.12.2026).
+   *
+   * Сначала они ехали в общей коллекции, и на карте их не было видно
+   * вовсе: две зелёные точки среди сотни объявлений слипались с ними в
+   * группы и прятались внутри красного числа. Компанию надо видеть
+   * всегда, поэтому она не участвует в группировке: магазинов в кадре
+   * десятки, а не тысячи.
+   */
+  ymk.MapObjectCollection? _shops;
+
   /// Раскрыт ли сейчас веер. По нему прячем его при движении карты.
   bool _veerOtkryt = false;
 
@@ -523,7 +534,9 @@ class _MapScreenState extends State<MapScreen> {
     // Коллекция, которая умеет слипать метки в группы.
     _points = map.mapObjects.addClusterizedPlacemarkCollection(_clusters);
 
-    // Веер добавляем ПОСЛЕ, чтобы его метки рисовались поверх обычных.
+    // Магазины и веер добавляем ПОСЛЕ, чтобы их метки рисовались поверх
+    // обычных.
+    _shops = map.mapObjects.addCollection();
     _veer = map.mapObjects.addCollection();
 
     map.addCameraListener(_watch);
@@ -683,6 +696,7 @@ class _MapScreenState extends State<MapScreen> {
     _poslednie = items;
 
     points.clear();
+    _shops?.clear();
     _shown.clear();
 
 
@@ -739,6 +753,14 @@ class _MapScreenState extends State<MapScreen> {
 
     for (final item in items) {
       /*
+       * Метка магазина идёт в свой слой, мимо группировки: иначе она
+       * слипается с объявлениями и пропадает внутри красного числа.
+       */
+      final kuda = item.isShop ? _shops : points;
+
+      if (kuda == null) continue;
+
+      /*
        * БЕЗ ЦЕНЫ СТАВИМ КАПЛЮ, А НЕ ПУСТУЮ ПЛАШКУ (задача 104, 07.12.2026).
        *
        * Александр прислал экран, где по городу стоят пустые красные
@@ -766,7 +788,7 @@ class _MapScreenState extends State<MapScreen> {
 
       final cena = podpis == 'Без цены' ? null : podpis;
 
-      final mark = points.addPlacemarkWithImage(
+      final mark = kuda.addPlacemarkWithImage(
         ymk.Point(latitude: item.lat, longitude: item.lon),
         cena == null
             ? _pinIcon()
@@ -1211,6 +1233,7 @@ class _MapScreenState extends State<MapScreen> {
        * двинет карту или раскроет другую группу.
        */
       _points?.clear();
+      _shops?.clear();
 
       final lat = items.map((i) => i.lat).reduce((a, b) => a + b) / items.length;
       final lon = items.map((i) => i.lon).reduce((a, b) => a + b) / items.length;
