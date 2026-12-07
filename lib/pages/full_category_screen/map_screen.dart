@@ -178,6 +178,10 @@ class _MapScreenState extends State<MapScreen> {
   /// Раскрыт ли сейчас веер. По нему прячем его при движении карты.
   bool _veerOtkryt = false;
 
+  /// Карту двигаем мы сами, подводя её под раскрытый веер. Слушателю
+  /// камеры на такое движение реагировать не надо.
+  bool _svoyoDvizhenie = false;
+
   @override
   void initState() {
     super.initState();
@@ -529,6 +533,14 @@ class _MapScreenState extends State<MapScreen> {
   }
 
   void _onCameraStopped() {
+    // Карту подвинули мы сами, чтобы показать веер целиком: трогать
+    // ничего не надо, иначе схлопнем то, что только что раскрыли.
+    if (_svoyoDvizhenie) {
+      _svoyoDvizhenie = false;
+
+      return;
+    }
+
     // Поехали дальше: веер больше не к месту, его метки стоят не там,
     // где объявления.
     _zakrytVeer();
@@ -1221,23 +1233,51 @@ class _MapScreenState extends State<MapScreen> {
           .reduce(math.max)
           .toDouble();
 
-      final shag = shirina + 14;
+      final shag = shirina + 8;
 
-      // Раскладка по кольцам: сколько меток на каком кольце и какой у
-      // него радиус.
+      /*
+       * ВЕЕР ЭЛЛИПСОМ, А НЕ КРУГОМ (правка 07.12.2026, третий заход).
+       *
+       * Семь плашек по 108 точек в круг на ширину телефона не влезают:
+       * круг нужного радиуса шире экрана, и крайние плашки уезжают за
+       * край. Зато по вертикали места вдвое больше, и его никто не
+       * использовал.
+       *
+       * Поэтому круг растянут: по горизонтали ровно столько, сколько
+       * позволяет экран, по вертикали в полтора раза шире. Соседние
+       * плашки при этом расходятся не хуже, а веер помещается целиком.
+       */
+      final ekran = MediaQuery.of(context).size;
+
+      // Сколько можно отойти вбок, чтобы плашка осталась на экране.
+      final predelX = math.max(64.0, (ekran.width - shirina - 16) / 2);
+
+      final n = items.length;
+
+      // Радиус, при котором все помещаются в одно кольцо впритык:
+      // половина шага это половина хорды, отсюда синус.
+      final nuzhno = n <= 2
+          ? 72.0
+          : math.max(72.0, shag / (2 * math.sin(math.pi / n)));
+
       final kolca = <_Kolco>[];
-      var ostalos = items.length;
-      var nomer = 0;
 
-      while (ostalos > 0) {
-        final radius = 96.0 + 78.0 * nomer;
-        final vmeshaet = math.max(3, (2 * math.pi * radius / shag).floor());
-        final skolko = math.min(ostalos, vmeshaet);
+      if (nuzhno <= predelX) {
+        kolca.add(_Kolco(radiusX: nuzhno, skolko: n));
+      } else {
+        /*
+         * В одно кольцо не влезли: делим пополам. Внутреннее кольцо
+         * считаем так же, внешнее отодвигаем на высоту пары плашек.
+         */
+        final vnutri = (n / 2).ceil();
 
-        kolca.add(_Kolco(radius: radius, skolko: skolko));
+        final rVnutri = math.min(
+          predelX,
+          math.max(72.0, shag / (2 * math.sin(math.pi / vnutri))),
+        );
 
-        ostalos -= skolko;
-        nomer++;
+        kolca.add(_Kolco(radiusX: rVnutri, skolko: vnutri));
+        kolca.add(_Kolco(radiusX: rVnutri + 66.0, skolko: n - vnutri));
       }
 
       var nomerMetki = 0;
@@ -1247,8 +1287,12 @@ class _MapScreenState extends State<MapScreen> {
           final i = nomerMetki++;
           final item = items[i];
 
-          final radius = kolco.radius * naTochku;
-          final radiusLat = radius * math.cos(lat * math.pi / 180);
+          final radius = kolco.radiusX * naTochku;
+
+          // По вертикали отходим дальше: экран вытянут, и места там
+          // больше. Множитель подобран так, чтобы плашки не сходились.
+          final radiusLat =
+              kolco.radiusX * 1.45 * naTochku * math.cos(lat * math.pi / 180);
 
           // Первую метку кольца ставим наверх, дальше по часовой стрелке.
           final ugol = 2 * math.pi * k / kolco.skolko - math.pi / 2;
@@ -1288,6 +1332,41 @@ class _MapScreenState extends State<MapScreen> {
       }
 
       _veerOtkryt = true;
+
+      /*
+       * ПОДВОДИМ КАРТУ ПОД ВЕЕР (правка 07.12.2026).
+       *
+       * Группа могла стоять у самого края или под строкой поиска, и
+       * половина разлетевшихся плашек оказывалась за экраном. Двигаем
+       * карту так, чтобы середина веера попала в середину СВОБОДНОЙ
+       * части экрана, то есть ниже шапки с поиском и разделами.
+       */
+      final sverhu = _catalogs.isEmpty ? 130.0 : 174.0;
+
+      /*
+       * Отметку ставим ДО движения, а не после: слушатель камеры может
+       * сработать прямо внутри `move`, и тогда он схлопнул бы веер,
+       * который мы только что раскрыли.
+       */
+      _svoyoDvizhenie = true;
+
+      map.move(
+        ymk.CameraPosition(
+          ymk.Point(
+            latitude: lat + (sverhu / 2) * naTochku * math.cos(lat * math.pi / 180),
+            longitude: lon,
+          ),
+          zoom: zoom,
+          azimuth: 0.0,
+          tilt: 0.0,
+        ),
+      );
+
+      // Если движение не состоится (сдвигать некуда), отметку надо
+      // снять самим, иначе следующее настоящее движение пройдёт мимо.
+      Future<void>.delayed(const Duration(milliseconds: 1500), () {
+        _svoyoDvizhenie = false;
+      });
     });
   }
 
@@ -1700,11 +1779,12 @@ class _PhotoState extends State<_Photo> {
 
 /// Кольцо веера: сколько меток на нём стоит и на каком удалении.
 class _Kolco {
-  const _Kolco({required this.radius, required this.skolko});
+  const _Kolco({required this.radiusX, required this.skolko});
 
-  /// Радиус в экранных точках: веер должен выглядеть одинаково на любом
-  /// масштабе, поэтому не в метрах.
-  final double radius;
+  /// Радиус поперёк экрана, в экранных точках: веер должен выглядеть
+  /// одинаково на любом масштабе, поэтому не в метрах. Вдоль экрана
+  /// радиус больше, там места свободнее.
+  final double radiusX;
 
   final int skolko;
 }
