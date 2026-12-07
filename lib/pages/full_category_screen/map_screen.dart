@@ -1159,49 +1159,93 @@ class _MapScreenState extends State<MapScreen> {
       // мир пополам.
       final naTochku = 360 / (256 * math.pow(2, zoom));
 
-      // Радиус круга: подальше, чем сама плашка, чтобы она не накрывала
-      // середину. Больше восьми объявлений раздвигаем ещё шире.
-      final radius = (items.length <= 8 ? 78.0 : 104.0) * naTochku;
-      final radiusLat = radius * math.cos(lat * math.pi / 180);
+      final podpisi = items
+          .map((i) => PriceFlag.short(i.price))
+          .map((p) => p == 'Без цены' ? null : p)
+          .toList();
 
-      for (var i = 0; i < items.length; i++) {
-        final item = items[i];
+      /*
+       * МЕСТО ПОД САМУЮ ШИРОКУЮ ПЛАШКУ (правка 07.12.2026).
+       *
+       * Сначала радиус был взят числом, 78 точек, и у семи объявлений
+       * соседние плашки сошлись вплотную: «700 тыс ₽» и «900 тыс ₽»
+       * читались как одна. Радиус надо считать от ШИРИНЫ плашек, а не
+       * брать на глаз.
+       *
+       * Шаг по окружности это ширина самой широкой плашки плюс зазор.
+       * Сколько таких шагов влезает в кольцо, столько меток на нём и
+       * стоит, остальные уходят на следующее кольцо: иначе при дюжине
+       * объявлений веер раздулся бы на весь экран.
+       */
+      final shirina = podpisi
+          .map((p) => p == null ? 40 : _shirinaPlashki(p))
+          .reduce(math.max)
+          .toDouble();
 
-        // Первую метку ставим наверх, дальше по часовой стрелке.
-        final ugol = 2 * math.pi * i / items.length - math.pi / 2;
+      final shag = shirina + 14;
 
-        final point = ymk.Point(
-          latitude: lat + radiusLat * -math.sin(ugol),
-          longitude: lon + radius * math.cos(ugol),
-        );
+      // Раскладка по кольцам: сколько меток на каком кольце и какой у
+      // него радиус.
+      final kolca = <_Kolco>[];
+      var ostalos = items.length;
+      var nomer = 0;
 
-        final podpis = PriceFlag.short(item.price);
-        final cena = podpis == 'Без цены' ? null : podpis;
+      while (ostalos > 0) {
+        final radius = 96.0 + 78.0 * nomer;
+        final vmeshaet = math.max(3, (2 * math.pi * radius / shag).floor());
+        final skolko = math.min(ostalos, vmeshaet);
 
-        final mark = veer.addPlacemarkWithImage(
-          point,
-          cena == null ? _pinIcon() : _flagFor(cena),
-        );
+        kolca.add(_Kolco(radius: radius, skolko: skolko));
 
-        mark.setIconStyle(
-          ymk.IconStyle(anchor: const math.Point(0.5, 1.0), scale: _scale),
-        );
+        ostalos -= skolko;
+        nomer++;
+      }
 
-        if (cena != null) {
-          mark.setTextWithStyle(
-            const ymk.TextStyle(
-              size: 13,
-              color: Color(0xFFFFFFFF),
-              outlineWidth: 0,
-              placement: ymk.TextStylePlacement.Center,
-            ),
-            text: cena,
+      var nomerMetki = 0;
+
+      for (final kolco in kolca) {
+        for (var k = 0; k < kolco.skolko; k++) {
+          final i = nomerMetki++;
+          final item = items[i];
+
+          final radius = kolco.radius * naTochku;
+          final radiusLat = radius * math.cos(lat * math.pi / 180);
+
+          // Первую метку кольца ставим наверх, дальше по часовой стрелке.
+          final ugol = 2 * math.pi * k / kolco.skolko - math.pi / 2;
+
+          final point = ymk.Point(
+            latitude: lat + radiusLat * -math.sin(ugol),
+            longitude: lon + radius * math.cos(ugol),
           );
-        }
 
-        _shown[identityHashCode(mark)] = item;
-        mark.userData = identityHashCode(mark);
-        mark.addTapListener(_itemTap);
+          final cena = podpisi[i];
+
+          final mark = veer.addPlacemarkWithImage(
+            point,
+            cena == null ? _pinIcon() : _flagFor(cena),
+          );
+
+          mark.setIconStyle(
+            ymk.IconStyle(anchor: const math.Point(0.5, 1.0), scale: _scale),
+          );
+
+          if (cena != null) {
+            mark.setTextWithStyle(
+              const ymk.TextStyle(
+                size: 13,
+                color: Color(0xFFFFFFFF),
+                outlineWidth: 0,
+                placement: ymk.TextStylePlacement.Center,
+              ),
+              text: cena,
+            );
+          }
+
+          _shown[identityHashCode(mark)] = item;
+          mark.userData = identityHashCode(mark);
+          mark.addTapListener(_itemTap);
+        }
       }
 
       _veerOtkryt = true;
@@ -1523,14 +1567,18 @@ class _MapScreenState extends State<MapScreen> {
   /// широкая, буква посередине, и девять знаков бывают разной длины.
   /// Теперь подпись меряется так же, как её нарисует карта, и плашка
   /// берётся первая, в которую она помещается с полями.
-  ymk_image.ImageProvider _flagFor(String text) {
-    final shirina = _shirinaTeksta(text) + _polya;
+  ymk_image.ImageProvider _flagFor(String text) =>
+      _asset('map_flag_w${_shirinaPlashki(text)}.png');
+
+  /// Какая плашка возьмётся под эту подпись, в логических точках.
+  int _shirinaPlashki(String text) {
+    final nuzhno = _shirinaTeksta(text) + _polya;
 
     for (final w in _shiriny) {
-      if (shirina <= w) return _asset('map_flag_w$w.png');
+      if (nuzhno <= w) return w;
     }
 
-    return _asset('map_flag_w${_shiriny.last}.png');
+    return _shiriny.last;
   }
 
   /// Ширина подписи в логических точках.
@@ -1603,6 +1651,17 @@ class _PhotoState extends State<_Photo> {
       errorBuilder: (_, __, ___) => const SizedBox(width: 230, height: 140),
     );
   }
+}
+
+/// Кольцо веера: сколько меток на нём стоит и на каком удалении.
+class _Kolco {
+  const _Kolco({required this.radius, required this.skolko});
+
+  /// Радиус в экранных точках: веер должен выглядеть одинаково на любом
+  /// масштабе, поэтому не в метрах.
+  final double radius;
+
+  final int skolko;
 }
 
 /// Слушатель движения камеры: нас интересует только остановка.
