@@ -164,6 +164,10 @@ class _MapScreenState extends State<MapScreen> {
   /// Что сейчас показано на карте. По нажатию на метку ищем здесь.
   final Map<int, MapItem> _shown = {};
 
+  /// Зелёные метки с числом: компании, собранные в кучу в одном доме.
+  /// По нажатию на такую метку они разлетаются веером.
+  final Map<int, List<MapItem>> _kuchiMagazinov = {};
+
   /// Последние приехавшие точки: по ним возвращаем метки, когда
   /// схлопывается веер, не дёргая сервер заново.
   List<MapItem> _poslednie = const [];
@@ -700,6 +704,7 @@ class _MapScreenState extends State<MapScreen> {
     points.clear();
     _shops?.clear();
     _shown.clear();
+    _kuchiMagazinov.clear();
 
 
     /*
@@ -762,9 +767,12 @@ class _MapScreenState extends State<MapScreen> {
      * «99+» оказываются в одной точке и наезжают друг на друга, причём
      * нечитаемыми становятся обе.
      */
-    final urovni = _urovniMagazinov(items);
+    _narisovatMagaziny(items);
 
     for (final item in items) {
+      // Магазины нарисованы выше, своим слоем и со своими этажами.
+      if (item.isShop) continue;
+
       /*
        * БЕЗ ЦЕНЫ СТАВИМ КАПЛЮ, А НЕ ПУСТУЮ ПЛАШКУ (задача 104, 07.12.2026).
        *
@@ -776,64 +784,19 @@ class _MapScreenState extends State<MapScreen> {
        * Теперь без цены метка это узкая капля, та же, что была здесь до
        * плашек с ценой.
        */
-      /*
-       * У МАГАЗИНА НА МЕТКЕ НАЗВАНИЕ, А НЕ ЦЕНА (задача 102, 07.12.2026).
-       *
-       * Цены у точки продаж нет, зато есть имя, и по нему человек сразу
-       * понимает, что перед ним компания, а не случайный товар. Плашка
-       * при этом зелёная.
-       *
-       * «Без цены» подписью не ставим: это не цена, а её отсутствие, и
-       * плашка с такими словами на карте только мешает. У таких
-       * объявлений метка остаётся каплей.
-       */
-      /*
-       * ИМЯ МАГАЗИНА ТОЛЬКО ВБЛИЗИ (правка 07.12.2026).
-       *
-       * На масштабе города зелёная плашка с названием шире любого
-       * ценника и накрывает собой соседние метки, а польза от неё там
-       * нулевая: человек ещё не выбирает магазин, он смотрит, где
-       * вообще что есть. Поэтому издали магазин это узкая зелёная
-       * капля, а название появляется, когда он приблизит.
-       */
-      final podpis = item.isShop
-          ? (_blizko ? _imyaMagazina(item.name) : null)
-          : PriceFlag.short(item.price);
+      final podpis = PriceFlag.short(item.price);
 
       final cena = podpis == 'Без цены' ? null : podpis;
 
-      /*
-       * ДВА РАЗНЫХ ВЫЗОВА, А НЕ ОДНА ПЕРЕМЕННАЯ НА ОБЕ КОЛЛЕКЦИИ: у
-       * коллекции с группировкой и у обычной общий родитель, но метода
-       * постановки метки у него нет, и сборка на этом падает.
-       */
       final tochka = ymk.Point(latitude: item.lat, longitude: item.lon);
 
-      final kartinka = cena == null
-          ? (item.isShop ? _shopPinIcon() : _pinIcon())
-          : _flagFor(cena, magazin: item.isShop);
+      final kartinka = cena == null ? _pinIcon() : _flagFor(cena);
 
-      final shops = _shops;
-
-      final mark = item.isShop && shops != null
-          ? shops.addPlacemarkWithImage(tochka, kartinka)
-          : points.addPlacemarkWithImage(tochka, kartinka);
-
-      /*
-       * ПОДЪЁМ СЧИТАЕТСЯ В ДОЛЯХ КАРТИНКИ, а не в точках: карта ставит
-       * метку так, чтобы на географической точке оказалась указанная
-       * доля её картинки. Единица это низ картинки, то есть обычная
-       * метка; двойка поднимет её ровно на свою высоту.
-       *
-       * Высоты у плашки и у капли разные, поэтому одну и ту же ступень
-       * в точках надо делить на свою высоту.
-       */
-      final vysota = cena == null ? _vysotaKapli : _vysotaPlashki;
-      final podnyat = (urovni[identityHashCode(item)] ?? 0) * _stupen;
+      final mark = points.addPlacemarkWithImage(tochka, kartinka);
 
       mark.setIconStyle(
         ymk.IconStyle(
-          anchor: math.Point(0.5, 1.0 + podnyat / vysota),
+          anchor: const math.Point(0.5, 1.0),
           // Картинка нарисована под плотный экран: уменьшаем или
           // увеличиваем её под плотность этого.
           scale: _scale,
@@ -849,8 +812,7 @@ class _MapScreenState extends State<MapScreen> {
       if (cena != null) {
         mark.setTextWithStyle(
           ymk.TextStyle(
-            // У магазина подпись мельче: имя длиннее числа.
-            size: item.isShop ? _razmerImeni : 13.0,
+            size: 13.0,
             color: const Color(0xFFFFFFFF),
             outlineWidth: 0,
             placement: ymk.TextStylePlacement.Center,
@@ -1281,6 +1243,7 @@ class _MapScreenState extends State<MapScreen> {
        */
       _points?.clear();
       _shops?.clear();
+      _kuchiMagazinov.clear();
 
       final lat = items.map((i) => i.lat).reduce((a, b) => a + b) / items.length;
       final lon = items.map((i) => i.lon).reduce((a, b) => a + b) / items.length;
@@ -1539,9 +1502,25 @@ class _MapScreenState extends State<MapScreen> {
 
   /// Нажали на метку: показываем, что это, и предлагаем открыть.
   bool _openItem(Object? userData) {
-    final item = userData is int ? _shown[userData] : null;
+    if (userData is! int || !mounted) return false;
 
-    if (item == null || !mounted) return false;
+    /*
+     * ЗЕЛЁНАЯ МЕТКА С ЧИСЛОМ: несколько компаний в одном доме. Ведёт себя
+     * как группа объявлений, то есть разлетается веером. Сам веер всё
+     * делает отложенно, поэтому звать его отсюда безопасно, в отличие от
+     * прямых просьб к карте.
+     */
+    final kucha = _kuchiMagazinov[userData];
+
+    if (kucha != null) {
+      _raskrytVeer(kucha);
+
+      return true;
+    }
+
+    final item = _shown[userData];
+
+    if (item == null) return false;
 
     /*
      * КАРТУ ОТСЮДА НЕ ТРОГАЕМ ВООБЩЕ (правка 30.11.2026).
@@ -1904,74 +1883,169 @@ class _MapScreenState extends State<MapScreen> {
   /// На сколько поднимается каждый следующий этаж: высота плашки и зазор.
   static const double _stupen = 44;
 
+  /// Сколько компаний из одного дома показываем столбиком. Больше этого
+  /// собираем в одну зелёную метку с числом.
+  static const int _etazhey = 3;
+
   /*
-   * КТО НАД КЕМ СТОИТ В ОДНОЙ ТОЧКЕ (задача 102, 07.12.2026).
+   * МАГАЗИНЫ РИСУЕМ ОТДЕЛЬНО ОТ ОБЪЯВЛЕНИЙ (задача 102, 07.12.2026).
    *
-   * Внизу всегда объявления: их показывает коллекция с группировкой, и
-   * двигать её метки мы не можем, за них всё решает карта. Значит
-   * поднимать надо магазины, они лежат отдельным слоем.
+   * Они лежат своим слоем, без группировки, и только поэтому их метки
+   * можно двигать: за метки объявлений всё решает карта, они собраны
+   * в группы и подчиняются ей.
    *
-   * Правило простое. Рядом с магазином есть хоть одно объявление, значит
-   * магазин встаёт на второй этаж, прямо над плашкой или над числом
-   * группы. Рядом второй магазин того же этажа, значит он идёт на третий,
-   * и так далее. Магазин, у которого соседей нет, остаётся внизу, как
-   * обычная метка: поднимать его не от кого, а остриё должно показывать
-   * на дом.
+   * КТО НАД КЕМ СТОИТ В ОДНОЙ ТОЧКЕ. Внизу всегда объявления. Есть рядом
+   * с компанией хоть одно, значит компания встаёт этажом выше, прямо над
+   * ценником или над числом группы. Вторая компания того же дома идёт на
+   * третий этаж, третья на четвёртый. Компания, у которой соседей нет,
+   * остаётся внизу обычной меткой: поднимать её не от кого, а остриё
+   * должно показывать на дом.
+   *
+   * СТОЛБИК НЕ ВЫШЕ ТРЁХ ЭТАЖЕЙ. В бизнес-центре компаний может быть
+   * десяток, и столбик из десяти плашек уедет за край экрана. Поэтому
+   * начиная с четвёртой они собираются в одну зелёную метку с числом, а
+   * по нажатию разлетаются веером, тем же, что у объявлений.
+   */
+  void _narisovatMagaziny(List<MapItem> items) {
+    final shops = _shops;
+
+    if (shops == null) return;
+
+    for (final mesto in _razlozhitMagaziny(items)) {
+      final kucha = mesto.items.length > 1;
+
+      /*
+       * ЧИСЛО ПИШЕМ ВСЕГДА, А ИМЯ ТОЛЬКО ВБЛИЗИ. На масштабе города
+       * зелёная плашка с названием шире любого ценника и накрывает
+       * собой соседние метки, а польза от неё там нулевая: человек ещё
+       * не выбирает компанию, он смотрит, где вообще что есть. Число же
+       * коротко и нужно на любом масштабе.
+       */
+      final podpis = kucha
+          ? '${mesto.items.length}'
+          : (_blizko ? _imyaMagazina(mesto.items.first.name) : null);
+
+      final mark = shops.addPlacemarkWithImage(
+        ymk.Point(latitude: mesto.lat, longitude: mesto.lon),
+        podpis == null ? _shopPinIcon() : _flagFor(podpis, magazin: true),
+      );
+
+      /*
+       * ПОДЪЁМ СЧИТАЕТСЯ В ДОЛЯХ КАРТИНКИ, а не в точках: карта ставит
+       * метку так, чтобы на географической точке оказалась указанная
+       * доля её картинки. Единица это низ картинки, то есть обычная
+       * метка; двойка поднимет её ровно на свою высоту.
+       *
+       * Высоты у плашки и у капли разные, поэтому одну и ту же ступень
+       * в точках надо делить на свою высоту.
+       */
+      final vysota = podpis == null ? _vysotaKapli : _vysotaPlashki;
+
+      mark.setIconStyle(
+        ymk.IconStyle(
+          anchor: math.Point(0.5, 1.0 + mesto.uroven * _stupen / vysota),
+          scale: _scale,
+        ),
+      );
+
+      if (podpis != null) {
+        mark.setTextWithStyle(
+          ymk.TextStyle(
+            // У имени подпись мельче: оно длиннее числа.
+            size: kucha ? 13.0 : _razmerImeni,
+            color: const Color(0xFFFFFFFF),
+            outlineWidth: 0,
+            placement: ymk.TextStylePlacement.Center,
+          ),
+          text: podpis,
+        );
+      }
+
+      final kod = identityHashCode(mark);
+
+      if (kucha) {
+        _kuchiMagazinov[kod] = mesto.items;
+      } else {
+        _shown[kod] = mesto.items.first;
+      }
+
+      mark.userData = kod;
+      mark.addTapListener(_itemTap);
+    }
+  }
+
+  /*
+   * КУДА И НА КАКОЙ ЭТАЖ ВСТАЁТ КАЖДАЯ КОМПАНИЯ.
    *
    * СЧИТАЕМ В ЭКРАННЫХ ТОЧКАХ, А НЕ В МЕТРАХ. Налезают плашки друг на
    * друга или нет, зависит от приближения: на масштабе города сто метров
    * это один пиксель, а на масштабе двора полэкрана. Поэтому расстояние
    * переводим в точки по текущему масштабу, как в веере.
    */
-  Map<int, int> _urovniMagazinov(List<MapItem> items) {
-    final urovni = <int, int>{};
-
+  List<_MestoMagazina> _razlozhitMagaziny(List<MapItem> items) {
     final magaziny = items.where((i) => i.isShop).toList();
 
-    if (magaziny.isEmpty) return urovni;
+    if (magaziny.isEmpty) return const [];
 
     final zoom = _map?.cameraPosition.zoom ?? 12;
 
     // Сколько градусов долготы приходится на экранную точку.
     final naTochku = 360 / (256 * math.pow(2, zoom));
 
-    bool ryadom(MapItem a, MapItem b) {
-      final poShirote = naTochku * math.cos(a.lat * math.pi / 180);
+    bool ryadom(double lat, double lon, MapItem b) {
+      final poShirote = naTochku * math.cos(lat * math.pi / 180);
 
       if (naTochku == 0 || poShirote == 0) return false;
 
-      final dx = (a.lon - b.lon).abs() / naTochku;
-      final dy = (a.lat - b.lat).abs() / poShirote;
+      final dx = (lon - b.lon).abs() / naTochku;
+      final dy = (lat - b.lat).abs() / poShirote;
 
       // Половина самой широкой плашки и высота этажа.
       return dx < 70 && dy < _stupen;
     }
 
-    final postavlennye = <MapItem>[];
+    // Кучи: компании, стоящие вплотную друг к другу.
+    final kuchi = <List<MapItem>>[];
 
     for (final shop in magaziny) {
-      var uroven = items.any((i) => !i.isShop && ryadom(shop, i)) ? 1 : 0;
+      final svoya = kuchi.firstWhere(
+        (k) => k.any((d) => ryadom(shop.lat, shop.lon, d)),
+        orElse: () => <MapItem>[],
+      );
 
-      var zanyato = true;
-
-      while (zanyato) {
-        zanyato = false;
-
-        for (final ranshe in postavlennye) {
-          if (urovni[identityHashCode(ranshe)] == uroven &&
-              ryadom(shop, ranshe)) {
-            uroven++;
-            zanyato = true;
-            break;
-          }
-        }
+      if (svoya.isEmpty) {
+        kuchi.add(<MapItem>[shop]);
+      } else {
+        svoya.add(shop);
       }
-
-      urovni[identityHashCode(shop)] = uroven;
-      postavlennye.add(shop);
     }
 
-    return urovni;
+    final mesta = <_MestoMagazina>[];
+
+    for (final kucha in kuchi) {
+      final lat = kucha.map((i) => i.lat).reduce((a, b) => a + b) / kucha.length;
+      final lon = kucha.map((i) => i.lon).reduce((a, b) => a + b) / kucha.length;
+
+      // Нижний этаж занят объявлениями, если они в этом же доме есть.
+      final nizhniy =
+          items.any((i) => !i.isShop && ryadom(lat, lon, i)) ? 1 : 0;
+
+      if (kucha.length > _etazhey) {
+        mesta.add(_MestoMagazina(List<MapItem>.of(kucha), lat, lon, nizhniy));
+
+        continue;
+      }
+
+      var uroven = nizhniy;
+
+      for (final shop in kucha) {
+        mesta.add(_MestoMagazina(<MapItem>[shop], shop.lat, shop.lon, uroven));
+
+        uroven++;
+      }
+    }
+
+    return mesta;
   }
 
 
@@ -2132,4 +2206,20 @@ class _ItemTap extends ymk.MapObjectTapListener {
   bool onMapObjectTap(ymk.MapObject mapObject, ymk.Point point) {
     return onTap(mapObject.userData);
   }
+}
+
+/// Куда встаёт метка компании: сама точка, этаж над ней и кто под меткой.
+///
+/// В списке обычно одна компания. Несколько их тогда, когда в доме их
+/// больше трёх: такую кучу показывает одна зелёная метка с числом.
+class _MestoMagazina {
+  const _MestoMagazina(this.items, this.lat, this.lon, this.uroven);
+
+  final List<MapItem> items;
+  final double lat;
+  final double lon;
+
+  /// Ноль это обычная метка остриём в точку, единица на высоту плашки
+  /// выше, и так далее.
+  final int uroven;
 }
