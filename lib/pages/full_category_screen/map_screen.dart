@@ -753,6 +753,17 @@ class _MapScreenState extends State<MapScreen> {
      * загруженных точек: это разные величины, и вчера я их спутал.
      */
 
+    /*
+     * МАГАЗИН ВСТАЁТ НАД ОБЪЯВЛЕНИЯМИ, КОГДА АДРЕС ОДИН
+     * (задача 102, 07.12.2026, третий заход).
+     *
+     * Самый частый случай на карте: в том же доме, где стоит компания,
+     * висит полсотни квартир. Зелёная плашка магазина и красная группа
+     * «99+» оказываются в одной точке и наезжают друг на друга, причём
+     * нечитаемыми становятся обе.
+     */
+    final urovni = _urovniMagazinov(items);
+
     for (final item in items) {
       /*
        * БЕЗ ЦЕНЫ СТАВИМ КАПЛЮ, А НЕ ПУСТУЮ ПЛАШКУ (задача 104, 07.12.2026).
@@ -808,9 +819,21 @@ class _MapScreenState extends State<MapScreen> {
           ? shops.addPlacemarkWithImage(tochka, kartinka)
           : points.addPlacemarkWithImage(tochka, kartinka);
 
+      /*
+       * ПОДЪЁМ СЧИТАЕТСЯ В ДОЛЯХ КАРТИНКИ, а не в точках: карта ставит
+       * метку так, чтобы на географической точке оказалась указанная
+       * доля её картинки. Единица это низ картинки, то есть обычная
+       * метка; двойка поднимет её ровно на свою высоту.
+       *
+       * Высоты у плашки и у капли разные, поэтому одну и ту же ступень
+       * в точках надо делить на свою высоту.
+       */
+      final vysota = cena == null ? _vysotaKapli : _vysotaPlashki;
+      final podnyat = (urovni[identityHashCode(item)] ?? 0) * _stupen;
+
       mark.setIconStyle(
         ymk.IconStyle(
-          anchor: const math.Point(0.5, 1.0),
+          anchor: math.Point(0.5, 1.0 + podnyat / vysota),
           // Картинка нарисована под плотный экран: уменьшаем или
           // увеличиваем её под плотность этого.
           scale: _scale,
@@ -1869,6 +1892,87 @@ class _MapScreenState extends State<MapScreen> {
   /// Карта приближена настолько, что подписи магазинов читаются и не
   /// мешают друг другу.
   bool get _blizko => (_map?.cameraPosition.zoom ?? 0) >= 14;
+
+  /*
+   * РАЗМЕРЫ МЕТОК, в экранных точках. Картинки нарисованы под тройную
+   * плотность, поэтому высота в точках это высота файла, делённая на три:
+   * плашка 114 на 38, капля 96 на 32.
+   */
+  static const double _vysotaPlashki = 38;
+  static const double _vysotaKapli = 32;
+
+  /// На сколько поднимается каждый следующий этаж: высота плашки и зазор.
+  static const double _stupen = 44;
+
+  /*
+   * КТО НАД КЕМ СТОИТ В ОДНОЙ ТОЧКЕ (задача 102, 07.12.2026).
+   *
+   * Внизу всегда объявления: их показывает коллекция с группировкой, и
+   * двигать её метки мы не можем, за них всё решает карта. Значит
+   * поднимать надо магазины, они лежат отдельным слоем.
+   *
+   * Правило простое. Рядом с магазином есть хоть одно объявление, значит
+   * магазин встаёт на второй этаж, прямо над плашкой или над числом
+   * группы. Рядом второй магазин того же этажа, значит он идёт на третий,
+   * и так далее. Магазин, у которого соседей нет, остаётся внизу, как
+   * обычная метка: поднимать его не от кого, а остриё должно показывать
+   * на дом.
+   *
+   * СЧИТАЕМ В ЭКРАННЫХ ТОЧКАХ, А НЕ В МЕТРАХ. Налезают плашки друг на
+   * друга или нет, зависит от приближения: на масштабе города сто метров
+   * это один пиксель, а на масштабе двора полэкрана. Поэтому расстояние
+   * переводим в точки по текущему масштабу, как в веере.
+   */
+  Map<int, int> _urovniMagazinov(List<MapItem> items) {
+    final urovni = <int, int>{};
+
+    final magaziny = items.where((i) => i.isShop).toList();
+
+    if (magaziny.isEmpty) return urovni;
+
+    final zoom = _map?.cameraPosition.zoom ?? 12;
+
+    // Сколько градусов долготы приходится на экранную точку.
+    final naTochku = 360 / (256 * math.pow(2, zoom));
+
+    bool ryadom(MapItem a, MapItem b) {
+      final poShirote = naTochku * math.cos(a.lat * math.pi / 180);
+
+      if (naTochku == 0 || poShirote == 0) return false;
+
+      final dx = (a.lon - b.lon).abs() / naTochku;
+      final dy = (a.lat - b.lat).abs() / poShirote;
+
+      // Половина самой широкой плашки и высота этажа.
+      return dx < 70 && dy < _stupen;
+    }
+
+    final postavlennye = <MapItem>[];
+
+    for (final shop in magaziny) {
+      var uroven = items.any((i) => !i.isShop && ryadom(shop, i)) ? 1 : 0;
+
+      var zanyato = true;
+
+      while (zanyato) {
+        zanyato = false;
+
+        for (final ranshe in postavlennye) {
+          if (urovni[identityHashCode(ranshe)] == uroven &&
+              ryadom(shop, ranshe)) {
+            uroven++;
+            zanyato = true;
+            break;
+          }
+        }
+      }
+
+      urovni[identityHashCode(shop)] = uroven;
+      postavlennye.add(shop);
+    }
+
+    return urovni;
+  }
 
 
 }
