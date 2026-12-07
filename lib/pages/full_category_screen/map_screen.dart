@@ -106,7 +106,39 @@ class _MapScreenState extends State<MapScreen> {
     _clusterIcon,
     _onClusterTap,
     () => _scale,
+    (n) => n > 99 ? '99+' : '$n',
   );
+
+  /*
+   * СВОЯ ГРУППИРОВКА У МАГАЗИНОВ (задача 102, 07.12.2026).
+   *
+   * Отдельным слоем они перестали прятаться среди объявлений, но между
+   * собой всё равно наползали: два магазина в соседних кварталах давали
+   * две зелёные плашки с именами одна поверх другой, и прочитать нельзя
+   * было ни одну.
+   *
+   * Теперь магазины слипаются в свою группу, зелёную, с подписью
+   * «2 магазина». Нажатие раскрывает её тем же веером, что у
+   * объявлений, и там уже видны названия.
+   */
+  late final _Clusters _shopClusters = _Clusters(
+    (text) => _flagFor(text, magazin: true),
+    _onClusterTap,
+    () => _scale,
+    _skolkoMagazinov,
+  );
+
+  /// «1 магазин», «2 магазина», «5 магазинов».
+  String _skolkoMagazinov(int n) {
+    final sotni = n % 100;
+    final desyatki = n % 10;
+
+    if (sotni >= 11 && sotni <= 14) return '$n магазинов';
+    if (desyatki == 1) return '$n магазин';
+    if (desyatki >= 2 && desyatki <= 4) return '$n магазина';
+
+    return '$n магазинов';
+  }
 
   /// Во сколько раз уменьшать картинку флажка. Она нарисована под экран с
   /// тройной плотностью, то есть ширина плашки там 120 точек.
@@ -185,7 +217,7 @@ class _MapScreenState extends State<MapScreen> {
    * всегда, поэтому она не участвует в группировке: магазинов в кадре
    * десятки, а не тысячи.
    */
-  ymk.MapObjectCollection? _shops;
+  ymk.ClusterizedPlacemarkCollection? _shops;
 
   /// Раскрыт ли сейчас веер. По нему прячем его при движении карты.
   bool _veerOtkryt = false;
@@ -536,7 +568,7 @@ class _MapScreenState extends State<MapScreen> {
 
     // Магазины и веер добавляем ПОСЛЕ, чтобы их метки рисовались поверх
     // обычных.
-    _shops = map.mapObjects.addCollection();
+    _shops = map.mapObjects.addClusterizedPlacemarkCollection(_shopClusters);
     _veer = map.mapObjects.addCollection();
 
     map.addCameraListener(_watch);
@@ -890,6 +922,13 @@ class _MapScreenState extends State<MapScreen> {
      */
     points.clusterPlacemarks(clusterRadius: 72, minZoom: 21);
 
+    /*
+     * Магазины группируем щедрее: их плашка с именем шире ценника, и
+     * сходятся они заметнее. Как и у объявлений, группа живёт на любом
+     * масштабе, а раскрывается нажатием.
+     */
+    _shops?.clusterPlacemarks(clusterRadius: 96, minZoom: 21);
+
 
   }
 
@@ -1164,8 +1203,18 @@ class _MapScreenState extends State<MapScreen> {
     final spread = (lats.reduce(math.max) - lats.reduce(math.min)).abs() +
         (lons.reduce(math.max) - lons.reduce(math.min)).abs();
 
+    /*
+     * ГРУППУ МАГАЗИНОВ РАСКРЫВАЕМ ВЕЕРОМ ВСЕГДА (задача 102, 07.12.2026).
+     *
+     * Объявления, стоящие далеко друг от друга, правильнее показать
+     * приближением: их в группе могут быть сотни. А магазинов в группе
+     * единицы, и человек нажал именно чтобы увидеть, что это за
+     * компании, а не чтобы поехать на два шага ближе.
+     */
+    final vseMagaziny = items.every((i) => i.isShop);
+
     // Примерно сто метров. Меньше этого считаем «в одной точке».
-    if (spread > 0.001) {
+    if (!vseMagaziny && spread > 0.001) {
       /*
        * Двигать карту изнутри её же обработчика нажатия нельзя: приложение
        * виснет и его убивает система. Отдаём движение в очередь, чтобы
@@ -1936,7 +1985,11 @@ class _MapWatch extends ymk.MapCameraListener {
 
 /// Оформление групп: кружок с числом вместо кучи меток.
 class _Clusters extends ymk.ClusterListener {
-  _Clusters(this.icon, this.onTap, this.scale);
+  _Clusters(this.icon, this.onTap, this.scale, this.podpis);
+
+  /// Что написать на группе. У объявлений это число, у магазинов
+  /// «2 магазина»: иначе зелёную группу не отличить от красной.
+  final String Function(int size) podpis;
 
   /// Плашка под длину подписи: число 2 не должно занимать столько же
   /// места, сколько «450 тыс ₽».
@@ -1954,7 +2007,7 @@ class _Clusters extends ymk.ClusterListener {
 
   @override
   void onClusterAdded(ymk.Cluster cluster) {
-    final text = cluster.size > 99 ? '99+' : '${cluster.size}';
+    final text = podpis(cluster.size);
 
     cluster.appearance.setIconWithStyle(
       icon(text),
