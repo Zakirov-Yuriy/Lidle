@@ -1371,6 +1371,10 @@ class _MiniPropertyDetailsScreenState extends State<MiniPropertyDetailsScreen> {
               // Адрес стоит строкой выше, в этой же карточке. Под картой
               // он не нужен, но на полный экран уходит: там его нет.
               showAddress: false,
+              // Нажатие открывает общую карту выдачи (задача 103). Если
+              // объявление от компании, на ней будет только она.
+              kartaVydachi: true,
+              ownerId: int.tryParse(_listing.userId ?? ''),
             ),
           ],
           const SizedBox(height: 3),

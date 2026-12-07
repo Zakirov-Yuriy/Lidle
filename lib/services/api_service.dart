@@ -2007,6 +2007,7 @@ class ApiService {
     bool withTotal = false,
     String? seller,
     String? sort,
+    int? ownerId,
   }) async {
     try {
       final params = <String, String>{
@@ -2022,6 +2023,8 @@ class ApiService {
         if (categoryId != null) 'category_id': categoryId.toString(),
         if (catalogId != null) 'catalog_id': catalogId.toString(),
         if (query != null && query.trim().isNotEmpty) 'q': query.trim(),
+        // Карта одной компании (задача 103): её точки и её объявления.
+        if (ownerId != null) 'owner_id': ownerId.toString(),
       };
 
       final suffix = params.entries
@@ -2044,6 +2047,7 @@ class ApiService {
       return MapPointsResult(
         items: items,
         total: total is num ? total.toInt() : null,
+        company: response['company'] == true,
       );
     } catch (e) {
       /*

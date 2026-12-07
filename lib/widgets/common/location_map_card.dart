@@ -6,6 +6,7 @@ import 'package:flutter/material.dart';
 import 'package:flutter/rendering.dart';
 import 'package:lidle/constants.dart';
 import 'package:lidle/models/map_point.dart';
+import 'package:lidle/pages/full_category_screen/map_screen.dart';
 import 'package:lidle/pages/map/advert_map_screen.dart';
 import 'package:lidle/services/map_service.dart';
 import 'package:yandex_maps_mapkit_lite/mapkit.dart' as ymk;
@@ -35,7 +36,32 @@ class LocationMapCard extends StatelessWidget {
     this.height = 180,
     this.showTitle = true,
     this.showAddress = true,
+    this.kartaVydachi = false,
+    this.ownerId,
   });
+
+  /*
+   * КУДА ВЕДЁТ НАЖАТИЕ (задача 103, 07.12.2026).
+   *
+   * Раньше всегда открывался отдельный экран с одной меткой: ни поиска,
+   * ни разделов, ни соседних объявлений. Теперь из карточек объявления,
+   * товара и компании открывается общая карта выдачи, та же, что с
+   * главного экрана.
+   *
+   * В форме подачи объявления остаётся прежний экран: там человек ставит
+   * свою метку, и чужие объявления вокруг ему только мешают.
+   */
+  final bool kartaVydachi;
+
+  /*
+   * Номер владельца объявления или товара.
+   *
+   * ЕСТЬ ЛИ У НЕГО КОМПАНИЯ, РЕШАЕТ СЕРВЕР: приложению это неоткуда
+   * знать, а у сервера точки продаж под рукой. Есть точка, значит на
+   * карте будет только эта компания, её точки и её объявления. Нет,
+   * значит обычная карта, подведённая к этому объявлению.
+   */
+  final int? ownerId;
 
   /// Где объект. Пусто означает, что блок не рисуется совсем: пустая карта
   /// хуже её отсутствия.
@@ -93,7 +119,9 @@ class LocationMapCard extends StatelessWidget {
           behavior: HitTestBehavior.opaque,
           onTap: () => Navigator.of(context).push(
             MaterialPageRoute(
-              builder: (_) => AdvertMapScreen(point: p),
+              builder: (_) => kartaVydachi
+                  ? MapScreen(ownerId: ownerId, focus: p)
+                  : AdvertMapScreen(point: p),
             ),
           ),
           child: ClipRRect(

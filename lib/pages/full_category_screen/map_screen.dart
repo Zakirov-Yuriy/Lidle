@@ -51,6 +51,8 @@ class MapScreen extends StatefulWidget {
     this.seller,
     this.sort,
     this.title = 'На карте',
+    this.ownerId,
+    this.focus,
   });
 
   /// Та же категория, что в выдаче, если на карту пришли из неё.
@@ -80,6 +82,24 @@ class MapScreen extends StatefulWidget {
   final String? sort;
 
   final String title;
+
+  /*
+   * КАРТА ОДНОЙ КОМПАНИИ (задача 103, 07.12.2026).
+   *
+   * Номер ВЛАДЕЛЬЦА точки продаж. Приходит, когда карту открыли со
+   * страницы компании или из её объявления: тогда на карте только её
+   * точки и только её объявления. Крестик в строке поиска это снимает.
+   */
+  final int? ownerId;
+
+  /*
+   * МЕСТО, К КОТОРОМУ НАДО ПОДЪЕХАТЬ (задача 103, 07.12.2026).
+   *
+   * Карту открыли из объявления обычного человека: компании у него нет,
+   * показывать «всё от этого продавца» незачем, но подвести камеру к
+   * самому объявлению надо, иначе он попадёт на свой город вообще.
+   */
+  final MapPoint? focus;
 
   @override
   State<MapScreen> createState() => _MapScreenState();
@@ -126,6 +146,14 @@ class _MapScreenState extends State<MapScreen> {
    */
   late String? _query = widget.query;
   late int? _catalogId = widget.catalogId;
+
+  /// Компания, которой ограничена карта. Снимается крестиком в поиске.
+  late int? _ownerId = widget.ownerId;
+
+  /// Последний ответ сервера пришёл по компании: тогда камеру подводим к
+  /// тому, что нашлось, а не к выбранному городу. Компания вполне может
+  /// стоять в другом городе, и там человека ждала бы пустая карта.
+  bool _poKompanii = false;
 
   late final TextEditingController _search =
       TextEditingController(text: widget.query ?? '');
@@ -383,17 +411,37 @@ class _MapScreenState extends State<MapScreen> {
                             onSubmitted: (value) {
                               final text = value.trim();
 
-                              setState(() => _query = text.isEmpty ? null : text);
+                              setState(() {
+                                _query = text.isEmpty ? null : text;
+
+                                /*
+                                 * НОВЫЙ ПОИСК ОТМЕНЯЕТ ПРЕЖНЮЮ КОМПАНИЮ
+                                 * (задача 103). Иначе человек, пришедший
+                                 * на карту Аякса и набравший «квартира»,
+                                 * остался бы в квартирах одного Аякса и
+                                 * не понял бы, почему их три.
+                                 */
+                                _ownerId = null;
+                              });
+
                               _refilter();
                             },
                           ),
                         ),
-                        if ((_query ?? '').isNotEmpty)
+                        if ((_query ?? '').isNotEmpty || _ownerId != null)
                           GestureDetector(
                             behavior: HitTestBehavior.opaque,
                             onTap: () {
                               _search.clear();
-                              setState(() => _query = null);
+
+                              setState(() {
+                                _query = null;
+                                // Крестик снимает и компанию: это и есть
+                                // возврат к обычной карте.
+                                _ownerId = null;
+                                _poKompanii = false;
+                              });
+
                               _refilter();
                             },
                             child: const Padding(
@@ -644,12 +692,15 @@ class _MapScreenState extends State<MapScreen> {
       seller: widget.seller,
       sort: widget.sort,
       withTotal: true,
+      ownerId: _ownerId,
     );
 
     if (!mounted || myId != _loadId) return;
 
     final items = result.items;
     final total = result.total ?? items.length;
+
+    _poKompanii = result.company;
 
     /*
      * ПЕРВОЕ ОТКРЫТИЕ: ПОДЪЕЗЖАЕМ ТУДА, ГДЕ ЕСТЬ ОБЪЯВЛЕНИЯ.
@@ -892,6 +943,41 @@ class _MapScreenState extends State<MapScreen> {
   /// на экране оставалось шесть, остальные за краем. Масштаб нельзя
   /// задавать наугад, его надо считать по самим объявлениям.
   Future<void> _startView(ymk.Map map, List<MapItem> items) async {
+    /*
+     * КАРТА КОМПАНИИ ЕДЕТ К КОМПАНИИ (задача 103, 07.12.2026).
+     *
+     * Выбранный город тут только помешает: человек ищет Аякс, а Аякс
+     * стоит в соседнем городе, и карта открылась бы на своём, пустой.
+     * Поэтому кадр собираем по тому, что нашлось.
+     */
+    if (_poKompanii) {
+      if (items.isNotEmpty) _fit(map, _core(items));
+
+      return;
+    }
+
+    /*
+     * ОБЪЯВЛЕНИЕ ОБЫЧНОГО ЧЕЛОВЕКА (задача 103, 07.12.2026).
+     *
+     * Компании у него нет, прятать остальную площадку незачем, но карту
+     * он открыл из конкретного объявления и ждёт увидеть именно его дом,
+     * а не свой город целиком.
+     */
+    final focus = widget.focus;
+
+    if (focus != null) {
+      map.move(
+        ymk.CameraPosition(
+          ymk.Point(latitude: focus.lat, longitude: focus.lon),
+          zoom: 16.0,
+          azimuth: 0.0,
+          tilt: 0.0,
+        ),
+      );
+
+      return;
+    }
+
     final place = SelectedCityService();
 
     /*

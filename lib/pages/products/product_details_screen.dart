@@ -2549,6 +2549,9 @@ class _ProductDetailsScreenState extends State<ProductDetailsScreen> {
               showTitle: false,
               // Адрес стоит строкой выше, в этой же карточке.
               showAddress: false,
+              // Нажатие открывает карту этой компании (задача 103).
+              kartaVydachi: true,
+              ownerId: shop.userId,
             ),
           ],
           const SizedBox(height: 6),

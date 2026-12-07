@@ -1930,6 +1930,10 @@ class _SellerProfileScreenState extends State<SellerProfileScreen> {
             height: 160,
             showTitle: false,
             showAddress: false,
+            // Нажатие открывает карту этой компании: её точки и всё, что
+            // она опубликовала (задача 103).
+            kartaVydachi: true,
+            ownerId: int.tryParse(widget.userId ?? ''),
           ),
         ],
       ],

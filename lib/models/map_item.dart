@@ -79,10 +79,19 @@ class MapItem {
 /// объявлений. Теперь рядом с точками едет настоящее количество, когда
 /// его просят: `total` пусто, если не просили.
 class MapPointsResult {
-  const MapPointsResult({required this.items, this.total});
+  const MapPointsResult({
+    required this.items,
+    this.total,
+    this.company = false,
+  });
 
   final List<MapItem> items;
 
   /// Сколько объявлений в этом кадре на самом деле. Пусто, если не просили.
   final int? total;
+
+  /// Сервер отдал точки ОДНОЙ КОМПАНИИ: слово в поиске оказалось её
+  /// названием либо карту открыли с её страницы (задача 103, 07.12.2026).
+  /// Кадр при этом не ограничен, и камеру надо подвести к найденному.
+  final bool company;
 }
