@@ -16,6 +16,7 @@ import 'package:lidle/models/map_item.dart';
 import 'package:lidle/models/map_point.dart';
 import 'package:lidle/widgets/map/price_flag.dart';
 import 'package:lidle/pages/full_category_screen/mini_property_details_screen.dart';
+import 'package:lidle/pages/full_category_screen/seller_profile_screen.dart';
 import 'package:lidle/pages/products/product_details_screen.dart';
 import 'package:lidle/services/api_service.dart';
 import 'package:lidle/services/map_service.dart';
@@ -749,16 +750,27 @@ class _MapScreenState extends State<MapScreen> {
        * плашек с ценой.
        */
       /*
+       * У МАГАЗИНА НА МЕТКЕ НАЗВАНИЕ, А НЕ ЦЕНА (задача 102, 07.12.2026).
+       *
+       * Цены у точки продаж нет, зато есть имя, и по нему человек сразу
+       * понимает, что перед ним компания, а не случайный товар. Плашка
+       * при этом зелёная.
+       *
        * «Без цены» подписью не ставим: это не цена, а её отсутствие, и
        * плашка с такими словами на карте только мешает. У таких
        * объявлений метка остаётся каплей.
        */
-      final podpis = PriceFlag.short(item.price);
+      final podpis = item.isShop
+          ? _imyaMagazina(item.name)
+          : PriceFlag.short(item.price);
+
       final cena = podpis == 'Без цены' ? null : podpis;
 
       final mark = points.addPlacemarkWithImage(
         ymk.Point(latitude: item.lat, longitude: item.lon),
-        cena == null ? _pinIcon() : _flagFor(cena),
+        cena == null
+            ? _pinIcon()
+            : _flagFor(cena, magazin: item.isShop),
       );
 
       mark.setIconStyle(
@@ -1211,7 +1223,9 @@ class _MapScreenState extends State<MapScreen> {
       final naTochku = 360 / (256 * math.pow(2, zoom));
 
       final podpisi = items
-          .map((i) => PriceFlag.short(i.price))
+          .map((i) => i.isShop
+              ? _imyaMagazina(i.name)
+              : PriceFlag.short(i.price))
           .map((p) => p == 'Без цены' ? null : p)
           .toList();
 
@@ -1306,7 +1320,9 @@ class _MapScreenState extends State<MapScreen> {
 
           final mark = veer.addPlacemarkWithImage(
             point,
-            cena == null ? _pinIcon() : _flagFor(cena),
+            cena == null
+                ? _pinIcon()
+                : _flagFor(cena, magazin: item.isShop),
           );
 
           mark.setIconStyle(
@@ -1562,10 +1578,15 @@ class _MapScreenState extends State<MapScreen> {
                         overflow: TextOverflow.ellipsis,
                       ),
                       const SizedBox(height: 6),
+
+                      // У магазина цены нет: вместо неё говорим, что это
+                      // компания, иначе в карточке стояло бы «Без цены».
                       Text(
-                        PriceFlag.short(item.price),
-                        style: const TextStyle(
-                          color: textPrimary,
+                        item.isShop
+                            ? 'Магазин компании'
+                            : PriceFlag.short(item.price),
+                        style: TextStyle(
+                          color: item.isShop ? inCartGreen : textPrimary,
                           fontSize: 16,
                           fontWeight: FontWeight.w700,
                         ),
@@ -1599,9 +1620,11 @@ class _MapScreenState extends State<MapScreen> {
                           ),
                           onPressed: open,
                           child: Text(
-                            item.isProduct
-                                ? 'Открыть товар'
-                                : 'Открыть объявление',
+                            item.isShop
+                                ? 'Открыть магазин'
+                                : item.isProduct
+                                    ? 'Открыть товар'
+                                    : 'Открыть объявление',
                             style: const TextStyle(
                               fontSize: 13,
                               fontWeight: FontWeight.w600,
@@ -1621,6 +1644,49 @@ class _MapScreenState extends State<MapScreen> {
   }
 
   void _goTo(MapItem item) {
+    /*
+     * МАГАЗИН ВЕДЁТ В ВИТРИНУ (задача 102, 07.12.2026).
+     *
+     * Та же витрина, что открывается по компании в поиске: ассортимент
+     * и данные компании. Открывается по ВЛАДЕЛЬЦУ точки продаж, экран
+     * работает с номером пользователя.
+     */
+    if (item.isShop) {
+      final owner = item.ownerId;
+
+      if (owner == null) return;
+
+      Navigator.push(
+        context,
+        MaterialPageRoute(
+          builder: (_) => SellerProfileScreen(
+            sellerName: item.name,
+            sellerAvatar: const AssetImage(
+              'assets/profile_dashboard/default-photo.svg',
+            ),
+            sellerAvatarUrl: item.image,
+            userId: '$owner',
+          ),
+        ),
+      );
+
+      return;
+    }
+
+    /*
+     * СЧИТАЕМ ПРОСМОТР (задача 102, 07.12.2026).
+     *
+     * Александр спросил, попадают ли открытия с карты в статистику.
+     * Не попадали: счётчик стоит в карточке ленты, а карта открывает
+     * экраны напрямую, минуя её. Считаем здесь, тем же способом, с той
+     * же защитой от повторов.
+     */
+    if (item.isProduct) {
+      ApiService.saveProductViewOnce(item.id);
+    } else {
+      ApiService.saveAdvertViewOnce(item.id);
+    }
+
     /*
      * Открываем теми же экранами, что и выдача. Товар принимает номер, а
      * объявление требует карточку: тогда отдаём ему заготовку с номером,
@@ -1691,8 +1757,20 @@ class _MapScreenState extends State<MapScreen> {
   /// широкая, буква посередине, и девять знаков бывают разной длины.
   /// Теперь подпись меряется так же, как её нарисует карта, и плашка
   /// берётся первая, в которую она помещается с полями.
-  ymk_image.ImageProvider _flagFor(String text) =>
-      _asset('map_flag_w${_shirinaPlashki(text)}.png');
+  ymk_image.ImageProvider _flagFor(String text, {bool magazin = false}) =>
+      _asset('map_${magazin ? 'shop' : 'flag'}_w${_shirinaPlashki(text)}.png');
+
+  /// Короткое имя магазина для метки.
+  ///
+  /// Длинное название превращает плашку в простыню поперёк всей карты,
+  /// а полное имя человек увидит в карточке по нажатию.
+  String _imyaMagazina(String name) {
+    final chistoe = name.trim();
+
+    if (chistoe.isEmpty) return 'Магазин';
+
+    return chistoe.length <= 16 ? chistoe : '${chistoe.substring(0, 15)}…';
+  }
 
   /// Какая плашка возьмётся под эту подпись, в логических точках.
   int _shirinaPlashki(String text) {

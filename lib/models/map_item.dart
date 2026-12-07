@@ -18,9 +18,11 @@ class MapItem {
     required this.price,
     this.image,
     this.date = '',
+    this.ownerId,
   });
 
-  /// `advert` или `product`: по нему экран решает, куда вести по нажатию.
+  /// `advert`, `product` или `shop`: по нему экран решает, куда вести по
+  /// нажатию и каким цветом рисовать метку.
   final String type;
 
   final int id;
@@ -38,6 +40,14 @@ class MapItem {
 
   bool get isProduct => type == 'product';
 
+  /// Точка продаж компании (задача 102, 07.12.2026). Её метка зелёная, а
+  /// нажатие ведёт в витрину магазина, а не в карточку товара.
+  bool get isShop => type == 'shop';
+
+  /// Владелец точки продаж: витрина в приложении открывается по номеру
+  /// пользователя, а не по номеру самой точки.
+  final int? ownerId;
+
   static MapItem? fromJson(dynamic raw) {
     if (raw is! Map) return null;
 
@@ -48,6 +58,7 @@ class MapItem {
 
     return MapItem(
       type: (raw['type'] as String?) ?? 'advert',
+      ownerId: (raw['owner_id'] as num?)?.toInt(),
       id: (raw['id'] as num?)?.toInt() ?? 0,
       lat: lat,
       lon: lon,
