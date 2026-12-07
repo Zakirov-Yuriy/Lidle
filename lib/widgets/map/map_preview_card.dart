@@ -53,7 +53,7 @@ class _MapPreviewCardState extends State<MapPreviewCard> {
   ymk.ClusterizedPlacemarkCollection? _points;
 
   /// Слушателя групп карта держит слабой ссылкой, поэтому он живёт полем.
-  late final _PreviewClusters _clusters = _PreviewClusters(_flagIcon, () => _scale);
+  late final _PreviewClusters _clusters = _PreviewClusters(_flagFor, () => _scale);
 
   double _scale = 1;
 
@@ -291,12 +291,20 @@ class _MapPreviewCardState extends State<MapPreviewCard> {
 
     points.clear();
 
-    final flag = _flagIcon();
+    /*
+     * ОДИНОЧНАЯ МЕТКА ЭТО КАПЛЯ (задача 104, 07.12.2026).
+     *
+     * Подписи на маленькой карте мы не пишем, а рисовали широкую плашку
+     * под цену: по карте стояли пустые красные заплатки, за которыми не
+     * видно самой карты. Плашка остаётся только у групп, где в ней есть
+     * число.
+     */
+    final pin = _pinIcon();
 
     for (final item in items) {
       final mark = points.addPlacemarkWithImage(
         ymk.Point(latitude: item.lat, longitude: item.lon),
-        flag,
+        pin,
       );
 
       mark.setIconStyle(
@@ -439,16 +447,27 @@ class _MapPreviewCardState extends State<MapPreviewCard> {
     return core.isEmpty ? items : core;
   }
 
-  /// Флажок: одна картинка на все метки и на группы.
-  ///
-  /// Картинка берётся ФАЙЛОМ, а не рисуется в коде. Собранные в памяти
-  /// картинки меток уже вешали приложение намертво, см. map_screen.dart.
-  ymk_image.ImageProvider? _flagImage;
+  /*
+   * Картинки меток берутся ФАЙЛАМИ, а не рисуются в коде. Собранные в
+   * памяти картинки уже вешали приложение намертво, см. map_screen.dart.
+   */
+  final Map<String, ymk_image.ImageProvider> _ikonki = {};
 
-  ymk_image.ImageProvider _flagIcon() {
-    return _flagImage ??= ymk_image.ImageProvider.fromImageProvider(
-      const AssetImage('assets/home_page/map_flag.png'),
+  ymk_image.ImageProvider _asset(String name) {
+    return _ikonki[name] ??= ymk_image.ImageProvider.fromImageProvider(
+      AssetImage('assets/home_page/$name'),
     );
+  }
+
+  /// Капля: метка без подписи.
+  ymk_image.ImageProvider _pinIcon() => _asset('map_pin.png');
+
+  /// Плашка под длину числа в группе.
+  ymk_image.ImageProvider _flagFor(String text) {
+    if (text.length <= 3) return _asset('map_flag_s.png');
+    if (text.length <= 9) return _asset('map_flag_m.png');
+
+    return _asset('map_flag.png');
   }
 }
 
@@ -456,7 +475,9 @@ class _MapPreviewCardState extends State<MapPreviewCard> {
 class _PreviewClusters extends ymk.ClusterListener {
   _PreviewClusters(this.icon, this.scale);
 
-  final ymk_image.ImageProvider Function() icon;
+  /// Плашка под длину числа: «2» не должно занимать столько же места,
+  /// сколько «99+».
+  final ymk_image.ImageProvider Function(String text) icon;
 
   /// Функцией, а не числом: плотность экрана известна позже, чем
   /// создаётся слушатель.
@@ -464,8 +485,10 @@ class _PreviewClusters extends ymk.ClusterListener {
 
   @override
   void onClusterAdded(ymk.Cluster cluster) {
+    final text = cluster.size > 99 ? '99+' : '${cluster.size}';
+
     cluster.appearance.setIconWithStyle(
-      icon(),
+      icon(text),
       ymk.IconStyle(anchor: const math.Point(0.5, 1.0), scale: scale()),
     );
 
@@ -477,7 +500,7 @@ class _PreviewClusters extends ymk.ClusterListener {
         outlineWidth: 1,
         placement: ymk.TextStylePlacement.Center,
       ),
-      text: cluster.size > 99 ? '99+' : '${cluster.size}',
+      text: text,
     );
   }
 }

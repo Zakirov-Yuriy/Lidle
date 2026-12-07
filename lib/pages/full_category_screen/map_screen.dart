@@ -656,8 +656,6 @@ class _MapScreenState extends State<MapScreen> {
      */
     _scale = MediaQuery.of(context).devicePixelRatio / 3;
 
-    final flag = _flagIcon();
-
     // Порог подобран на глаз: сотня подписей рисуется легко.
     /*
      * ЦЕНУ ПИШЕМ, ТОЛЬКО КОГДА МЕТОК МАЛО (задача 104, 07.12.2026).
@@ -675,9 +673,22 @@ class _MapScreenState extends State<MapScreen> {
     final withPrice = items.length <= 40;
 
     for (final item in items) {
+      /*
+       * БЕЗ ЦЕНЫ СТАВИМ КАПЛЮ, А НЕ ПУСТУЮ ПЛАШКУ (задача 104, 07.12.2026).
+       *
+       * Александр прислал экран, где по городу стоят пустые красные
+       * плашки: нажимаешь, а там обычное объявление с ценой. Так и было:
+       * когда меток много, цену мы не пишем, а плашку всё равно рисовали,
+       * и выходила широкая красная заплатка ни о чём.
+       *
+       * Теперь без цены метка это узкая капля, та же, что была здесь до
+       * плашек с ценой.
+       */
+      final cena = withPrice ? PriceFlag.short(item.price) : null;
+
       final mark = points.addPlacemarkWithImage(
         ymk.Point(latitude: item.lat, longitude: item.lon),
-        flag,
+        cena == null ? _pinIcon() : _flagFor(cena),
       );
 
       mark.setIconStyle(
@@ -701,7 +712,7 @@ class _MapScreenState extends State<MapScreen> {
        * равно склеены в группы, и читать там нечего. Стоит приблизить,
        * точек становится меньше, и цены появляются.
        */
-      if (withPrice) {
+      if (cena != null) {
         mark.setTextWithStyle(
           const ymk.TextStyle(
             size: 13,
@@ -709,7 +720,7 @@ class _MapScreenState extends State<MapScreen> {
             outlineWidth: 0,
             placement: ymk.TextStylePlacement.Center,
           ),
-          text: PriceFlag.short(item.price),
+          text: cena,
         );
       }
 
@@ -1339,17 +1350,43 @@ class _MapScreenState extends State<MapScreen> {
     );
   }
 
-  /// Флажок: одна картинка на все метки и на группы.
-  ymk_image.ImageProvider? _flagImage;
+  /*
+   * ПЛАШКА ПОД ДЛИНУ ПОДПИСИ (задача 104, 07.12.2026).
+   *
+   * Плашка была одна на всё, шириной под «450 тыс ₽», и число 2 в группе
+   * занимало на карте столько же места, сколько цена: по городу стояли
+   * широкие красные заплатки, за которыми не видно самой карты.
+   *
+   * Ширин теперь три, и все они ЛЕЖАТ ФАЙЛАМИ. Собирать картинку в
+   * памяти под точную ширину мы уже пробовали, и это кончилось висом
+   * приложения намертво: карта просит картинку в момент нажатия и ждёт
+   * её на главном потоке. Подробности выше по файлу, повторять не надо.
+   */
+  final Map<String, ymk_image.ImageProvider> _ikonki = {};
 
-  ymk_image.ImageProvider _flagIcon() {
-    return _flagImage ??= ymk_image.ImageProvider.fromImageProvider(
-      const AssetImage('assets/home_page/map_flag.png'),
+  ymk_image.ImageProvider _asset(String name) {
+    return _ikonki[name] ??= ymk_image.ImageProvider.fromImageProvider(
+      AssetImage('assets/home_page/$name'),
     );
   }
 
+  /// Плашка, в которую подпись влезает, но не болтается.
+  ///
+  /// Пороги на глаз по ширине картинок: узкая держит «99+», средняя
+  /// «15 млн ₽», широкая остальное вроде «1 250 000 ₽».
+  ymk_image.ImageProvider _flagFor(String text) {
+    final n = text.length;
 
-  ymk_image.ImageProvider _clusterIcon() => _flagIcon();
+    if (n <= 3) return _asset('map_flag_s.png');
+    if (n <= 9) return _asset('map_flag_m.png');
+
+    return _asset('map_flag.png');
+  }
+
+  /// Капля: метка без подписи.
+  ymk_image.ImageProvider _pinIcon() => _asset('map_pin.png');
+
+  ymk_image.ImageProvider _clusterIcon(String text) => _flagFor(text);
 }
 
 /// Снимок в окне объявления, который появляется не сразу.
@@ -1419,7 +1456,9 @@ class _MapWatch extends ymk.MapCameraListener {
 class _Clusters extends ymk.ClusterListener {
   _Clusters(this.icon, this.onTap, this.scale);
 
-  final ymk_image.ImageProvider Function() icon;
+  /// Плашка под длину подписи: число 2 не должно занимать столько же
+  /// места, сколько «450 тыс ₽».
+  final ymk_image.ImageProvider Function(String text) icon;
 
   /// Во сколько раз уменьшать картинку флажка. Функцией, а не числом:
   /// плотность экрана становится известна позже, чем создаётся слушатель.
@@ -1433,8 +1472,10 @@ class _Clusters extends ymk.ClusterListener {
 
   @override
   void onClusterAdded(ymk.Cluster cluster) {
+    final text = cluster.size > 99 ? '99+' : '${cluster.size}';
+
     cluster.appearance.setIconWithStyle(
-      icon(),
+      icon(text),
       // Остриё плашки стоит на месте, как у одиночной метки.
       ymk.IconStyle(anchor: const math.Point(0.5, 1.0), scale: scale()),
     );
@@ -1454,7 +1495,7 @@ class _Clusters extends ymk.ClusterListener {
         outlineWidth: 1,
         placement: ymk.TextStylePlacement.Center,
       ),
-      text: cluster.size > 99 ? '99+' : '${cluster.size}',
+      text: text,
     );
 
     final tap = _ClusterTap(onTap);
