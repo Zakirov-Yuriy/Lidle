@@ -53,6 +53,20 @@ class RealEstateListingsScreen extends StatefulWidget {
   /// Предварительно выбранный город при переходе с filters_screen
   final String? preSelectedCity;
 
+  /*
+   * СЛОВО ИЗ ПОИСКА (задача 105, 08.12.2026).
+   *
+   * Человек искал «дом» на главной, посмотрел карту и нажал «Список».
+   * Он ждёт тот же самый отбор, что видел на карте, поэтому слово едет
+   * сюда и уходит в запрос к серверу, а не остаётся висеть в поле.
+   *
+   * Отбор по слову делает СЕРВЕР, как и в выдаче: он ищет по названию,
+   * описанию, разделу, характеристикам и названию компании. Местная
+   * фильтрация в этом экране работает по уже загруженным карточкам и
+   * для такого не годится.
+   */
+  final String? search;
+
   const RealEstateListingsScreen({
     super.key,
     this.categoryId,
@@ -61,6 +75,7 @@ class RealEstateListingsScreen extends StatefulWidget {
     this.isFromFullCategory = false,
     this.preSelectedCity,
     this.catalogName,
+    this.search,
   });
 
   @override
@@ -145,7 +160,9 @@ class _RealEstateListingsScreenState extends State<RealEstateListingsScreen> {
     // Подпись места до поиска: после очистки поиска вернём её.
     _baseCityName = _selectedCityName;
     
-    _searchController = TextEditingController();
+    // Слово из поиска видно в строке сразу: человек должен понимать, по
+    // чему собрана выдача, и уметь стереть его крестиком.
+    _searchController = TextEditingController(text: widget.search ?? '');
     // 🚀 ОПТИМИЗАЦИЯ: Отложить загрузку атрибутов после отрисовки UI
     // Сначала загружаем объявления, потом атрибуты в фоне
     _loadAdverts();
@@ -180,7 +197,8 @@ class _RealEstateListingsScreenState extends State<RealEstateListingsScreen> {
         ? 'all'
         : 'c${_place.cityId ?? 0}r${_place.regionId ?? 0}';
 
-    return 'listings_${widget.categoryId}_${widget.catalogId}_${sort ?? _currentSort}_${place}_$filters';
+    // Слово входит в ключ: по «дом» и по «гараж» это разные выдачи.
+    return 'listings_${widget.categoryId}_${widget.catalogId}_${widget.search ?? ''}_${sort ?? _currentSort}_${place}_$filters';
   }
 
   /// Проверяет является ли кеш валидным
@@ -421,6 +439,7 @@ class _RealEstateListingsScreenState extends State<RealEstateListingsScreen> {
       var response = await ApiService.getAdverts(
         categoryId: widget.categoryId,
         catalogId: widget.catalogId,
+        search: widget.search,
         sort: sort,
         filters: filtersForApi.isNotEmpty ? filtersForApi : null,
         place: placeQuery.isNotEmpty ? placeQuery : null,
@@ -1748,8 +1767,12 @@ class _RealEstateListingsScreenState extends State<RealEstateListingsScreen> {
 
   Widget _buildSectionHeader() {
     // Форматируем заголовок из категории, удаляя переносы строк и очищая текст
-    final displayTitle =
-        widget.categoryName?.replaceAll('\n', ' ').trim() ?? 'Объявления';
+    // Пришли с карты по слову, и раздел не выбран: заголовком ставим само
+    // слово, иначе над выдачей по запросу «дом» стояло бы «Объявления».
+    final poisk = widget.search?.trim() ?? '';
+
+    final displayTitle = widget.categoryName?.replaceAll('\n', ' ').trim() ??
+        (poisk.isEmpty ? 'Объявления' : poisk);
 
     return Padding(
       padding: const EdgeInsets.symmetric(horizontal: 12),

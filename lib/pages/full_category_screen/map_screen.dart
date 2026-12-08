@@ -16,6 +16,7 @@ import 'package:lidle/models/map_item.dart';
 import 'package:lidle/models/map_point.dart';
 import 'package:lidle/widgets/map/price_flag.dart';
 import 'package:lidle/pages/full_category_screen/mini_property_details_screen.dart';
+import 'package:lidle/pages/full_category_screen/real_estate_listings_screen.dart';
 import 'package:lidle/pages/full_category_screen/seller_profile_screen.dart';
 import 'package:lidle/pages/products/product_details_screen.dart';
 import 'package:lidle/services/api_service.dart';
@@ -340,7 +341,90 @@ class _MapScreenState extends State<MapScreen> {
 
           // Надпись: одна на все случаи.
           _note(),
+
+          // Кнопка «Список» в левом нижнем углу.
+          _spisok(),
         ],
+      ),
+    );
+  }
+
+  /*
+   * КНОПКА «СПИСОК» (задача 105, 08.12.2026).
+   *
+   * Александр показал, как это сделано у Авито: карта и список это два
+   * взгляда на одну и ту же выдачу, и переключаться между ними человек
+   * должен одним нажатием, а не возвратом на главную и повторным
+   * поиском.
+   *
+   * ОТБОР ПЕРЕЕЗЖАЕТ ЦЕЛИКОМ: слово из строки поиска и выбранный раздел.
+   * Искал «дом», значит в списке дома, и слово стоит в строке поиска
+   * того экрана, чтобы человек видел, по чему собрана выдача.
+   *
+   * ОТБИРАЕТ ПО СЛОВУ СЕРВЕР, той же ручкой выдачи, что и главная. Это
+   * важно: на карте лежит до пятисот ближайших точек, а в списке должно
+   * быть всё, что нашлось, с подгрузкой страницами.
+   */
+  Widget _spisok() {
+    String? razdel;
+
+    for (final c in _catalogs) {
+      if (c.id == _catalogId) {
+        razdel = c.name;
+
+        break;
+      }
+    }
+
+    return SafeArea(
+      child: Align(
+        alignment: Alignment.bottomLeft,
+        child: Padding(
+          padding: const EdgeInsets.only(left: 12, bottom: 16),
+          child: GestureDetector(
+            behavior: HitTestBehavior.opaque,
+            onTap: () => Navigator.of(context).push(
+              MaterialPageRoute(
+                builder: (_) => RealEstateListingsScreen(
+                  catalogId: _catalogId,
+                  categoryName: razdel,
+                  catalogName: razdel,
+                  search: (_query ?? '').trim().isEmpty ? null : _query,
+                ),
+              ),
+            ),
+            child: Container(
+              padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 10),
+              decoration: BoxDecoration(
+                color: formBackground,
+                borderRadius: BorderRadius.circular(22),
+                boxShadow: const [
+                  BoxShadow(
+                    color: Color(0x33000000),
+                    blurRadius: 8,
+                    offset: Offset(0, 2),
+                  ),
+                ],
+              ),
+              child: const Row(
+                mainAxisSize: MainAxisSize.min,
+                children: [
+                  Icon(Icons.format_list_bulleted,
+                      size: 18, color: Colors.white),
+                  SizedBox(width: 8),
+                  Text(
+                    'Список',
+                    style: TextStyle(
+                      color: Colors.white,
+                      fontSize: 14,
+                      fontWeight: FontWeight.w600,
+                    ),
+                  ),
+                ],
+              ),
+            ),
+          ),
+        ),
       ),
     );
   }
