@@ -902,7 +902,10 @@ class _HomePageState extends State<HomePage>
         : 'Сначала показываем ваш город: $cityName';
 
     return Padding(
-      padding: const EdgeInsets.fromLTRB(12, 6, 12, 0),
+      // Отступ от заголовка «Самое новое» вдвое меньше прежнего
+      // (08.12.2026, задача 105): подпись относится к этому заголовку и
+      // должна стоять к нему вплотную.
+      padding: const EdgeInsets.fromLTRB(12, 3, 12, 0),
       child: Row(
         children: [
           const Icon(Icons.place_outlined, size: 16, color: textSecondary),

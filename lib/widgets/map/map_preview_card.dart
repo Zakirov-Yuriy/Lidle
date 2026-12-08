@@ -43,8 +43,16 @@ class MapPreviewCard extends StatefulWidget {
 }
 
 class _MapPreviewCardState extends State<MapPreviewCard> {
-  /// Высота карты в ленте: примерно как фотография карточки объявления.
-  static const double _height = 180;
+  /*
+   * ВЫСОТА КАРТЫ В ЛЕНТЕ (правка 08.12.2026, задача 105).
+   *
+   * Было 180, примерно как фотография карточки объявления. По просьбе
+   * заказчика треть от этого: карта в ленте отвечает на вопрос «что есть
+   * рядом», а не заменяет собой большую карту, и полэкрана под неё
+   * отдавать незачем. Кто захочет разглядывать, нажмёт и откроет её во
+   * весь экран.
+   */
+  static const double _height = 60;
 
   /// Больше на такой карте всё равно не разглядеть, а запрос тяжелеет.
   static const int _limit = 200;
@@ -170,22 +178,25 @@ class _MapPreviewCardState extends State<MapPreviewCard> {
 
                     if (!_pervayaZagruzka)
                       Positioned(
-                      right: 10,
-                      bottom: 10,
+                      right: 8,
+                      bottom: 8,
+                      // Кнопка уменьшена вместе с картой (08.12.2026): на
+                      // полосе в шестьдесят точек прежняя занимала почти
+                      // всю высоту и закрывала собой метки.
                       child: Container(
                         padding: const EdgeInsets.symmetric(
-                          horizontal: 12,
-                          vertical: 8,
+                          horizontal: 9,
+                          vertical: 4,
                         ),
                         decoration: BoxDecoration(
                           color: activeIconColor,
-                          borderRadius: BorderRadius.circular(10),
+                          borderRadius: BorderRadius.circular(8),
                         ),
                         child: const Text(
                           'Смотреть на карте',
                           style: TextStyle(
                             color: Colors.white,
-                            fontSize: 12,
+                            fontSize: 11,
                             fontWeight: FontWeight.w700,
                           ),
                         ),
