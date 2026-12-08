@@ -1396,15 +1396,20 @@ class _HomePageState extends State<HomePage>
                     ? byRank
                     : byTitle;
 
-                final exact = listings.where(matches).toList();
-                final rest = listings.where((l) => !matches(l)).toList();
-
-                // Совпало только по описанию или по продавцу: делить нечего,
-                // показываем одним списком, как было.
-                if (exact.isNotEmpty) {
-                  exactListings = exact;
-                  otherListings = rest;
-                }
+                /*
+                 * ТОЛЬКО ТОЧНЫЕ СОВПАДЕНИЯ (задача 105, 08.12.2026).
+                 *
+                 * Было мягче: совпавшие по описанию уезжали вниз, под
+                 * заголовок «Ещё по запросу». На городе это сыграло
+                 * плохо: в Кузьминках домов нет вовсе, и на запрос «дом»
+                 * человек получал вакансию оператора ПК, где слово
+                 * встретилось в описании. Выглядит как сломанный поиск.
+                 *
+                 * Теперь по запросу показываем только то, что человек
+                 * искал, а если этого нет, честно говорим, что нет.
+                 */
+                exactListings = listings.where(matches).toList();
+                otherListings = const <Listing>[];
               }
 
               Widget buildGrid(List<Listing> items) => GridView.builder(
@@ -1436,7 +1441,29 @@ class _HomePageState extends State<HomePage>
               return Column(
                 crossAxisAlignment: CrossAxisAlignment.start,
                 children: [
-                  buildGrid(exactListings),
+                  /*
+                   * НИЧЕГО НЕ НАШЛОСЬ (задача 105, 08.12.2026).
+                   *
+                   * Чаще всего это значит, что искали в своём городе, а
+                   * там этого нет. Поэтому и говорим про город: рядом,
+                   * строкой выше, стоит «Сбросить», которым человек
+                   * раздвинет поиск на всю страну.
+                   */
+                  if (searchQuery.isNotEmpty && exactListings.isEmpty)
+                    Padding(
+                      padding: const EdgeInsets.fromLTRB(12, 24, 12, 40),
+                      child: Text(
+                        searchState != null && searchState.feedAllCities
+                            ? 'По запросу ничего не нашлось'
+                            : 'В вашем городе по запросу ничего не нашлось',
+                        style: const TextStyle(
+                          color: textMuted,
+                          fontSize: 14,
+                        ),
+                      ),
+                    )
+                  else
+                    buildGrid(exactListings),
                   if (otherListings.isNotEmpty) ...[
                     const SizedBox(height: 18),
                     const Padding(
@@ -1477,21 +1504,9 @@ class _HomePageState extends State<HomePage>
                           ),
                         ),
                       )
-                    else if (!searchState.hasMore && listings.isNotEmpty)
-                      Padding(
-                        padding: const EdgeInsets.only(
-                          left: 12,
-                          right: 12,
-                          top: 18,
-                        ),
-                        child: Text(
-                          'Это всё, что нашлось по запросу: ${listings.length}',
-                          style: const TextStyle(
-                            color: textMuted,
-                            fontSize: 14,
-                          ),
-                        ),
-                      ),
+                    // Строки «Это всё, что нашлось по запросу: N» больше
+                    // нет (задача 105, 08.12.2026, просьба заказчика):
+                    // конец выдачи человек и так видит.
                   ],
                   // 🔘 Показываем кнопку "Показать больше объявлений" если >= 24 объявлений.
                   // В поиске её нет: она уводит в общий каталог и теряет запрос.
