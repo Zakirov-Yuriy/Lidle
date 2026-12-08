@@ -1322,7 +1322,21 @@ class _HomePageState extends State<HomePage>
               ),
             ),
           ),
+          /*
+           * ПОДПИСЬ ПРО ГОРОД ЕСТЬ И ПРИ ПОИСКЕ (задача 105, 08.12.2026).
+           *
+           * Раньше она рисовалась только у обычной ленты, а поиск это
+           * другое состояние, и подпись пропадала вместе с кнопкой
+           * «Сбросить». Выходило, что расширить поиск на всю страну
+           * нельзя именно тогда, когда это нужнее всего.
+           */
           if (state is ListingsLoaded &&
+              (state.feedCityName != null || state.feedAllCities))
+            _buildFeedCityNotice(
+              cityName: state.feedCityName,
+              allCities: state.feedAllCities,
+            )
+          else if (state is ListingsSearchResults &&
               (state.feedCityName != null || state.feedAllCities))
             _buildFeedCityNotice(
               cityName: state.feedCityName,

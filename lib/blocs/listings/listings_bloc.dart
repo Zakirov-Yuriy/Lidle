@@ -565,12 +565,28 @@ class ListingsBloc extends Bloc<ListingsEvent, ListingsState> {
       // 🔍 Глобальный поиск через бэкенд: объявления (заголовок, описание и
       // название компании) и сами компании с магазинами — одним заходом,
       // параллельно (задача 28, 24.09.2026).
+      /*
+       * ПОИСК СЧИТАЕТСЯ С ГОРОДОМ (задача 105, 08.12.2026).
+       *
+       * Подпись над лентой обещает «сначала показываем ваш город», и
+       * пока человек листает ленту, так и есть. А поиск до этой правки
+       * шёл по всей стране, и подпись над ним была бы ложью, поэтому её
+       * просто не показывали. Теперь наоборот: поиск сужен тем же
+       * городом, а подпись осталась на месте, со «Сбросить».
+       *
+       * Город берём ТОТ ЖЕ, по которому собрана лента, а не выбранный в
+       * фильтрах категории: человек видит подпись про этот город и
+       * сбрасывает именно его.
+       */
+      final gorod = _ignoreFeedCity ? null : SelectedCityService().homeCityId;
+
       final results = await Future.wait([
         ApiService.getAdverts(
           search: query,
           token: token,
           page: 1,
           limit: searchPageSize,
+          place: gorod == null ? null : {'city_id': gorod},
         ),
         CompaniesSearchService.search(query),
       ]);
@@ -609,6 +625,8 @@ class ListingsBloc extends Bloc<ListingsEvent, ListingsState> {
           // и мы не упёрлись в потолок выдачи.
           hasMore: lastPage > 1 && searchResults.length < searchLimit,
           total: total,
+          feedCityName: _feedCityName ?? SelectedCityService().homeCityName,
+          feedAllCities: _ignoreFeedCity,
       );
 
       _lastSearchState = searchState;
@@ -654,11 +672,16 @@ class ListingsBloc extends Bloc<ListingsEvent, ListingsState> {
       final token = await TokenService.getCurrentToken();
       final nextPage = _searchPage + 1;
 
+      // Догрузка идёт по тому же городу, что и первая страница, иначе со
+      // второй страницы в выдачу полезли бы чужие города.
+      final gorod = _ignoreFeedCity ? null : SelectedCityService().homeCityId;
+
       final response = await ApiService.getAdverts(
         search: _lastSearchQuery,
         token: token,
         page: nextPage,
         limit: searchPageSize,
+        place: gorod == null ? null : {'city_id': gorod},
       );
 
       // Пока ходили на сервер, человек мог начать новый поиск. Тогда наш
@@ -1171,6 +1194,18 @@ class ListingsBloc extends Bloc<ListingsEvent, ListingsState> {
     }
 
     _lastRefreshTime = null;
+
+    /*
+     * ИДЁТ ПОИСК, ЗНАЧИТ ПЕРЕСЧИТЫВАЕМ ПОИСК (задача 105, 08.12.2026).
+     *
+     * Иначе нажатие на «Сбросить» посреди поиска возвращало обычную
+     * ленту, то есть молча выбрасывало то, что человек искал.
+     */
+    if (_lastSearchQuery.trim().isNotEmpty) {
+      add(SearchListingsEvent(query: _lastSearchQuery));
+
+      return;
+    }
 
     add(LoadListingsEvent(forceRefresh: true));
   }

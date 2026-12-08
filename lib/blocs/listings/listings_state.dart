@@ -96,6 +96,18 @@ class ListingsSearchResults extends ListingsState {
   /// Сколько всего нашлось по запросу, по словам сервера.
   final int total;
 
+  /*
+   * ГОРОД ЖИВЁТ И ВО ВРЕМЯ ПОИСКА (задача 105, 08.12.2026).
+   *
+   * Подпись «Сначала показываем ваш город» со «Сбросить» пропадала, как
+   * только человек что-то искал: она рисуется по состоянию ленты, а
+   * поиск это другое состояние, и города в нём не было вовсе. Человек
+   * при этом терял возможность расширить поиск на всю страну, хотя
+   * именно при поиске это нужнее всего.
+   */
+  final String? feedCityName;
+  final bool feedAllCities;
+
   ListingsSearchResults({
     required this.searchResults,
     required this.query,
@@ -105,6 +117,8 @@ class ListingsSearchResults extends ListingsState {
     this.hasMore = false,
     this.isLoadingMore = false,
     this.total = 0,
+    this.feedCityName,
+    this.feedAllCities = false,
   });
 
   ListingsSearchResults copyWith({
@@ -123,6 +137,8 @@ class ListingsSearchResults extends ListingsState {
       hasMore: hasMore ?? this.hasMore,
       isLoadingMore: isLoadingMore ?? this.isLoadingMore,
       total: total ?? this.total,
+      feedCityName: feedCityName,
+      feedAllCities: feedAllCities,
     );
   }
 }
