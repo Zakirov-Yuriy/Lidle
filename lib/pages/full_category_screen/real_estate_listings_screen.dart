@@ -67,6 +67,17 @@ class RealEstateListingsScreen extends StatefulWidget {
    */
   final String? search;
 
+  /*
+   * ЧТО ПРИЕХАЛО С ЭКРАНА ФИЛЬТРОВ (задача 105, 08.12.2026).
+   *
+   * Кнопка «Показать» раньше вела на карту, теперь сюда, и всё
+   * выбранное там должно доехать: тип продавца, порядок по дате и
+   * порядок по цене. Выбрать можно и дату, и цену сразу, поэтому их два.
+   */
+  final String? seller;
+  final String? sortDate;
+  final String? sortPrice;
+
   const RealEstateListingsScreen({
     super.key,
     this.categoryId,
@@ -76,6 +87,9 @@ class RealEstateListingsScreen extends StatefulWidget {
     this.preSelectedCity,
     this.catalogName,
     this.search,
+    this.seller,
+    this.sortDate,
+    this.sortPrice,
   });
 
   @override
@@ -162,6 +176,19 @@ class _RealEstateListingsScreenState extends State<RealEstateListingsScreen> {
     
     // Слово из поиска видно в строке сразу: человек должен понимать, по
     // чему собрана выдача, и уметь стереть его крестиком.
+    // Порядок и тип продавца с экрана фильтров.
+    if (widget.sortDate != null && widget.sortDate!.isNotEmpty) {
+      _currentSort = widget.sortDate;
+      _selectedSortOptions
+        ..clear()
+        ..add(widget.sortDate == 'old' ? 'Сначала старые' : 'Сначала новые');
+      _appliedFilters['sort_date'] = widget.sortDate;
+    }
+
+    if (widget.sortPrice != null && widget.sortPrice!.isNotEmpty) {
+      _appliedFilters['sort_price'] = widget.sortPrice;
+    }
+
     _searchController = TextEditingController(text: widget.search ?? '');
     // 🚀 ОПТИМИЗАЦИЯ: Отложить загрузку атрибутов после отрисовки UI
     // Сначала загружаем объявления, потом атрибуты в фоне
@@ -234,7 +261,7 @@ class _RealEstateListingsScreenState extends State<RealEstateListingsScreen> {
         : 'c${_place.cityId ?? 0}r${_place.regionId ?? 0}';
 
     // Слово входит в ключ: по «дом» и по «гараж» это разные выдачи.
-    return 'listings_${widget.categoryId}_${widget.catalogId}_${widget.search ?? ''}_${sort ?? _currentSort}_${place}_$filters';
+    return 'listings_${widget.categoryId}_${widget.catalogId}_${widget.search ?? ''}_${widget.seller ?? ''}_${sort ?? _currentSort}_${place}_$filters';
   }
 
   /// Проверяет является ли кеш валидным
@@ -476,6 +503,7 @@ class _RealEstateListingsScreenState extends State<RealEstateListingsScreen> {
         categoryId: widget.categoryId,
         catalogId: widget.catalogId,
         search: widget.search,
+        seller: widget.seller,
         sort: sort,
         filters: filtersForApi.isNotEmpty ? filtersForApi : null,
         place: placeQuery.isNotEmpty ? placeQuery : null,

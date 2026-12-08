@@ -5,7 +5,7 @@ import 'package:lidle/blocs/listings/listings_event.dart';
 import 'package:lidle/constants.dart';
 import 'package:lidle/core/logger.dart';
 import 'package:lidle/models/catalog_model.dart' as catalog_models;
-import 'package:lidle/pages/full_category_screen/map_screen.dart';
+import 'package:lidle/pages/full_category_screen/real_estate_listings_screen.dart';
 import 'package:lidle/widgets/dialogs/cities_filter_dialog.dart';
 import 'package:lidle/pages/full_category_screen/full_category_screen.dart';
 import 'package:lidle/services/api_service.dart';
@@ -187,38 +187,47 @@ class _FiltersScreenState extends State<FiltersScreen> {
 
     navigator.pop();
 
+    /*
+     * «ПОКАЗАТЬ» ВЕДЁТ В СПИСОК, А НЕ НА КАРТУ (задача 105, 08.12.2026).
+     *
+     * До этого кнопка открывала карту: так было сделано в задаче 100,
+     * когда карта только появилась и была главным ответом на «покажи».
+     * Александр попросил иначе, и это правильнее: человек, собравший
+     * фильтр из раздела, города, порядка и типа продавца, хочет ВИДЕТЬ
+     * объявления, а не точки. Карта осталась на главном экране и в
+     * кнопке «Список» наоборот.
+     *
+     * Город сюда не передаём: его экран списка берёт из общего выбора,
+     * `SelectedCityService`, куда наш выбор уже записан.
+     */
     await navigator.push(
       MaterialPageRoute(
-        builder: (_) => MapScreen(
-          query: query.isEmpty ? null : query,
+        builder: (_) => RealEstateListingsScreen(
           categoryId: _categoryId,
           catalogId: _categoryId == null ? _catalogId : null,
+          categoryName:
+              _selectedCategories.isEmpty ? null : _selectedCategories.first,
+          catalogName:
+              _selectedCategories.isEmpty ? null : _selectedCategories.first,
+          search: query.isEmpty ? null : query,
           seller: switch (_account) {
             AccountKind.private => 'private',
             AccountKind.business => 'business',
             AccountKind.all => null,
           },
-          sort: _sortKey(),
-          title: _selectedCategories.isEmpty
-              ? 'Объявления на карте'
-              : _selectedCategories.first,
+          sortDate: switch (_dateSort) {
+            DateSort.oldest => 'old',
+            DateSort.newest => 'new',
+            null => null,
+          },
+          sortPrice: switch (_priceSort) {
+            PriceSort.expensive => 'expensive',
+            PriceSort.cheap => 'cheap',
+            null => null,
+          },
         ),
       ),
     );
-  }
-
-  /// Порядок для карты: цена важнее даты, если выбрана и она.
-  ///
-  /// На экране это два отдельных ряда кнопок, и выбрать можно оба. На
-  /// карте порядок решает не вид списка, а то, какие объявления попадут в
-  /// кадр при потолке, поэтому берём одно.
-  String? _sortKey() {
-    if (_priceSort == PriceSort.expensive) return 'price_desc';
-    if (_priceSort == PriceSort.cheap) return 'price_asc';
-    if (_dateSort == DateSort.oldest) return 'oldest';
-    if (_dateSort == DateSort.newest) return 'newest';
-
-    return null;
   }
 
   @override

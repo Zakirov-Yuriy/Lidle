@@ -1121,6 +1121,11 @@ class ApiService {
     int? catalogId,
     String? sort,
     String? search,
+    /*
+     * Частное лицо или бизнес (задача 105, 08.12.2026). У нас это не поле
+     * пользователя, а характеристика объявления, отбор делает сервер.
+     */
+    String? seller,
     Map<String, dynamic>? filters,
     Map<String, int>? place,
     int? page,
@@ -1149,6 +1154,7 @@ class ApiService {
         queryParams['search'] = search.trim();
       }
       
+      if (seller != null && seller.isNotEmpty) queryParams['seller'] = seller;
       if (sort != null) queryParams['sort'] = sort;
       if (page != null) queryParams['page'] = page;
       if (limit != null) queryParams['limit'] = limit;
