@@ -902,10 +902,10 @@ class _HomePageState extends State<HomePage>
         : 'Сначала показываем ваш город: $cityName';
 
     return Padding(
-      // Отступ от заголовка «Самое новое» вдвое меньше прежнего
-      // (08.12.2026, задача 105): подпись относится к этому заголовку и
-      // должна стоять к нему вплотную.
-      padding: const EdgeInsets.fromLTRB(12, 3, 12, 0),
+      // Подпись относится к заголовку «Самое новое» и стоит к нему
+      // вплотную (08.12.2026, задача 105): своего отступа сверху у неё
+      // больше нет.
+      padding: const EdgeInsets.fromLTRB(12, 0, 12, 0),
       child: Row(
         children: [
           const Icon(Icons.place_outlined, size: 16, color: textSecondary),
@@ -924,7 +924,7 @@ class _HomePageState extends State<HomePage>
             },
             behavior: HitTestBehavior.opaque,
             child: Padding(
-              padding: const EdgeInsets.symmetric(horizontal: 4, vertical: 4),
+              padding: const EdgeInsets.symmetric(horizontal: 4, vertical: 2),
               child: Text(
                 allCities ? 'Мой город' : 'Сбросить',
                 style: const TextStyle(
@@ -1194,6 +1194,16 @@ class _HomePageState extends State<HomePage>
                 color: textPrimary,
                 fontSize: 18,
                 fontWeight: FontWeight.w600,
+                /*
+                 * ВЫСОТА СТРОКИ ВПЛОТНУЮ К БУКВАМ (08.12.2026, задача 105).
+                 *
+                 * Зазор между заголовком и подписью про город делали не
+                 * отступы, их там три точки, а запас строки: у шрифта
+                 * восемнадцатого размера он сам по себе около восьми
+                 * точек сверху и снизу. Поэтому убираем его здесь, а не
+                 * продолжаем срезать отступы, которых уже почти нет.
+                 */
+                height: 1.05,
               ),
             ),
           ),
