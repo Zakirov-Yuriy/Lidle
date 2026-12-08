@@ -383,25 +383,49 @@ class _SellerProfileScreenState extends State<SellerProfileScreen> {
      * человек видел ленту с начала: выбранного раздела не видно вовсе,
      * и выходит, что выдача отобрана неизвестно чем.
      *
+     * СЧИТАЕМ СДВИГ САМИ, а не просим карту прокрутиться к виджету.
+     * Первый заход так и был сделан, через `Scrollable.ensureVisible`, и
+     * не сработал: горизонтальный список строит только то, что видно на
+     * экране, а нужной кнопки там ещё нет, значит и подводить не к чему.
+     *
+     * Поэтому складываем ширины кнопок до нужной: ширина надписи плюс
+     * поля и зазор. Меряем тем же шрифтом, которым рисуем.
+     *
      * Делаем это ОДИН РАЗ, при первом показе: дальше человек крутит
      * ленту сам, и дёргать её под ним нельзя.
      */
     if (widget.categoryId != null && !_razdelPokazan) {
       WidgetsBinding.instance.addPostFrameCallback((_) {
         if (!mounted || _razdelPokazan) return;
-
-        final mesto = _vybrannyyRazdel.currentContext;
-
-        if (mesto == null) return;
+        if (!_razdelyScroll.hasClients) return;
 
         _razdelPokazan = true;
 
-        Scrollable.ensureVisible(
-          mesto,
-          // Чуть левее середины: видно и сам раздел, и что лента
-          // продолжается в обе стороны.
-          alignment: 0.2,
-          duration: const Duration(milliseconds: 300),
+        var sdvig = _shirinaKnopki('Все');
+        var nashli = false;
+
+        for (final c in categories) {
+          if (c.id == widget.categoryId) {
+            nashli = true;
+
+            break;
+          }
+
+          sdvig += _shirinaKnopki(c.name);
+        }
+
+        if (!nashli) return;
+
+        // Оставляем немного места слева: так видно, что лента
+        // продолжается и назад.
+        final kuda = (sdvig - 60).clamp(
+          0.0,
+          _razdelyScroll.position.maxScrollExtent,
+        );
+
+        _razdelyScroll.animateTo(
+          kuda,
+          duration: const Duration(milliseconds: 350),
           curve: Curves.easeOut,
         );
       });
@@ -410,6 +434,7 @@ class _SellerProfileScreenState extends State<SellerProfileScreen> {
     return SizedBox(
       height: 44,
       child: ListView(
+        controller: _razdelyScroll,
         scrollDirection: Axis.horizontal,
         children: [
           _storeCategoryChip(null, 'Все'),
@@ -419,8 +444,22 @@ class _SellerProfileScreenState extends State<SellerProfileScreen> {
     );
   }
 
-  /// Метка выбранного раздела: по ней подводим ленту к нему.
-  final GlobalKey _vybrannyyRazdel = GlobalKey();
+  /// Ширина кнопки раздела: надпись плюс поля по четырнадцать и зазор
+  /// справа в восемь. Ровно так она и собрана в `_storeCategoryChip`.
+  double _shirinaKnopki(String text) {
+    final painter = TextPainter(
+      text: TextSpan(
+        text: text,
+        style: const TextStyle(fontSize: 14, fontWeight: FontWeight.w600),
+      ),
+      textDirection: TextDirection.ltr,
+    )..layout();
+
+    return painter.width + 28 + 8;
+  }
+
+  /// Лента разделов витрины: по ней подводим список к выбранному.
+  final ScrollController _razdelyScroll = ScrollController();
 
   /// Подвели ли уже. Второй раз не трогаем: человек крутит ленту сам.
   bool _razdelPokazan = false;
@@ -429,7 +468,6 @@ class _SellerProfileScreenState extends State<SellerProfileScreen> {
     final isSelected = _filter.categoryId == categoryId;
 
     return Padding(
-      key: isSelected && categoryId != null ? _vybrannyyRazdel : null,
       padding: const EdgeInsets.only(right: 8),
       child: GestureDetector(
         onTap: () => _pickStoreCategory(categoryId),
@@ -1262,6 +1300,7 @@ class _SellerProfileScreenState extends State<SellerProfileScreen> {
   void dispose() {
     _searchDebounce?.cancel();
     _searchController.dispose();
+    _razdelyScroll.dispose();
     super.dispose();
   }
 
