@@ -466,9 +466,35 @@ class _HomePageState extends State<HomePage>
                                     child: Column(
                                       crossAxisAlignment: CrossAxisAlignment.start,
                                       children: [
-                                      _buildCategoriesSection(
-                                        listingsState,
-                                        authState,
+                                      /*
+                                       * РАЗДЕЛЫ ПРЯЧУТСЯ НА ВРЕМЯ ПОИСКА
+                                       * (задача 105, 08.12.2026).
+                                       *
+                                       * Человек начал искать сам, значит
+                                       * подсказывать ему разделы уже
+                                       * поздно: «Предложения на ЛИДЛЕ» с
+                                       * каруселью только отодвигают вниз
+                                       * то, ради чего он сюда пришёл.
+                                       *
+                                       * Не рывком, а съездом вверх, под
+                                       * строку поиска: блок сжимается от
+                                       * нижнего края, поэтому выглядит
+                                       * так, будто уезжает под неё.
+                                       */
+                                      AnimatedSize(
+                                        duration:
+                                            const Duration(milliseconds: 220),
+                                        curve: Curves.easeOut,
+                                        alignment: Alignment.bottomCenter,
+                                        child: _searchQuery.trim().isEmpty
+                                            ? _buildCategoriesSection(
+                                                listingsState,
+                                                authState,
+                                              )
+                                            : const SizedBox(
+                                                width: double.infinity,
+                                                height: 0,
+                                              ),
                                       ),
 
                                       /*
