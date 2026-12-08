@@ -375,6 +375,38 @@ class _SellerProfileScreenState extends State<SellerProfileScreen> {
 
     if (categories.isEmpty) return const SizedBox.shrink();
 
+    /*
+     * ПОДВОДИМ ЛЕНТУ К ВЫБРАННОМУ РАЗДЕЛУ (задача 105, 08.12.2026).
+     *
+     * Витрина открывается сразу на нужной категории, когда в неё пришли
+     * с карты. Но «Стеллажи» в этой ленте двадцать вторые по счёту, и
+     * человек видел ленту с начала: выбранного раздела не видно вовсе,
+     * и выходит, что выдача отобрана неизвестно чем.
+     *
+     * Делаем это ОДИН РАЗ, при первом показе: дальше человек крутит
+     * ленту сам, и дёргать её под ним нельзя.
+     */
+    if (widget.categoryId != null && !_razdelPokazan) {
+      WidgetsBinding.instance.addPostFrameCallback((_) {
+        if (!mounted || _razdelPokazan) return;
+
+        final mesto = _vybrannyyRazdel.currentContext;
+
+        if (mesto == null) return;
+
+        _razdelPokazan = true;
+
+        Scrollable.ensureVisible(
+          mesto,
+          // Чуть левее середины: видно и сам раздел, и что лента
+          // продолжается в обе стороны.
+          alignment: 0.2,
+          duration: const Duration(milliseconds: 300),
+          curve: Curves.easeOut,
+        );
+      });
+    }
+
     return SizedBox(
       height: 44,
       child: ListView(
@@ -387,10 +419,17 @@ class _SellerProfileScreenState extends State<SellerProfileScreen> {
     );
   }
 
+  /// Метка выбранного раздела: по ней подводим ленту к нему.
+  final GlobalKey _vybrannyyRazdel = GlobalKey();
+
+  /// Подвели ли уже. Второй раз не трогаем: человек крутит ленту сам.
+  bool _razdelPokazan = false;
+
   Widget _storeCategoryChip(int? categoryId, String label) {
     final isSelected = _filter.categoryId == categoryId;
 
     return Padding(
+      key: isSelected && categoryId != null ? _vybrannyyRazdel : null,
       padding: const EdgeInsets.only(right: 8),
       child: GestureDetector(
         onTap: () => _pickStoreCategory(categoryId),
