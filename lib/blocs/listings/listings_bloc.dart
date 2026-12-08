@@ -580,6 +580,17 @@ class ListingsBloc extends Bloc<ListingsEvent, ListingsState> {
        */
       final gorod = _ignoreFeedCity ? null : SelectedCityService().homeCityId;
 
+      /*
+       * ТОВАРЫ ИЩЕМ ТОЖЕ (задача 105, 08.12.2026).
+       *
+       * Поиск ходил только в ручку объявлений, а половина площадки это
+       * товары магазинов, и они лежат в своей таблице. Человек искал
+       * «стеллажи», видел пустой экран и решал, что их у нас нет, хотя
+       * на главной они же стоят в ленте.
+       *
+       * Город товарам не передаём: у товара своего адреса нет, он
+       * привязан к точке продаж, и отбора по месту эта ручка не знает.
+       */
       final results = await Future.wait([
         ApiService.getAdverts(
           search: query,
@@ -589,10 +600,16 @@ class ListingsBloc extends Bloc<ListingsEvent, ListingsState> {
           place: gorod == null ? null : {'city_id': gorod},
         ),
         CompaniesSearchService.search(query),
+        ApiService.getCategoryProducts(
+          search: query,
+          perPage: searchPageSize,
+          token: token,
+        ),
       ]);
 
       final response = results[0] as dynamic;
       final companies = results[1] as List<CompanySearchItem>;
+      final tovary = results[2] as List<home.Listing>;
 
       // Парсим ответ в модели Listing тем же способом, что при загрузке.
       final List<home.Listing> searchResults =
@@ -603,9 +620,15 @@ class ListingsBloc extends Bloc<ListingsEvent, ListingsState> {
                 )
               : <home.Listing>[];
 
+      // Товары идут следом за объявлениями: по слову они равноправны, но
+      // объявлений на площадке больше, и начинать выдачу с них привычнее.
+      if (tovary.isNotEmpty) {
+        searchResults.addAll(tovary);
+      }
+
       final meta = response.meta;
       final int lastPage = meta.lastPage;
-      final int total = meta.total;
+      final int total = meta.total + tovary.length;
 
       _lastSearchQuery = query;
       _searchPage = 1;

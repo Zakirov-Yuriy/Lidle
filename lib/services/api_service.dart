@@ -1018,6 +1018,15 @@ class ApiService {
     int? categoryId,
     int? catalogId,
     String? sort,
+    /*
+     * ПОИСК ПО ТОВАРАМ (задача 105, 08.12.2026).
+     *
+     * Поиск на главной ходил только в ручку объявлений, и товары по слову
+     * не находились вовсе: человек искал «стеллажи», а они у нас товары,
+     * и выдача была пустой. Ручка товаров искать умеет давно, по
+     * названию, описанию, бренду и названию точки продаж.
+     */
+    String? search,
     int page = 1,
     int perPage = 60,
     String? token,
@@ -1034,6 +1043,10 @@ class ApiService {
 
     if (sort != null && sort.isNotEmpty) {
       params.add('sort=$sort');
+    }
+
+    if (search != null && search.trim().isNotEmpty) {
+      params.add('search=${Uri.encodeQueryComponent(search.trim())}');
     }
 
     try {
