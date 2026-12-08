@@ -187,6 +187,42 @@ class _RealEstateListingsScreenState extends State<RealEstateListingsScreen> {
   }
 
   /// Генерирует ключ кеша на основе параметров фильтрации
+  /*
+   * ОТСЕИВАЕМ СОВПАДЕНИЯ ПО ОПИСАНИЮ (задача 105, 08.12.2026).
+   *
+   * Человек пришёл сюда с карты по слову «дом» и ждёт дома. Сервер же
+   * ищет ещё и в описании, а слово «дом» стоит в описании у половины
+   * площадки: «стеллажи для склада и дома», «доставка до дома». И эти
+   * объявления оказывались первыми, потому что они свежее.
+   *
+   * ЧТО ОСТАВЛЯЕМ. Старшинство считает сервер и присылает полем
+   * `search_rank`: 0 и 1 значит совпал РАЗДЕЛ, то есть это и правда дом,
+   * 2 и 3 значит слово нашлось в заголовке, описании или у продавца. На
+   * старом сервере поля нет, и тогда смотрим на заголовок сами.
+   *
+   * Так же, только мягче, устроена главная: там совпадения по описанию
+   * не выбрасываются, а уезжают вниз, под разделитель. Здесь выдача
+   * собрана ПО СЛОВУ и ни для чего другого не нужна, поэтому выбрасываем.
+   *
+   * НЕ НАШЛОСЬ НИЧЕГО ТОЧНОГО, значит показываем, что есть: пустой экран
+   * хуже неточной выдачи.
+   */
+  List<Listing> _poSlovu(List<Listing> spisok) {
+    final slovo = widget.search?.trim().toLowerCase() ?? '';
+
+    if (slovo.isEmpty || spisok.isEmpty) return spisok;
+
+    final estRank = spisok.any((l) => l.searchRank != null);
+
+    bool podhodit(Listing l) => estRank
+        ? (l.searchRank ?? 9) <= 1 || l.title.toLowerCase().contains(slovo)
+        : l.title.toLowerCase().contains(slovo);
+
+    final tochnye = spisok.where(podhodit).toList();
+
+    return tochnye.isEmpty ? spisok : tochnye;
+  }
+
   String _getCacheKey({String? sort}) {
     final filters = _appliedFilters.entries
         .map((e) => '${e.key}=${e.value}')
@@ -627,7 +663,7 @@ class _RealEstateListingsScreenState extends State<RealEstateListingsScreen> {
         log.d('🔀 AFTER sorting: ${sortedNewListings.length} listings');
       }
 
-      final fullListings = sortedNewListings;
+      final fullListings = _poSlovu(sortedNewListings);
 
       //  КЕШИРОВАНИЕ: Сохраняем результаты в кеш (только первую страницу)
       if (!isNextPage) {

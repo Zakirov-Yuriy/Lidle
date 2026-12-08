@@ -398,13 +398,6 @@ class _MapScreenState extends State<MapScreen> {
               decoration: BoxDecoration(
                 color: formBackground,
                 borderRadius: BorderRadius.circular(22),
-                boxShadow: const [
-                  BoxShadow(
-                    color: Color(0x33000000),
-                    blurRadius: 8,
-                    offset: Offset(0, 2),
-                  ),
-                ],
               ),
               child: const Row(
                 mainAxisSize: MainAxisSize.min,
