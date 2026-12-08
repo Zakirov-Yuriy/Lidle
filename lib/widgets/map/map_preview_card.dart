@@ -33,10 +33,26 @@ import 'package:yandex_maps_mapkit_lite/yandex_map.dart';
 /// просто передаётся дальше, в ту же ручку `/v1/geo/points`, которой
 /// пользуется большая карта.
 class MapPreviewCard extends StatefulWidget {
-  const MapPreviewCard({super.key, this.query});
+  const MapPreviewCard({
+    super.key,
+    this.query,
+    this.categoryId,
+    this.catalogId,
+  });
 
   /// Поисковый запрос с главного экрана. Пусто значит вся площадка.
   final String? query;
+
+  /*
+   * РАЗДЕЛ ВЫДАЧИ (задача 105, 08.12.2026).
+   *
+   * Тот же блок карты теперь стоит и на экране выдачи, куда человек
+   * попадает из фильтров и из разделов. Там отбор не только словом: если
+   * выбрана «Недвижимость», на карте должна быть она же, иначе карта
+   * показывает одно, а список под ней другое.
+   */
+  final int? categoryId;
+  final int? catalogId;
 
   @override
   State<MapPreviewCard> createState() => _MapPreviewCardState();
@@ -100,11 +116,11 @@ class _MapPreviewCardState extends State<MapPreviewCard> {
   void didUpdateWidget(covariant MapPreviewCard oldWidget) {
     super.didUpdateWidget(oldWidget);
 
-    if (_query == _drawnFor) return;
+    if (_otbor == _drawnFor) return;
 
     _debounce?.cancel();
     _debounce = Timer(const Duration(milliseconds: 700), () {
-      if (mounted && _query != _drawnFor) _load();
+      if (mounted && _otbor != _drawnFor) _load();
     });
   }
 
@@ -116,6 +132,10 @@ class _MapPreviewCardState extends State<MapPreviewCard> {
   }
 
   String get _query => (widget.query ?? '').trim();
+
+  /// Весь отбор одной строкой: по ней понимаем, что карту надо
+  /// перерисовать. Раньше здесь было одно только слово.
+  String get _otbor => '$_query|${widget.categoryId}|${widget.catalogId}';
 
   @override
   Widget build(BuildContext context) {
@@ -221,6 +241,8 @@ class _MapPreviewCardState extends State<MapPreviewCard> {
       MaterialPageRoute(
         builder: (_) => MapScreen(
           query: _query.isEmpty ? null : _query,
+          categoryId: widget.categoryId,
+          catalogId: widget.catalogId,
           title: _query.isEmpty ? 'Объявления на карте' : _query,
         ),
       ),
@@ -280,6 +302,8 @@ class _MapPreviewCardState extends State<MapPreviewCard> {
         west: ramka.west,
         kind: 'all',
         query: query.isEmpty ? null : query,
+        categoryId: widget.categoryId,
+        catalogId: widget.catalogId,
         limit: _limit,
       );
     } catch (e) {
@@ -335,7 +359,7 @@ class _MapPreviewCardState extends State<MapPreviewCard> {
 
     setState(() {
       _pervayaZagruzka = false;
-      _drawnFor = query;
+      _drawnFor = _otbor;
     });
   }
 

@@ -19,6 +19,7 @@ import 'package:lidle/pages/full_category_screen/intermediate_filters_screen.dar
 import 'package:lidle/pages/full_category_screen/real_estate_full_filters_screen.dart';
 import 'package:lidle/pages/full_category_screen/full_category_screen.dart';
 import 'package:lidle/services/api_service.dart';
+import 'package:lidle/widgets/map/map_preview_card.dart';
 import 'package:lidle/services/selected_city_service.dart';
 import 'package:lidle/models/place_filter.dart';
 import 'package:lidle/services/places_service.dart';
@@ -1217,6 +1218,24 @@ class _RealEstateListingsScreenState extends State<RealEstateListingsScreen> {
                 slivers: [
                   // ---- СКРОЛЛ СТАРТУЕТ ЗДЕСЬ ----
                   SliverToBoxAdapter(child: SizedBox(height: 10)),
+
+                  /*
+                   * КАРТА НАД ВЫДАЧЕЙ (задача 105, 08.12.2026).
+                   *
+                   * Тот же блок, что на главной, и ведёт себя так же:
+                   * стоит неподвижно, нажатие открывает большую карту.
+                   * Отбор у них общий, поэтому на карте ровно те же
+                   * объявления, что в списке под ней: то же слово и тот
+                   * же раздел.
+                   */
+                  SliverToBoxAdapter(
+                    child: MapPreviewCard(
+                      query: widget.search,
+                      categoryId: widget.categoryId,
+                      catalogId: widget.catalogId,
+                    ),
+                  ),
+
                   SliverToBoxAdapter(child: _buildSectionHeader()),
                   SliverToBoxAdapter(child: SizedBox(height: 10)),
 
