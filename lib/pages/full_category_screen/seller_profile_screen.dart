@@ -78,6 +78,15 @@ class SellerProfileScreen extends StatefulWidget {
   /// открыт не из объявления (избранное, дашборд) — тогда контакт не считаем.
   final String? advertId;
 
+  /*
+   * РАЗДЕЛ, НА КОТОРОМ ОТКРЫТЬ ВИТРИНУ (задача 105, 08.12.2026).
+   *
+   * Человек искал «стеллажи», нажал на кучу меток и выбрал «Смотреть
+   * все». Он ждёт стеллажи, а не всю витрину целиком, поэтому лента
+   * разделов открывается сразу на нужной категории.
+   */
+  final int? categoryId;
+
   const SellerProfileScreen({
     super.key,
     required this.sellerName,
@@ -86,6 +95,7 @@ class SellerProfileScreen extends StatefulWidget {
     this.userId,
     this.sellerRegistrationDate,
     this.advertId,
+    this.categoryId,
   });
 
   @override
@@ -124,7 +134,9 @@ class _SellerProfileScreenState extends State<SellerProfileScreen> {
   /// в каких разделах у ЭТОГО продавца что-то лежит. Второй источник тех же
   /// разделов однажды разошёлся бы с фильтром.
   bool _categoriesLoading = false;
-  StoreFilterSelection _filter = const StoreFilterSelection();
+  late StoreFilterSelection _filter = widget.categoryId == null
+      ? const StoreFilterSelection()
+      : StoreFilterSelection(categoryId: widget.categoryId);
   bool _filterLoading = false;
 
   /// Номера последних запросов витрины (17.09.2026).

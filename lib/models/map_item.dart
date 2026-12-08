@@ -19,6 +19,7 @@ class MapItem {
     this.image,
     this.date = '',
     this.ownerId,
+    this.categoryId,
   });
 
   /// `advert`, `product` или `shop`: по нему экран решает, куда вести по
@@ -48,6 +49,10 @@ class MapItem {
   /// пользователя, а не по номеру самой точки.
   final int? ownerId;
 
+  /// Раздел объявления или товара (задача 105, 08.12.2026). По нему
+  /// витрина продавца открывается сразу на нужной категории.
+  final int? categoryId;
+
   static MapItem? fromJson(dynamic raw) {
     if (raw is! Map) return null;
 
@@ -59,6 +64,7 @@ class MapItem {
     return MapItem(
       type: (raw['type'] as String?) ?? 'advert',
       ownerId: (raw['owner_id'] as num?)?.toInt(),
+      categoryId: (raw['category_id'] as num?)?.toInt(),
       id: (raw['id'] as num?)?.toInt() ?? 0,
       lat: lat,
       lon: lon,

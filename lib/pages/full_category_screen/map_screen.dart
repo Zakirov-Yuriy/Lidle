@@ -1682,6 +1682,70 @@ class _MapScreenState extends State<MapScreen> {
     if (vernut && _poslednie.isNotEmpty) _narisovatMetki(_poslednie);
   }
 
+  /// Сколько строк показываем в окне кучи. Остальное за «Смотреть все».
+  static const int _vOkne = 5;
+
+  /*
+   * КУДА ВЕДЁТ «СМОТРЕТЬ ВСЕ» (задача 105, 08.12.2026).
+   *
+   * Всё в точке от одного продавца, значит в его витрину, сразу на
+   * разделе этих товаров: человек искал стеллажи и ждёт стеллажи, а не
+   * весь магазин. Раздел берём самый частый среди того, что в куче.
+   *
+   * Продавцы разные, значит в обычную выдачу с тем же словом и разделом:
+   * одну витрину из нескольких тут не выберешь.
+   */
+  void _smotretVse(List<MapItem> items) {
+    final hozyain = items.first.ownerId;
+
+    final odin = hozyain != null &&
+        items.every((i) => i.ownerId != null && i.ownerId == hozyain);
+
+    if (!odin) {
+      Navigator.of(context).push(
+        MaterialPageRoute(
+          builder: (_) => RealEstateListingsScreen(
+            catalogId: _catalogId,
+            search: (_query ?? '').trim().isEmpty ? null : _query,
+          ),
+        ),
+      );
+
+      return;
+    }
+
+    // Самый частый раздел в куче.
+    final skolko = <int, int>{};
+
+    for (final i in items) {
+      final c = i.categoryId;
+
+      if (c != null) skolko[c] = (skolko[c] ?? 0) + 1;
+    }
+
+    int? razdel;
+    var luchshe = 0;
+
+    skolko.forEach((c, n) {
+      if (n > luchshe) {
+        luchshe = n;
+        razdel = c;
+      }
+    });
+
+    Navigator.of(context).push(
+      MaterialPageRoute(
+        builder: (_) => SellerProfileScreen(
+          sellerName: '',
+          sellerAvatar:
+              const AssetImage('assets/profile_dashboard/default-photo.svg'),
+          userId: '$hozyain',
+          categoryId: razdel,
+        ),
+      ),
+    );
+  }
+
   /// Список объявлений, стоящих в одной точке.
   void _showList(List<MapItem> items) {
     showModalBottomSheet<void>(
@@ -1698,10 +1762,45 @@ class _MapScreenState extends State<MapScreen> {
               padding: const EdgeInsets.fromLTRB(20, 16, 20, 8),
               child: Row(
                 children: [
-                  Text(
-                    'Здесь объявлений: ${items.length}',
-                    style: const TextStyle(color: textPrimary, fontSize: 16),
+                  Expanded(
+                    child: Text(
+                      'Здесь объявлений: ${items.length}',
+                      style: const TextStyle(color: textPrimary, fontSize: 16),
+                    ),
                   ),
+
+                  /*
+                   * «СМОТРЕТЬ ВСЕ» (задача 105, 08.12.2026).
+                   *
+                   * В окне показываем пять штук, а не двести: листать
+                   * двести строк в окошке снизу никто не станет, и само
+                   * окно от этого разрастается на весь экран.
+                   *
+                   * Куда ведёт. Если всё в этой точке от ОДНОГО
+                   * продавца, а так чаще всего и есть, ведём в его
+                   * витрину и сразу открываем нужный раздел. Продавцы
+                   * разные, значит в обычный список выдачи с тем же
+                   * словом и разделом: чужую витрину тут не выберешь.
+                   */
+                  if (items.length > _vOkne)
+                    GestureDetector(
+                      behavior: HitTestBehavior.opaque,
+                      onTap: () {
+                        Navigator.of(sheetContext).pop();
+                        _smotretVse(items);
+                      },
+                      child: const Padding(
+                        padding: EdgeInsets.only(left: 12),
+                        child: Text(
+                          'Смотреть все',
+                          style: TextStyle(
+                            color: activeIconColor,
+                            fontSize: 15,
+                            fontWeight: FontWeight.w600,
+                          ),
+                        ),
+                      ),
+                    ),
                 ],
               ),
             ),
@@ -1717,7 +1816,7 @@ class _MapScreenState extends State<MapScreen> {
               child: ListView.separated(
                 shrinkWrap: true,
                 padding: const EdgeInsets.only(bottom: 12),
-                itemCount: items.length,
+                itemCount: items.length > _vOkne ? _vOkne : items.length,
                 separatorBuilder: (_, __) => const Divider(
                   height: 1,
                   color: Colors.white12,
