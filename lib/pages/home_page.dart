@@ -558,7 +558,21 @@ class _HomePageState extends State<HomePage>
       return Column(
         children: [
           Padding(
-            padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 15),
+            /*
+             * ПОЛЯ КАК У ЗАГРУЖЕННОГО БЛОКА (задача 105, 08.12.2026).
+             *
+             * Скелетон стоял с полями 12 и 15, а живой заголовок с 12, 25,
+             * 10 и 10. Из-за этого при загрузке экран дёргался: заголовок
+             * подпрыгивал, карусель уезжала вверх, и всё это на глазах.
+             * Скелетон обязан занимать РОВНО столько же места, сколько
+             * займёт содержимое, иначе он не успокаивает, а дёргает.
+             */
+            padding: const EdgeInsets.only(
+              left: 12,
+              right: 25,
+              top: 10,
+              bottom: 10,
+            ),
             child: Row(
               children: [
                 Expanded(
@@ -586,9 +600,8 @@ class _HomePageState extends State<HomePage>
               ],
             ),
           ),
-          const SizedBox(height: 10),
           Padding(
-            padding: const EdgeInsets.only(bottom: 20.0),
+            padding: const EdgeInsets.only(bottom: 5.0),
             child: SizedBox(
               height: 85,
               child: ListView.builder(
@@ -609,7 +622,21 @@ class _HomePageState extends State<HomePage>
       return Column(
         children: [
           Padding(
-            padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 15),
+            /*
+             * ПОЛЯ КАК У ЗАГРУЖЕННОГО БЛОКА (задача 105, 08.12.2026).
+             *
+             * Скелетон стоял с полями 12 и 15, а живой заголовок с 12, 25,
+             * 10 и 10. Из-за этого при загрузке экран дёргался: заголовок
+             * подпрыгивал, карусель уезжала вверх, и всё это на глазах.
+             * Скелетон обязан занимать РОВНО столько же места, сколько
+             * займёт содержимое, иначе он не успокаивает, а дёргает.
+             */
+            padding: const EdgeInsets.only(
+              left: 12,
+              right: 25,
+              top: 10,
+              bottom: 10,
+            ),
             child: Row(
               children: [
                 Expanded(
@@ -637,9 +664,8 @@ class _HomePageState extends State<HomePage>
               ],
             ),
           ),
-          const SizedBox(height: 10),
           Padding(
-            padding: const EdgeInsets.only(bottom: 20.0),
+            padding: const EdgeInsets.only(bottom: 5.0),
             child: SizedBox(
               height: 85,
               child: ListView.builder(
@@ -667,7 +693,21 @@ class _HomePageState extends State<HomePage>
       return Column(
         children: [
           Padding(
-            padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 15),
+            /*
+             * ПОЛЯ КАК У ЗАГРУЖЕННОГО БЛОКА (задача 105, 08.12.2026).
+             *
+             * Скелетон стоял с полями 12 и 15, а живой заголовок с 12, 25,
+             * 10 и 10. Из-за этого при загрузке экран дёргался: заголовок
+             * подпрыгивал, карусель уезжала вверх, и всё это на глазах.
+             * Скелетон обязан занимать РОВНО столько же места, сколько
+             * займёт содержимое, иначе он не успокаивает, а дёргает.
+             */
+            padding: const EdgeInsets.only(
+              left: 12,
+              right: 25,
+              top: 10,
+              bottom: 10,
+            ),
             child: Row(
               children: [
                 Expanded(
@@ -679,9 +719,8 @@ class _HomePageState extends State<HomePage>
               ],
             ),
           ),
-          const SizedBox(height: 10),
           Padding(
-            padding: const EdgeInsets.only(bottom: 8.0),
+            padding: const EdgeInsets.only(bottom: 5.0),
             child: SizedBox(
               height: 85,
               child: ListView.builder(
@@ -1019,6 +1058,31 @@ class _HomePageState extends State<HomePage>
                 ),
               ),
             ),
+            /*
+             * МЕСТО ПОД СТРОКУ О ГОРОДЕ (задача 105, 08.12.2026).
+             *
+             * У загруженной ленты между заголовком и карточками стоит
+             * подпись «Сначала показываем ваш город». В скелетоне её не
+             * было, и в момент загрузки вся сетка подпрыгивала вверх на
+             * высоту этой строки.
+             */
+            Padding(
+              padding: const EdgeInsets.fromLTRB(12, 0, 12, 0),
+              child: SizedBox(
+                height: 21,
+                child: Align(
+                  alignment: Alignment.centerLeft,
+                  child: Container(
+                    height: 13,
+                    width: 220,
+                    decoration: BoxDecoration(
+                      color: secondaryBackground,
+                      borderRadius: BorderRadius.circular(4),
+                    ),
+                  ),
+                ),
+              ),
+            ),
             const SizedBox(height: 10),
             LayoutBuilder(
               builder: (context, constraints) {
@@ -1063,6 +1127,31 @@ class _HomePageState extends State<HomePage>
                   color: textPrimary,
                   fontSize: 18,
                   fontWeight: FontWeight.w600,
+                ),
+              ),
+            ),
+            /*
+             * МЕСТО ПОД СТРОКУ О ГОРОДЕ (задача 105, 08.12.2026).
+             *
+             * У загруженной ленты между заголовком и карточками стоит
+             * подпись «Сначала показываем ваш город». В скелетоне её не
+             * было, и в момент загрузки вся сетка подпрыгивала вверх на
+             * высоту этой строки.
+             */
+            Padding(
+              padding: const EdgeInsets.fromLTRB(12, 0, 12, 0),
+              child: SizedBox(
+                height: 21,
+                child: Align(
+                  alignment: Alignment.centerLeft,
+                  child: Container(
+                    height: 13,
+                    width: 220,
+                    decoration: BoxDecoration(
+                      color: secondaryBackground,
+                      borderRadius: BorderRadius.circular(4),
+                    ),
+                  ),
                 ),
               ),
             ),
