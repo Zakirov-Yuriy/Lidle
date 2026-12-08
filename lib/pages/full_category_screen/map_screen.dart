@@ -344,6 +344,9 @@ class _MapScreenState extends State<MapScreen> {
 
           // Кнопка «Список» в левом нижнем углу.
           _spisok(),
+
+          // Приближение и отдаление кнопками, справа.
+          _masshtab(),
         ],
       ),
     );
@@ -365,6 +368,77 @@ class _MapScreenState extends State<MapScreen> {
    * важно: на карте лежит до пятисот ближайших точек, а в списке должно
    * быть всё, что нашлось, с подгрузкой страницами.
    */
+  /*
+   * КНОПКИ ПРИБЛИЖЕНИЯ (задача 105, 08.12.2026).
+   *
+   * Щипок двумя пальцами работает и без них, но одной рукой с телефоном
+   * это неудобно, и на всех картах, от Авито до самих Яндекс Карт, эти
+   * две кнопки есть. Человек их ищет.
+   *
+   * ШАГ В ЕДИНИЦУ МАСШТАБА, то есть вдвое по расстоянию: так же, как при
+   * двойном нажатии по карте. Пределы те же, что у самой карты, ниже
+   * второго и выше двадцать первого она не уходит.
+   *
+   * ДВИЖЕНИЕ ОБЫЧНОЕ, не наше служебное: пусть слушатель камеры сработает
+   * и подгрузит точки нового кадра. Прятать его здесь нечего, человек
+   * сам попросил сменить кадр.
+   */
+  Widget _masshtab() {
+    return SafeArea(
+      child: Align(
+        alignment: Alignment.centerRight,
+        child: Padding(
+          padding: const EdgeInsets.only(right: 12),
+          child: Column(
+            mainAxisSize: MainAxisSize.min,
+            children: [
+              _knopkaMasshtaba(Icons.add, 1),
+              const SizedBox(height: 8),
+              _knopkaMasshtaba(Icons.remove, -1),
+            ],
+          ),
+        ),
+      ),
+    );
+  }
+
+  Widget _knopkaMasshtaba(IconData znak, double shag) {
+    return GestureDetector(
+      behavior: HitTestBehavior.opaque,
+      onTap: () => _priblizit(shag),
+      child: Container(
+        width: 44,
+        height: 44,
+        alignment: Alignment.center,
+        decoration: BoxDecoration(
+          color: formBackground,
+          borderRadius: BorderRadius.circular(12),
+        ),
+        child: Icon(znak, size: 22, color: Colors.white),
+      ),
+    );
+  }
+
+  void _priblizit(double shag) {
+    final map = _map;
+
+    if (map == null) return;
+
+    final seychas = map.cameraPosition;
+    final novyy = (seychas.zoom + shag).clamp(2.0, 21.0);
+
+    if (novyy == seychas.zoom) return;
+
+    map.move(
+      ymk.CameraPosition(
+        seychas.target,
+        zoom: novyy,
+        azimuth: 0.0,
+        tilt: 0.0,
+      ),
+    );
+  }
+
   Widget _spisok() {
     String? razdel;
 
