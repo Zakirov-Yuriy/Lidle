@@ -47,10 +47,20 @@ class _SocialAuthBlockState extends State<SocialAuthBlock> {
           ],
         ),
         const SizedBox(height: 18),
-        // Ряд иконок. ВК/ОК ведут в соцвход, Mail/QR — заглушка,
-        // Google — уведомление о запрете иностранных сервисов.
-        Row(
-          mainAxisAlignment: MainAxisAlignment.spaceEvenly,
+        /*
+         * Ряд иконок. ВК/ОК ведут в соцвход, Mail/QR — заглушка,
+         * Google — уведомление о запрете иностранных сервисов, Яндекс
+         * открывает наш вход (задача 63, 10.12.2026).
+         *
+         * ПОЧЕМУ WRAP, А НЕ ROW. Кружков стало шесть, и на узком телефоне
+         * ряд из шести в строку уже не помещается. Wrap в таком случае
+         * спокойно переносит лишние на вторую строку, тогда как Row
+         * просто вылез бы за край экрана жёлтой полосой.
+         */
+        Wrap(
+          alignment: WrapAlignment.spaceEvenly,
+          spacing: 8,
+          runSpacing: 12,
           children: [
             _socialCircle(
               tooltip: 'ВКонтакте',
@@ -85,58 +95,23 @@ class _SocialAuthBlockState extends State<SocialAuthBlock> {
                 ),
               ),
             ),
+            // Яндекс: фирменная красная Я, как и остальные значки, без
+            // подписи. Цвет взят из фирменного стиля Яндекса.
+            _socialCircle(
+              tooltip: 'Яндекс',
+              onTap: _onYandexLogin,
+              child: const Text(
+                'Я',
+                style: TextStyle(
+                  color: Color(0xFFFC3F1D),
+                  fontSize: 24,
+                  fontWeight: FontWeight.w700,
+                ),
+              ),
+            ),
           ],
         ),
-        /*
-         * Вход через Яндекс отдельной широкой кнопкой (задача 63,
-         * 10.12.2026).
-         *
-         * ПОЧЕМУ НЕ ШЕСТОЙ ИКОНКОЙ В РЯДУ. Ряд и так из пяти кружков, на
-         * узком телефоне шестой их сплющивает. А главное, этот вход нам
-         * нужен заметным: у Яндекса аккаунт есть почти у всех, и чем
-         * быстрее человек нажмёт сюда, тем меньше брошенных регистраций.
-         */
-        const SizedBox(height: 16),
-        _yandexButton(),
       ],
-    );
-  }
-
-  /// Широкая кнопка входа через Яндекс.
-  Widget _yandexButton() {
-    return GestureDetector(
-      onTap: _onYandexLogin,
-      behavior: HitTestBehavior.opaque,
-      child: Container(
-        height: 48,
-        decoration: BoxDecoration(
-          color: secondaryBackground,
-          borderRadius: BorderRadius.circular(10),
-        ),
-        alignment: Alignment.center,
-        child: Row(
-          mainAxisAlignment: MainAxisAlignment.center,
-          children: const [
-            Text(
-              'Я',
-              style: TextStyle(
-                color: Color(0xFFFC3F1D),
-                fontSize: 20,
-                fontWeight: FontWeight.w700,
-              ),
-            ),
-            SizedBox(width: 10),
-            Text(
-              'Войти через Яндекс',
-              style: TextStyle(
-                color: textPrimary,
-                fontSize: 16,
-                fontWeight: FontWeight.w600,
-              ),
-            ),
-          ],
-        ),
-      ),
     );
   }
 
