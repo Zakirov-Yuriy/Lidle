@@ -161,6 +161,32 @@ class AuthService {
     return await ApiService.post('/auth/social', body, skipTokenRefresh: true);
   }
 
+  /// Вход через Яндекс: меняем одноразовый талон на токены (задача 63,
+  /// 10.12.2026).
+  ///
+  /// Талон приносит экран `YandexLoginWebView`: он ловит ссылку
+  /// `lidle://auth/yandex?ticket=...`, которой бэкенд заканчивает вход.
+  /// Сам обмен кода на данные Яндекса делает бэкенд, приложению секретов
+  /// знать не нужно.
+  ///
+  /// Ответ: { access_token, refresh_token, token_type, expires_in,
+  /// is_new, needs_email }
+  static Future<Map<String, dynamic>> yandexLogin({
+    required String ticket,
+  }) async {
+    final body = <String, dynamic>{
+      'ticket': ticket,
+      // То же уникальное имя устройства, что и при обычном логине.
+      'device_name': await DeviceInfoService.getDeviceNameForApiAsync(),
+      'app_version': '1.4.1',
+    };
+
+    // skipTokenRefresh: человек ещё не вошёл, обновлять нечего, а ожидание
+    // чужого refresh задержало бы вход на пятнадцать секунд.
+    return await ApiService.post('/auth/yandex/ticket', body,
+        skipTokenRefresh: true);
+  }
+
   /// Нужна ли этому человеку настоящая почта (16.09.2026).
   ///
   /// ВК не всегда отдаёт почту, и тогда аккаунт заводится со служебным

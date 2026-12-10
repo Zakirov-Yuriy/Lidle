@@ -6,6 +6,7 @@ import 'package:lidle/blocs/auth/auth_event.dart';
 import 'package:lidle/widgets/components/custom_error_snackbar.dart';
 import 'package:lidle/core/config/social_auth_config.dart';
 import 'package:lidle/pages/auth/vkid_auth_service.dart';
+import 'package:lidle/pages/auth/yandex_login_webview.dart';
 
 /// Общий блок быстрого входа/регистрации через соцсети.
 ///
@@ -86,8 +87,76 @@ class _SocialAuthBlockState extends State<SocialAuthBlock> {
             ),
           ],
         ),
+        /*
+         * Вход через Яндекс отдельной широкой кнопкой (задача 63,
+         * 10.12.2026).
+         *
+         * ПОЧЕМУ НЕ ШЕСТОЙ ИКОНКОЙ В РЯДУ. Ряд и так из пяти кружков, на
+         * узком телефоне шестой их сплющивает. А главное, этот вход нам
+         * нужен заметным: у Яндекса аккаунт есть почти у всех, и чем
+         * быстрее человек нажмёт сюда, тем меньше брошенных регистраций.
+         */
+        const SizedBox(height: 16),
+        _yandexButton(),
       ],
     );
+  }
+
+  /// Широкая кнопка входа через Яндекс.
+  Widget _yandexButton() {
+    return GestureDetector(
+      onTap: _onYandexLogin,
+      behavior: HitTestBehavior.opaque,
+      child: Container(
+        height: 48,
+        decoration: BoxDecoration(
+          color: secondaryBackground,
+          borderRadius: BorderRadius.circular(10),
+        ),
+        alignment: Alignment.center,
+        child: Row(
+          mainAxisAlignment: MainAxisAlignment.center,
+          children: const [
+            Text(
+              'Я',
+              style: TextStyle(
+                color: Color(0xFFFC3F1D),
+                fontSize: 20,
+                fontWeight: FontWeight.w700,
+              ),
+            ),
+            SizedBox(width: 10),
+            Text(
+              'Войти через Яндекс',
+              style: TextStyle(
+                color: textPrimary,
+                fontSize: 16,
+                fontWeight: FontWeight.w600,
+              ),
+            ),
+          ],
+        ),
+      ),
+    );
+  }
+
+  /// Вход через Яндекс (задача 63, 10.12.2026).
+  ///
+  /// Открываем свой экран с нашим же адресом входа, ждём от него
+  /// одноразовый талон и отдаём талон в AuthBloc. Никаких ключей Яндекса
+  /// приложение не знает: весь обмен делает бэкенд.
+  Future<void> _onYandexLogin() async {
+    final ticket = await Navigator.of(context).push<String>(
+      MaterialPageRoute(builder: (_) => const YandexLoginWebView()),
+    );
+
+    if (!mounted) return;
+
+    // Пусто это обычный отказ: человек закрыл экран или нажал у Яндекса
+    // «Отказать». Ошибкой это не считаем и ничего не показываем.
+    if (ticket == null || ticket.isEmpty) return;
+
+    context.read<AuthBloc>().add(YandexLoginEvent(ticket: ticket));
   }
 
   /// Круглая кнопка-иконка соцсети (единый стиль для всего ряда).

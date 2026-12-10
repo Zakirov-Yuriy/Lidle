@@ -27,6 +27,7 @@ class AuthBloc extends Bloc<AuthEvent, AuthState> {
   AuthBloc() : super(AuthInitial()) {
     on<LoginEvent>(_onLogin);
     on<SocialLoginEvent>(_onSocialLogin);
+    on<YandexLoginEvent>(_onYandexLogin);
     on<RegisterEvent>(_onRegister);
     on<VerifyEmailEvent>(_onVerifyEmail);
     on<SendCodeEvent>(_onSendCode);
@@ -177,6 +178,41 @@ class AuthBloc extends Bloc<AuthEvent, AuthState> {
       }
     } catch (e) {
       String errorMessage = 'Ошибка входа через соцсеть';
+      if (e is Exception) {
+        final s = e.toString();
+        if (s.contains('Exception: ')) {
+          errorMessage = s.replaceAll('Exception: ', '');
+        }
+      }
+      emit(AuthError(message: errorMessage));
+    }
+  }
+
+  /// Вход через Яндекс (задача 63, 10.12.2026).
+  ///
+  /// Шаг последний: талон уже на руках, меняем его на токены. Дальше всё
+  /// как после соцвхода, включая просьбу указать настоящую почту, если
+  /// человек скрыл её у Яндекса.
+  Future<void> _onYandexLogin(
+    YandexLoginEvent event,
+    Emitter<AuthState> emit,
+  ) async {
+    emit(AuthLoading());
+    try {
+      final response = await AuthService.yandexLogin(ticket: event.ticket);
+
+      final token = await _saveAuthResponse(response);
+      if (token != null) {
+        AuthService.needsEmail = response['needs_email'] == true;
+
+        emit(AuthAuthenticated(token: token));
+      } else {
+        final serverMessage =
+            response['message'] as String? ?? 'Не удалось войти через Яндекс';
+        emit(AuthError(message: serverMessage));
+      }
+    } catch (e) {
+      String errorMessage = 'Ошибка входа через Яндекс';
       if (e is Exception) {
         final s = e.toString();
         if (s.contains('Exception: ')) {

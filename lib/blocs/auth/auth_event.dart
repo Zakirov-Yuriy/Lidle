@@ -37,6 +37,17 @@ class SocialLoginEvent extends AuthEvent {
   });
 }
 
+/// Вход через Яндекс (задача 63, 10.12.2026).
+///
+/// В отличие от соцвхода, сюда приезжает не authorization code, а наш
+/// одноразовый талон: весь обмен с Яндексом делает бэкенд, приложение
+/// получает готовый талон ссылкой возврата.
+class YandexLoginEvent extends AuthEvent {
+  final String ticket;
+
+  YandexLoginEvent({required this.ticket});
+}
+
 /// Событие регистрации нового пользователя.
 /// Содержит все необходимые данные для создания аккаунта.
 class RegisterEvent extends AuthEvent {
