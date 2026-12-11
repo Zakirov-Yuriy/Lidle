@@ -361,10 +361,56 @@ class _DynamicFilterState extends State<DynamicFilter>
     // там пусто, из профиля компании (22.09.2026), см. _companyAddress().
     await _initializeDefaultAddressValues();
 
+    // Черновик, надиктованный Алисе (задача 106, 11.12.2026).
+    await _podstavitChernovikAlisy();
+
     // Автозаполнение для тестирования (after all data loaded)
     Future.delayed(const Duration(milliseconds: 500), () {
       _autoFillFormForTesting();
     });
+  }
+
+  /// Подставить в форму то, что человек надиктовал Алисе (задача 106).
+  ///
+  /// Голосом навык собирает только название и цену: раздел, адрес,
+  /// контакты и фотографии голосом не собрать. Названное лежит у нас
+  /// черновиком неделю, и когда человек открывает форму подачи, оно
+  /// подставляется сюда.
+  ///
+  /// Черновик отдаётся ОДИН РАЗ и на сервере очищается: иначе человек,
+  /// зашедший подать второе объявление, увидел бы поля от первого.
+  ///
+  /// Ошибку глушим молча. Черновика нет почти у всех, и падать или
+  /// показывать уведомление из-за его отсутствия незачем: форма просто
+  /// откроется пустой, как раньше.
+  Future<void> _podstavitChernovikAlisy() async {
+    // Правим только пустые поля: если человек уже начал заполнять форму
+    // сам, затирать его ввод нельзя.
+    if (_titleController.text.isNotEmpty) return;
+
+    try {
+      final response = await ApiService.get('/me/alice-draft');
+      final data = response['data'];
+
+      if (data is! Map) return;
+
+      final name = (data['name'] ?? '').toString().trim();
+      final price = data['price'];
+
+      if (name.isEmpty) return;
+
+      if (!mounted) return;
+
+      setState(() {
+        _titleController.text = name;
+
+        if (price != null && _priceController.text.isEmpty) {
+          _priceController.text = _formatNumberWithSpaces(price.toString());
+        }
+      });
+    } catch (_) {
+      // Молча: см. комментарий выше.
+    }
   }
 
   /// Инициализация для редактирования объявления
