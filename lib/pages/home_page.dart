@@ -1520,14 +1520,23 @@ class _HomePageState extends State<HomePage>
                   // или лента опять обрезана.
                   if (searchState != null) ...[
                     if (searchState.isLoadingMore)
-                      const Padding(
-                        padding: EdgeInsets.symmetric(vertical: 20),
-                        child: SizedBox(
-                          width: 26,
-                          height: 26,
-                          child: CircularProgressIndicator(
-                            strokeWidth: 2.4,
-                            color: accentColor,
+                      /*
+                       * КРУЖОК ПО СЕРЕДИНЕ (14.12.2026).
+                       *
+                       * Он сидел в колонке, выровненной по левому краю, и
+                       * прижимался к краю экрана: выглядело так, будто
+                       * что-то съехало. Оборачиваем в Center.
+                       */
+                      const Center(
+                        child: Padding(
+                          padding: EdgeInsets.symmetric(vertical: 20),
+                          child: SizedBox(
+                            width: 26,
+                            height: 26,
+                            child: CircularProgressIndicator(
+                              strokeWidth: 2.4,
+                              color: accentColor,
+                            ),
                           ),
                         ),
                       )

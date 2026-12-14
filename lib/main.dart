@@ -549,6 +549,25 @@ class LidleApp extends StatelessWidget {
               // синим: белым она сливалась бы с текстом.
               actionTextColor: activeIconColor,
             ),
+
+            /*
+             * КРУЖОК ЗАГРУЗКИ ВЕЗДЕ ОДНОГО ЦВЕТА (14.12.2026).
+             *
+             * Так было: цвет брался у Material по умолчанию, то есть
+             * сиреневый. На главном экране кружку цвет задавали руками, и
+             * он был наш синий, а на экране фильтров и во многих других
+             * местах рядом крутился сиреневый. Разных кружков в приложении
+             * полторы сотни, править их поштучно значит пропустить
+             * половину. Нашла Анна 14.12.2026.
+             *
+             * Задаём ТЕМОЙ. Кружки, которым цвет назначен по месту
+             * осознанно (белый на синей кнопке, серый в подписи про слабую
+             * связь), остаются как были: тема их не перебивает.
+             */
+            progressIndicatorTheme: const ProgressIndicatorThemeData(
+              color: accentColor,
+              circularTrackColor: Colors.transparent,
+            ),
           ),
           localizationsDelegates: GlobalMaterialLocalizations.delegates,
           supportedLocales: const [Locale('en', ''), Locale('ru', '')],
