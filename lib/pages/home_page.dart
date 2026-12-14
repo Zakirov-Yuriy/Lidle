@@ -70,6 +70,9 @@ class _HomePageState extends State<HomePage>
   /// Время последней загрузки следующей страницы
   DateTime? _lastLoadMoreTime;
 
+  /// Следит за прокруткой после возврата с объявления (задача 116).
+  Timer? _vozvratProkrutki;
+
   /// 💾 Сохранять страницу в памяти при навигации
   @override
   bool get wantKeepAlive => true;
@@ -77,6 +80,11 @@ class _HomePageState extends State<HomePage>
   @override
   void initState() {
     super.initState();
+
+    // Если эта строка появляется при возврате с объявления, значит экран
+    // пересоздаётся целиком, и прокрутку держать нечем (задача 116).
+    log.i('Главная: экран создан заново');
+
     WidgetsBinding.instance.addObserver(this);
     
     // Инициализируем ScrollController
@@ -172,6 +180,12 @@ class _HomePageState extends State<HomePage>
      */
     final savedFeed = bloc.lastFeedState;
 
+    log.i(
+      'Возврат на главную: в ленте ${savedFeed?.listings.length ?? 0}'
+      ' объявлений, прокрутка была $_globalScrollPosition,'
+      ' состояние блока ${bloc.state.runtimeType}',
+    );
+
     if (savedFeed != null) {
       if (bloc.state is! ListingsLoaded) {
         bloc.emit(savedFeed);
@@ -234,28 +248,64 @@ class _HomePageState extends State<HomePage>
 
     final cel = _globalScrollPosition;
 
-    void popytka(int nomer) {
+    _vozvratProkrutki?.cancel();
+
+    var popytok = 0;
+    var dobralis = false;
+
+    void proverit() {
+      popytok++;
+
       if (!mounted || !_scrollController.hasClients) return;
 
       final predel = _scrollController.position.maxScrollExtent;
+      final seychas = _scrollController.position.pixels;
       final kuda = cel > predel ? predel : cel;
 
-      if ((_scrollController.position.pixels - kuda).abs() > 1) {
+      // Ушли от нужного места больше чем на полсотни точек: ставим обратно.
+      // Полсотни, а не ноль, чтобы не мешать человеку, который уже листает
+      // сам.
+      if ((seychas - kuda).abs() > 50) {
         _scrollController.jumpTo(kuda);
       }
 
-      // Доехали до места, дальше пробовать незачем.
-      if ((kuda - cel).abs() < 1) return;
+      if ((kuda - cel).abs() < 1 && !dobralis) {
+        dobralis = true;
 
-      if (nomer >= 3) return;
-
-      Future.delayed(
-        Duration(milliseconds: nomer * 150),
-        () => popytka(nomer + 1),
-      );
+        log.i('Возврат прокрутки: встали на $cel с $popytok попытки');
+      }
     }
 
-    WidgetsBinding.instance.addPostFrameCallback((_) => popytka(1));
+    /*
+     * СЛЕДИМ ДВЕ СЕКУНДЫ, А НЕ ОДИН РАЗ.
+     *
+     * Список строится лениво, данные догружаются, и состояние ленты может
+     * прийти ещё раз уже после возврата. Любая такая перестройка роняет
+     * прокрутку в начало, и один прыжок после первого кадра её не держит.
+     *
+     * Поэтому проверяем каждые 120 миллисекунд в течение двух секунд и
+     * возвращаем, если нас опять унесло. Человеку это не мешает: пока он
+     * сам не тронул список, он стоит там же, а если тронул, расхождение
+     * меньше полусотни точек и мы ничего не делаем.
+     */
+    _vozvratProkrutki = Timer.periodic(
+      const Duration(milliseconds: 120),
+      (t) {
+        if (!mounted || popytok > 16) {
+          t.cancel();
+
+          if (!dobralis) {
+            log.i('Возврат прокрутки: до $cel так и не добрались');
+          }
+
+          return;
+        }
+
+        proverit();
+      },
+    );
+
+    WidgetsBinding.instance.addPostFrameCallback((_) => proverit());
   }
 
   /*
@@ -287,6 +337,7 @@ class _HomePageState extends State<HomePage>
 
   @override
   void dispose() {
+    _vozvratProkrutki?.cancel();
     WidgetsBinding.instance.removeObserver(this);
     
     // 💾 Сохраняем позицию скролла в глобальной переменной
