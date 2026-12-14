@@ -102,12 +102,7 @@ class _HomePageState extends State<HomePage>
     routeObserver.subscribe(this, ModalRoute.of(context) as PageRoute<dynamic>);
     
     // Восстанавливаем позицию скролла при возврате на эту страницу
-    WidgetsBinding.instance.addPostFrameCallback((_) {
-      if (_globalScrollPosition > 0 && _scrollController.hasClients) {
-        _scrollController.jumpTo(_globalScrollPosition);
-        // log.d('📋 Восстановлена глобальная позиция скролла: $_globalScrollPosition');
-      }
-    });
+    _vernutProkrutku();
   }
 
   @override
@@ -151,11 +146,38 @@ class _HomePageState extends State<HomePage>
         }
       }
 
-      WidgetsBinding.instance.addPostFrameCallback((_) {
-        if (_globalScrollPosition > 0 && _scrollController.hasClients) {
-          _scrollController.jumpTo(_globalScrollPosition);
-        }
-      });
+      _vernutProkrutku();
+
+      return;
+    }
+
+    /*
+     * ЛЕНТА ВОЗВРАЩАЕТСЯ ТОЙ ЖЕ, ЧТО БЫЛА (задача 116, 14.12.2026).
+     *
+     * Было так: возврат поднимал ленту ИЗ КЕША, а в кеш попадает только
+     * первая порция объявлений, догруженные страницы туда не пишутся.
+     * Человек долистывал до сотни объявлений, открывал одно, возвращался,
+     * и лента оказывалась вдвое короче. Дальше мы просили прокрутку встать
+     * на прежнее место, а вставать там было уже не на что: прокрутка
+     * упиралась в новый конец списка, и человека выбрасывало наверх.
+     *
+     * Вдобавок через полсекунды уходил запрос за свежей лентой, и она
+     * снова менялась под ногами.
+     *
+     * Теперь блок держит последнее показанное состояние ленты целиком, со
+     * всеми догруженными страницами. Возврат поднимает его как есть, без
+     * похода на сервер, и прокрутка встаёт ровно туда, где человек был.
+     *
+     * За свежестью идём только если показывать нечего.
+     */
+    final savedFeed = bloc.lastFeedState;
+
+    if (savedFeed != null) {
+      if (bloc.state is! ListingsLoaded) {
+        bloc.emit(savedFeed);
+      }
+
+      _vernutProkrutku();
 
       return;
     }
@@ -194,12 +216,62 @@ class _HomePageState extends State<HomePage>
     }
     
     // 📍 Восстанавливаем позицию скролла
-    WidgetsBinding.instance.addPostFrameCallback((_) {
-      if (_globalScrollPosition > 0 && _scrollController.hasClients) {
-        _scrollController.jumpTo(_globalScrollPosition);
-        log.d('📍 Восстановлена позиция после didPopNext: $_globalScrollPosition');
+    _vernutProkrutku();
+  }
+
+  /*
+   * ВОЗВРАТ ПРОКРУТКИ НА ПРЕЖНЕЕ МЕСТО (задача 116, 14.12.2026).
+   *
+   * Одного прыжка после первого кадра мало. Список строится лениво, и на
+   * первом кадре его высота ещё меньше настоящей: прыжок зажимается по
+   * текущему концу списка, и человек оказывается не там, где был.
+   *
+   * Поэтому пробуем трижды, с паузами, и каждый раз не дальше конца
+   * списка. Как только попали куда просили, прекращаем.
+   */
+  void _vernutProkrutku() {
+    if (_globalScrollPosition <= 0) return;
+
+    final cel = _globalScrollPosition;
+
+    void popytka(int nomer) {
+      if (!mounted || !_scrollController.hasClients) return;
+
+      final predel = _scrollController.position.maxScrollExtent;
+      final kuda = cel > predel ? predel : cel;
+
+      if ((_scrollController.position.pixels - kuda).abs() > 1) {
+        _scrollController.jumpTo(kuda);
       }
-    });
+
+      // Доехали до места, дальше пробовать незачем.
+      if ((kuda - cel).abs() < 1) return;
+
+      if (nomer >= 3) return;
+
+      Future.delayed(
+        Duration(milliseconds: nomer * 150),
+        () => popytka(nomer + 1),
+      );
+    }
+
+    WidgetsBinding.instance.addPostFrameCallback((_) => popytka(1));
+  }
+
+  /*
+   * Уходим с экрана: запоминаем, где человек стоял (задача 116).
+   *
+   * Раньше это делала только карточка объявления, через `onBeforeNavigate`.
+   * Но с главной уходят и по другим кнопкам, и тогда позиция оставалась от
+   * прошлого раза.
+   */
+  @override
+  void didPushNext() {
+    super.didPushNext();
+
+    if (_scrollController.hasClients) {
+      _globalScrollPosition = _scrollController.position.pixels;
+    }
   }
 
   @override
