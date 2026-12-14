@@ -1,4 +1,5 @@
 import 'package:flutter/material.dart';
+import 'package:flutter/services.dart';
 import 'package:lidle/constants.dart';
 import 'package:lidle/hive_service.dart';
 import 'package:lidle/pages/full_category_screen/real_estate_full_subcategories_screen.dart';
@@ -373,6 +374,25 @@ class _IntermediateFiltersScreenState extends State<IntermediateFiltersScreen> {
                     _buildSectionTitle("Частное лицо / Бизнес"),
                     const SizedBox(height: 18),
                     _buildSellerTypeButtons(),
+
+                    /*
+                     * ЦЕНА ОТ И ДО (задача 109, 14.12.2026).
+                     *
+                     * Контроллеры `priceFrom` и `priceTo` лежали здесь и
+                     * раньше, их даже чистила кнопка «Сбросить», а самих
+                     * полей на экране не было: человеку нечего было
+                     * заполнять.
+                     */
+                    const SizedBox(height: 18),
+                    _buildSectionTitle("Цена"),
+                    const SizedBox(height: 18),
+                    Row(
+                      children: [
+                        Expanded(child: _poleTseny(priceFrom, 'от')),
+                        const SizedBox(width: 12),
+                        Expanded(child: _poleTseny(priceTo, 'до')),
+                      ],
+                    ),
                   ],
                 ),
               ),
@@ -448,6 +468,40 @@ class _IntermediateFiltersScreenState extends State<IntermediateFiltersScreen> {
         fontWeight: FontWeight.w600,
       ),
     );
+  }
+
+  /// Поле цены: только цифры, вид как у прочих полей этого экрана.
+  Widget _poleTseny(TextEditingController controller, String hint) {
+    return Container(
+      height: 45,
+      padding: const EdgeInsets.symmetric(horizontal: 14),
+      decoration: BoxDecoration(
+        color: secondaryBackground,
+        borderRadius: BorderRadius.circular(5),
+      ),
+      child: Center(
+        child: TextField(
+          controller: controller,
+          keyboardType: TextInputType.number,
+          inputFormatters: [FilteringTextInputFormatter.digitsOnly],
+          style: const TextStyle(color: Colors.white),
+          decoration: InputDecoration(
+            border: InputBorder.none,
+            hintText: hint,
+            hintStyle: const TextStyle(color: Colors.white70),
+          ),
+        ),
+      ),
+    );
+  }
+
+  /// Число из поля цены: пустое поле значит «без ограничения».
+  int? _cenaIzPolya(TextEditingController pole) {
+    final tolkoTsifry = pole.text.replaceAll(RegExp(r'[^0-9]'), '');
+
+    if (tolkoTsifry.isEmpty) return null;
+
+    return int.tryParse(tolkoTsifry);
   }
 
   Widget _buildSellerTypeButtons() {
@@ -613,6 +667,10 @@ class _IntermediateFiltersScreenState extends State<IntermediateFiltersScreen> {
                   selectedPriceSort: selectedPriceSort.isNotEmpty ? selectedPriceSort : null,
                   selectedSellerType: sellerType.isNotEmpty ? sellerType : null,
                   catalogName: widget.catalogName ?? 'Недвижимость', // 🎯 Передаём название каталога
+                  // Цена от и до (задача 109): большой фильтр открывается
+                  // уже с тем, что человек набрал здесь.
+                  priceMin: _cenaIzPolya(priceFrom),
+                  priceMax: _cenaIzPolya(priceTo),
                 ),
               ),
             );

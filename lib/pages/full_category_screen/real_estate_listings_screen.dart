@@ -260,10 +260,20 @@ class _RealEstateListingsScreenState extends State<RealEstateListingsScreen> {
      * Границу без значения не отправляем вовсе, иначе отбор получился бы
      * «дороже нуля» или «дешевле нуля».
      */
-    final cena = <String, int>{};
+    /*
+     * КАРТА ИМЕННО `<String, dynamic>`, И ЭТО НЕ ПРИДИРКА.
+     *
+     * `ApiService` разворачивает вложенные карты по проверке
+     * `value is Map<String, dynamic>`. Карта `<String, int>` этой проверке
+     * НЕ отвечает: в Dart это разные типы. Цена уезжала на сервер одной
+     * строкой `filters[price]={min: 100, max: 800}`, сервер её не понимал
+     * и молча отдавал всё подряд. Поймала Анна 14.12.2026 на отборе от 100
+     * до 800, где в выдаче стояли и 990, и 2990.
+     */
+    final cena = <String, dynamic>{};
 
-    if (widget.priceMin != null) cena['min'] = widget.priceMin!;
-    if (widget.priceMax != null) cena['max'] = widget.priceMax!;
+    if (widget.priceMin != null) cena['min'] = widget.priceMin;
+    if (widget.priceMax != null) cena['max'] = widget.priceMax;
 
     if (cena.isNotEmpty) {
       _appliedFilters['price'] = cena;

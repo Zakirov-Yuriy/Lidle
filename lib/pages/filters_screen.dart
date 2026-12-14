@@ -216,9 +216,17 @@ class _FiltersScreenState extends State<FiltersScreen> {
       bloc.add(SearchListingsEvent(query: query));
     }
 
+    /*
+     * ЭКРАН ФИЛЬТРОВ НЕ ЗАКРЫВАЕМ (14.12.2026, задача 109).
+     *
+     * Раньше здесь стоял `pop()`: фильтры закрывались, и поверх главной
+     * открывалась выдача. Человек нажимал «назад» и попадал на главный
+     * экран, а не обратно к своим фильтрам, и набирал цену заново.
+     *
+     * Теперь выдача открывается ПОВЕРХ фильтров, и «назад» возвращает к
+     * ним, со всем, что человек уже выбрал.
+     */
     final navigator = Navigator.of(context);
-
-    navigator.pop();
 
     /*
      * «ПОКАЗАТЬ» ВЕДЁТ В СПИСОК, А НЕ НА КАРТУ (задача 105, 08.12.2026).
@@ -581,7 +589,7 @@ class _FiltersScreenState extends State<FiltersScreen> {
               Padding(
                 padding: const EdgeInsets.only(left: 25.0, right: 25.0),
                 child: const Text(
-                  'Цена, рублей',
+                  'Цена',
                   style: TextStyle(color: Colors.white, fontSize: 15),
                 ),
               ),
@@ -604,14 +612,6 @@ class _FiltersScreenState extends State<FiltersScreen> {
                       ),
                     ),
                   ],
-                ),
-              ),
-              const SizedBox(height: 8),
-              const Padding(
-                padding: EdgeInsets.only(left: 25.0, right: 25.0),
-                child: Text(
-                  'Можно указать только одну границу.',
-                  style: TextStyle(color: textMuted, fontSize: 13),
                 ),
               ),
               const SizedBox(height: 10),

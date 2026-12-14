@@ -30,6 +30,11 @@ class RealEstateFullFiltersScreen extends StatefulWidget {
   final String? selectedSellerType; // Тип продавца (private/business/all)
   final String? catalogName; // 🎯 Название каталога (Недвижимость, Автомобили и т.д.)
 
+  /// Цена от и до с предыдущего экрана фильтров (задача 109, 14.12.2026).
+  /// Подставляется в поля, чтобы человек не набирал её заново.
+  final int? priceMin;
+  final int? priceMax;
+
   const RealEstateFullFiltersScreen({
     super.key,
     required this.selectedCategory,
@@ -39,6 +44,8 @@ class RealEstateFullFiltersScreen extends StatefulWidget {
     this.selectedPriceSort,
     this.selectedSellerType,
     this.catalogName, // 🎯 По умолчанию null, будет использовано значение из параметра
+    this.priceMin,
+    this.priceMax,
   });
 
   @override
@@ -146,6 +153,14 @@ class _RealEstateFullFiltersScreenState
     log.d('   selectedSellerType: "${widget.selectedSellerType}"');
     log.d('🚀 ════════════════════════════════════════════════════\n');
     
+    /*
+     * Цена с предыдущего экрана (задача 109). Ставим ДО загрузки
+     * сохранённых фильтров: если человек только что набрал цену руками,
+     * она важнее прошлого сохранения.
+     */
+    if (widget.priceMin != null) priceMin.text = widget.priceMin.toString();
+    if (widget.priceMax != null) priceMax.text = widget.priceMax.toString();
+
     // Initialize with empty list, will be populated from API
     apiCities = [];
     
@@ -467,12 +482,17 @@ class _RealEstateFullFiltersScreenState
         _selectedDateSort = savedFilters['_sortDate'] as String;
         log.d('✅ Сортировка по дате восстановлена: $_selectedDateSort');
       }
-      // Цена от и до (задача 109).
-      if (savedFilters['_priceMin'] != null) {
+      /*
+       * Цена от и до (задача 109).
+       *
+       * Сохранённое НЕ перебивает то, что человек набрал на предыдущем
+       * экране: он только что это сделал, значит оно и важнее.
+       */
+      if (widget.priceMin == null && savedFilters['_priceMin'] != null) {
         priceMin.text = savedFilters['_priceMin'].toString();
       }
 
-      if (savedFilters['_priceMax'] != null) {
+      if (widget.priceMax == null && savedFilters['_priceMax'] != null) {
         priceMax.text = savedFilters['_priceMax'].toString();
       }
 
@@ -2350,57 +2370,44 @@ class _RealEstateFullFiltersScreenState
    * ней не зависит от того, завели ли в админке характеристики.
    */
   Widget _buildPriceBlock() {
-    return Container(
-      padding: const EdgeInsets.all(14),
-      decoration: BoxDecoration(
-        color: formBackground,
-        borderRadius: BorderRadius.circular(8),
-      ),
-      child: Column(
-        crossAxisAlignment: CrossAxisAlignment.start,
-        children: [
-          const Text(
-            'Цена, рублей',
-            style: TextStyle(
-              color: Colors.white,
-              fontSize: 16,
-              fontWeight: FontWeight.w600,
-            ),
-          ),
-          const SizedBox(height: 12),
-          Row(
-            children: [
-              Expanded(child: _polePriceWidget(priceMin, 'от')),
-              const SizedBox(width: 10),
-              Expanded(child: _polePriceWidget(priceMax, 'до')),
-            ],
-          ),
-          const SizedBox(height: 8),
-          const Text(
-            'Можно указать только одну границу.',
-            style: TextStyle(color: textMuted, fontSize: 13),
-          ),
-        ],
-      ),
+    return Column(
+      crossAxisAlignment: CrossAxisAlignment.start,
+      children: [
+        const Text(
+          'Цена',
+          style: TextStyle(color: Colors.white, fontSize: 16),
+        ),
+        const SizedBox(height: 10),
+        Row(
+          children: [
+            Expanded(child: _polePriceWidget(priceMin, 'От')),
+            const SizedBox(width: 12),
+            Expanded(child: _polePriceWidget(priceMax, 'До')),
+          ],
+        ),
+      ],
     );
   }
 
   Widget _polePriceWidget(TextEditingController controller, String hint) {
-    return TextField(
-      controller: controller,
-      keyboardType: TextInputType.number,
-      inputFormatters: [FilteringTextInputFormatter.digitsOnly],
-      style: const TextStyle(color: Colors.white, fontSize: 15),
-      decoration: InputDecoration(
-        hintText: hint,
-        hintStyle: const TextStyle(color: textMuted, fontSize: 15),
-        filled: true,
-        fillColor: primaryBackground,
-        contentPadding:
-            const EdgeInsets.symmetric(horizontal: 14, vertical: 14),
-        border: OutlineInputBorder(
-          borderRadius: BorderRadius.circular(8),
-          borderSide: BorderSide.none,
+    return Container(
+      height: 45,
+      padding: const EdgeInsets.symmetric(horizontal: 14),
+      decoration: BoxDecoration(
+        color: secondaryBackground,
+        borderRadius: BorderRadius.circular(5),
+      ),
+      child: Center(
+        child: TextField(
+          controller: controller,
+          keyboardType: TextInputType.number,
+          inputFormatters: [FilteringTextInputFormatter.digitsOnly],
+          style: const TextStyle(color: Colors.white),
+          decoration: InputDecoration(
+            border: InputBorder.none,
+            hintText: hint,
+            hintStyle: const TextStyle(color: Colors.white),
+          ),
         ),
       ),
     );
