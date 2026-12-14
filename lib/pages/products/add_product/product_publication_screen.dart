@@ -801,21 +801,23 @@ class _ProductPublicationScreenState extends State<ProductPublicationScreen> {
                 onAction: () => Navigator.pop(context),
               ),
 
-              const SizedBox(height: 20),
-              _label('Название бренда*'),
-
-              // Первому товару выбирать не из чего: показываем поле ввода.
-              // Дальше бренд выбирается из своих, и в каждом видно, сколько
-              // товаров уже заведено.
-              if (_brands.isEmpty && publication.brandId == null)
-                _brandField()
-              else
-                _card(
-                  title: publication.brandName ?? 'Выберите бренд',
-                  subtitle: _brandHint(publication),
-                  action: 'Изменить',
-                  onAction: _switchBrand,
-                ),
+              // Блок бренда скрыт, см. pokazyvatPoleBrenda (задача 118,
+              // 14.12.2026). Внутри всё как было: первому товару выбирать
+              // не из чего, показываем поле ввода, дальше бренд выбирается
+              // из своих, и в каждом видно, сколько товаров уже заведено.
+              if (pokazyvatPoleBrenda) ...[
+                const SizedBox(height: 20),
+                _label('Название бренда*'),
+                if (_brands.isEmpty && publication.brandId == null)
+                  _brandField()
+                else
+                  _card(
+                    title: publication.brandName ?? 'Выберите бренд',
+                    subtitle: _brandHint(publication),
+                    action: 'Изменить',
+                    onAction: _switchBrand,
+                  ),
+              ],
 
               const SizedBox(height: 20),
               _label('Добавить товар'),

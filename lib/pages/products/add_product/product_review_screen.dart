@@ -19,6 +19,24 @@
 import 'package:flutter/material.dart';
 import 'package:lidle/constants.dart';
 import 'package:lidle/utils/color_names.dart';
+
+/*
+ * ПОЛЕ «НАЗВАНИЕ БРЕНДА» СКРЫТО (задача 118, 14.12.2026).
+ *
+ * Просьба заказчика: на экранах заведения товара бренд не показывать. Сам
+ * бренд НЕ УДАЛЁН: он остаётся и в приложении, и на сервере, и публикация
+ * по-прежнему определяется парой раздел плюс бренд. Скрыт только блок на
+ * двух экранах, этим флагом, чтобы вернуть его обратно одной правкой.
+ *
+ * Окно «Выберите бренд» при входе оставлено сознательно (решение заказчика
+ * от 14.12.2026): у кого витрины уже заведены под брендами, иначе не смог
+ * бы до них добраться.
+ *
+ * Сервер бренда не требует: у публикации и у товара `brand_id` помечен
+ * nullable, а для публикации нужны только раздел, точка продаж (сервер
+ * подбирает её сам) и хотя бы одна позиция.
+ */
+const bool pokazyvatPoleBrenda = false;
 import 'package:lidle/core/logger.dart';
 import 'package:lidle/models/products/product_delivery.dart';
 import 'package:lidle/models/products/product_staff.dart';
@@ -1456,15 +1474,18 @@ class _ProductReviewScreenState extends State<ProductReviewScreen> {
                     onAction: _changeCategory,
                   ),
 
-                  const SizedBox(height: 20),
-                  _label('Название бренда*'),
-                  _card(
-                    title: _publication.brandName ?? 'Бренд не выбран',
-                    action: _publication.brandId == null
-                        ? 'Создать'
-                        : 'Изменить',
-                    onAction: _changeBrand,
-                  ),
+                  // Блок бренда скрыт, см. pokazyvatPoleBrenda (задача 118).
+                  if (pokazyvatPoleBrenda) ...[
+                    const SizedBox(height: 20),
+                    _label('Название бренда*'),
+                    _card(
+                      title: _publication.brandName ?? 'Бренд не выбран',
+                      action: _publication.brandId == null
+                          ? 'Создать'
+                          : 'Изменить',
+                      onAction: _changeBrand,
+                    ),
+                  ],
 
                   const SizedBox(height: 20),
                   _label('Добавить товар'),
