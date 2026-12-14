@@ -81,6 +81,18 @@ class RealEstateListingsScreen extends StatefulWidget {
   final String? sortDate;
   final String? sortPrice;
 
+  /*
+   * ЦЕНА ОТ И ДО (задача 109, 14.12.2026).
+   *
+   * Приходит с экрана фильтров. Пустая граница значит «без ограничения»:
+   * можно задать только «от», только «до» или обе.
+   *
+   * Уходит на сервер как `filters[price][min]` и `filters[price][max]`,
+   * отбор по этим полям `GET /v1/adverts` умеет давно.
+   */
+  final int? priceMin;
+  final int? priceMax;
+
   const RealEstateListingsScreen({
     super.key,
     this.categoryId,
@@ -93,6 +105,8 @@ class RealEstateListingsScreen extends StatefulWidget {
     this.seller,
     this.sortDate,
     this.sortPrice,
+    this.priceMin,
+    this.priceMax,
   });
 
   @override
@@ -234,6 +248,25 @@ class _RealEstateListingsScreenState extends State<RealEstateListingsScreen> {
 
     if (widget.sortPrice != null && widget.sortPrice!.isNotEmpty) {
       _appliedFilters['sort_price'] = widget.sortPrice;
+    }
+
+    /*
+     * ЦЕНА ОТ И ДО (задача 109, 14.12.2026).
+     *
+     * Кладём в тот же набор фильтров, что уходит на сервер: `ApiService`
+     * разворачивает вложенную карту в `filters[price][min]` и
+     * `filters[price][max]` сам.
+     *
+     * Границу без значения не отправляем вовсе, иначе отбор получился бы
+     * «дороже нуля» или «дешевле нуля».
+     */
+    final cena = <String, int>{};
+
+    if (widget.priceMin != null) cena['min'] = widget.priceMin!;
+    if (widget.priceMax != null) cena['max'] = widget.priceMax!;
+
+    if (cena.isNotEmpty) {
+      _appliedFilters['price'] = cena;
     }
 
     _serverSearch = widget.search?.trim() ?? '';

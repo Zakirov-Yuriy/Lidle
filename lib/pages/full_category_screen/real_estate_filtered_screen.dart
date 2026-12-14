@@ -47,6 +47,18 @@ class RealEstateFilteredScreen extends StatefulWidget {
   final DateTime? bookingFrom;
   final DateTime? bookingTo;
 
+  /*
+   * ЦЕНА ОТ И ДО (задача 109, 14.12.2026).
+   *
+   * Приходит с экрана фильтров, как и даты: в сохранённых фильтрах
+   * категории ей не место, потому что цена не характеристика категории, а
+   * собственное поле объявления.
+   *
+   * Уходит на сервер как `filters[price][min]` и `filters[price][max]`.
+   */
+  final int? priceMin;
+  final int? priceMax;
+
   const RealEstateFilteredScreen({
     super.key,
     required this.selectedCategory,
@@ -54,6 +66,8 @@ class RealEstateFilteredScreen extends StatefulWidget {
     this.selectedCity,
     this.bookingFrom,
     this.bookingTo,
+    this.priceMin,
+    this.priceMax,
   });
 
   @override
@@ -118,6 +132,16 @@ class _RealEstateFilteredScreen extends State<RealEstateFilteredScreen> {
           'from': _ymd(widget.bookingFrom!),
           'to': _ymd(widget.bookingTo!),
         };
+      }
+
+      // Цена от и до (задача 109). Границу без значения не отправляем.
+      final cena = <String, dynamic>{};
+
+      if (widget.priceMin != null) cena['min'] = widget.priceMin;
+      if (widget.priceMax != null) cena['max'] = widget.priceMax;
+
+      if (cena.isNotEmpty) {
+        structuredFilters['price'] = cena;
       }
       
       // ИСПРАВЛЕНИЕ: Используем categoryId как параметр в API 

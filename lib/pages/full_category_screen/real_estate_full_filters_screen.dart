@@ -1,4 +1,5 @@
 import 'package:flutter/material.dart';
+import 'package:flutter/services.dart';
 import 'package:lidle/constants.dart';
 import 'package:lidle/hive_service.dart';
 import 'package:lidle/services/address_service.dart';
@@ -61,6 +62,18 @@ class _RealEstateFullFiltersScreenState
   /// пустой список на каждый запрос с датами.
   DateTime? bookingFrom;
   DateTime? bookingTo;
+
+  /*
+   * ЦЕНА ОТ И ДО (задача 109, 14.12.2026).
+   *
+   * Цена это собственное поле объявления, а не характеристика категории,
+   * поэтому поле здесь своё и показывается всегда, даже когда у категории
+   * нет ни одной характеристики для фильтра.
+   *
+   * На сервер уходит как `filters[price][min]` и `filters[price][max]`.
+   */
+  final TextEditingController priceMin = TextEditingController();
+  final TextEditingController priceMax = TextEditingController();
 
   bool noCommission = false;
   bool exchange = false;
@@ -204,6 +217,8 @@ class _RealEstateFullFiltersScreenState
     floorController.dispose();
     constructionMin.dispose();
     constructionMax.dispose();
+    priceMin.dispose();
+    priceMax.dispose();
     super.dispose();
   }
 
@@ -452,6 +467,15 @@ class _RealEstateFullFiltersScreenState
         _selectedDateSort = savedFilters['_sortDate'] as String;
         log.d('✅ Сортировка по дате восстановлена: $_selectedDateSort');
       }
+      // Цена от и до (задача 109).
+      if (savedFilters['_priceMin'] != null) {
+        priceMin.text = savedFilters['_priceMin'].toString();
+      }
+
+      if (savedFilters['_priceMax'] != null) {
+        priceMax.text = savedFilters['_priceMax'].toString();
+      }
+
       if (savedFilters.containsKey('_sortPrice') && savedFilters['_sortPrice'] is String) {
         _selectedPriceSort = savedFilters['_sortPrice'] as String;
         log.d('✅ Сортировка по цене восстановлена: $_selectedPriceSort');
@@ -585,6 +609,15 @@ class _RealEstateFullFiltersScreenState
     if (_selectedPriceSort.isNotEmpty) {
       stateToSave['_sortPrice'] = _selectedPriceSort;
       log.d('✅ Сортировка по цене сохранена: $_selectedPriceSort');
+    }
+
+    // Цена от и до (задача 109). Пустую границу не сохраняем.
+    if (priceMin.text.trim().isNotEmpty) {
+      stateToSave['_priceMin'] = priceMin.text.trim();
+    }
+
+    if (priceMax.text.trim().isNotEmpty) {
+      stateToSave['_priceMax'] = priceMax.text.trim();
     }
 
     log.d('\n💾 ═══════════════════════════════════════');
@@ -1971,15 +2004,13 @@ class _RealEstateFullFiltersScreenState
     );
   }
 
-  Widget _buildPriceBlock() {
-    return Row(
-      children: [
-        Expanded(child: _buildInput("От", areaController)),
-        const SizedBox(width: 12),
-        Expanded(child: _buildInput("До", areaController)),
-      ],
-    );
-  }
+  /*
+   * Прежний `_buildPriceBlock` отсюда убран (задача 109, 14.12.2026).
+   *
+   * Он нигде не показывался, а оба поля в нём смотрели на ОДИН контроллер
+   * площади: что в «от», что в «до» попадало одно и то же значение.
+   * Настоящий блок цены теперь ниже, со своими полями.
+   */
 
   Widget _buildCheck(String text, bool value, Function(bool) onChanged) {
     return Row(
@@ -2200,6 +2231,8 @@ class _RealEstateFullFiltersScreenState
         // Свободные даты это поле фильтра, а не кнопка, и стоять оно должно
         // среди полей (28.09.2026). Раньше блок разделял «Сохранить настройки
         // фильтра» и «Показать», и кнопки выглядели не парой.
+        _buildPriceBlock(),
+        const SizedBox(height: 14),
         _buildBookingDatesBlock(),
         const SizedBox(height: 14),
         SizedBox(
@@ -2280,6 +2313,9 @@ class _RealEstateFullFiltersScreenState
                       bookingTo: (bookingFrom != null && bookingTo != null)
                           ? bookingTo
                           : null,
+                      // Цена от и до (задача 109).
+                      priceMin: _cenaIzPolya(priceMin),
+                      priceMax: _cenaIzPolya(priceMax),
                     ),
                   ),
                 );
@@ -2292,6 +2328,81 @@ class _RealEstateFullFiltersScreenState
           ),
         ),
       ],
+    );
+  }
+
+  /// Число из поля цены: всё нечисловое выбрасываем, пустое поле это
+  /// «без ограничения» (задача 109).
+  int? _cenaIzPolya(TextEditingController pole) {
+    final tolkoTsifry = pole.text.replaceAll(RegExp(r'[^0-9]'), '');
+
+    if (tolkoTsifry.isEmpty) return null;
+
+    return int.tryParse(tolkoTsifry);
+  }
+
+  /*
+   * Блок «Цена» (задача 109, 14.12.2026).
+   *
+   * Стоит рядом с «Свободно в даты» и показывается ВСЕГДА, даже когда у
+   * категории нет ни одной характеристики для фильтра и выше написано
+   * «Нет доступных фильтров». Цена есть у любого объявления, и отбор по
+   * ней не зависит от того, завели ли в админке характеристики.
+   */
+  Widget _buildPriceBlock() {
+    return Container(
+      padding: const EdgeInsets.all(14),
+      decoration: BoxDecoration(
+        color: formBackground,
+        borderRadius: BorderRadius.circular(8),
+      ),
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.start,
+        children: [
+          const Text(
+            'Цена, рублей',
+            style: TextStyle(
+              color: Colors.white,
+              fontSize: 16,
+              fontWeight: FontWeight.w600,
+            ),
+          ),
+          const SizedBox(height: 12),
+          Row(
+            children: [
+              Expanded(child: _polePriceWidget(priceMin, 'от')),
+              const SizedBox(width: 10),
+              Expanded(child: _polePriceWidget(priceMax, 'до')),
+            ],
+          ),
+          const SizedBox(height: 8),
+          const Text(
+            'Можно указать только одну границу.',
+            style: TextStyle(color: textMuted, fontSize: 13),
+          ),
+        ],
+      ),
+    );
+  }
+
+  Widget _polePriceWidget(TextEditingController controller, String hint) {
+    return TextField(
+      controller: controller,
+      keyboardType: TextInputType.number,
+      inputFormatters: [FilteringTextInputFormatter.digitsOnly],
+      style: const TextStyle(color: Colors.white, fontSize: 15),
+      decoration: InputDecoration(
+        hintText: hint,
+        hintStyle: const TextStyle(color: textMuted, fontSize: 15),
+        filled: true,
+        fillColor: primaryBackground,
+        contentPadding:
+            const EdgeInsets.symmetric(horizontal: 14, vertical: 14),
+        border: OutlineInputBorder(
+          borderRadius: BorderRadius.circular(8),
+          borderSide: BorderSide.none,
+        ),
+      ),
     );
   }
 

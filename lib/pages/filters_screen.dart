@@ -1,4 +1,5 @@
 import 'package:flutter/material.dart';
+import 'package:flutter/services.dart';
 import 'package:flutter_bloc/flutter_bloc.dart';
 import 'package:lidle/blocs/listings/listings_bloc.dart';
 import 'package:lidle/blocs/listings/listings_event.dart';
@@ -53,6 +54,38 @@ class _FiltersScreenState extends State<FiltersScreen> {
   DateSort? _dateSort = DateSort.newest;
   PriceSort? _priceSort;
   AccountKind _account = AccountKind.all; // 👈 По умолчанию кнопка "Все" нажата
+
+  /*
+   * ЦЕНА ОТ И ДО (задача 109, 14.12.2026).
+   *
+   * Цена это НЕ характеристика объявления, а его собственное поле, и
+   * отбор по ней сервер умеет давно: `filters[price][min]` и
+   * `filters[price][max]` в `GET /v1/adverts`. Заводить ради неё атрибут
+   * в админке не нужно, и не надо: тогда у каждой категории пришлось бы
+   * держать свой, а цена есть у всех.
+   *
+   * Пустое поле значит «без ограничения»: можно указать только «от»,
+   * только «до» или обе границы.
+   */
+  final TextEditingController _priceFrom = TextEditingController();
+  final TextEditingController _priceTo = TextEditingController();
+
+  @override
+  void dispose() {
+    _priceFrom.dispose();
+    _priceTo.dispose();
+    super.dispose();
+  }
+
+  /// Число из поля цены. Пробелы и всё нечисловое выбрасываем: человек
+  /// пишет «1 500 000», а серверу нужно 1500000.
+  int? _cena(TextEditingController pole) {
+    final tolkoTsifry = pole.text.replaceAll(RegExp(r'[^0-9]'), '');
+
+    if (tolkoTsifry.isEmpty) return null;
+
+    return int.tryParse(tolkoTsifry);
+  }
   List<Map<String, dynamic>> _cities = [];
   bool _showCategoryError = false;  // 🔴 Показывать ошибку валидации категории
 
@@ -225,6 +258,9 @@ class _FiltersScreenState extends State<FiltersScreen> {
             PriceSort.cheap => 'cheap',
             null => null,
           },
+          // Цена от и до (задача 109).
+          priceMin: _cena(_priceFrom),
+          priceMax: _cena(_priceTo),
         ),
       ),
     );
@@ -536,6 +572,49 @@ class _FiltersScreenState extends State<FiltersScreen> {
                   ],
                 ),
               ),
+
+              const SizedBox(height: 20),
+              const Divider(color: Color(0xFF474747)),
+              const SizedBox(height: 14),
+
+              // Цена, от и до (задача 109, 14.12.2026)
+              Padding(
+                padding: const EdgeInsets.only(left: 25.0, right: 25.0),
+                child: const Text(
+                  'Цена, рублей',
+                  style: TextStyle(color: Colors.white, fontSize: 15),
+                ),
+              ),
+              const SizedBox(height: 12),
+              Padding(
+                padding: const EdgeInsets.only(left: 25.0, right: 25.0),
+                child: Row(
+                  children: [
+                    Expanded(
+                      child: _PriceField(
+                        controller: _priceFrom,
+                        hint: 'от',
+                      ),
+                    ),
+                    const SizedBox(width: 10),
+                    Expanded(
+                      child: _PriceField(
+                        controller: _priceTo,
+                        hint: 'до',
+                      ),
+                    ),
+                  ],
+                ),
+              ),
+              const SizedBox(height: 8),
+              const Padding(
+                padding: EdgeInsets.only(left: 25.0, right: 25.0),
+                child: Text(
+                  'Можно указать только одну границу.',
+                  style: TextStyle(color: textMuted, fontSize: 13),
+                ),
+              ),
+              const SizedBox(height: 10),
             ],
           ),
         ),
@@ -770,5 +849,35 @@ class _ToggleButton extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     return _ChoiceButton(text: text, selected: selected, onTap: onTap);
+  }
+}
+
+/// Поле ввода цены: только цифры, подпись «от» или «до» (задача 109).
+class _PriceField extends StatelessWidget {
+  const _PriceField({required this.controller, required this.hint});
+
+  final TextEditingController controller;
+  final String hint;
+
+  @override
+  Widget build(BuildContext context) {
+    return TextField(
+      controller: controller,
+      keyboardType: TextInputType.number,
+      inputFormatters: [FilteringTextInputFormatter.digitsOnly],
+      style: const TextStyle(color: Colors.white, fontSize: 15),
+      decoration: InputDecoration(
+        hintText: hint,
+        hintStyle: const TextStyle(color: textMuted, fontSize: 15),
+        filled: true,
+        fillColor: formBackground,
+        contentPadding:
+            const EdgeInsets.symmetric(horizontal: 14, vertical: 14),
+        border: OutlineInputBorder(
+          borderRadius: BorderRadius.circular(8),
+          borderSide: BorderSide.none,
+        ),
+      ),
+    );
   }
 }
