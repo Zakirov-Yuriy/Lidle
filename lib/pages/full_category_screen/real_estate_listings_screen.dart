@@ -141,10 +141,6 @@ class _RealEstateListingsScreenState extends State<RealEstateListingsScreen> {
   int _currentPage = 1;
   int _totalPages = 1;
 
-  /// Сколько всего объявлений нашлось по текущему отбору, по словам сервера
-  /// (14.12.2026). Показывается строкой над списком.
-  int _totalFound = 0;
-
   // Поисковая функция
   late final TextEditingController _searchController;
   List<Listing> _searchResults = []; // Результаты поиска
@@ -735,7 +731,6 @@ class _RealEstateListingsScreenState extends State<RealEstateListingsScreen> {
 
         _currentPage = response.meta.currentPage;
         _totalPages = response.meta.lastPage;
-        _totalFound = response.meta.total;
 
         _isLoading = false;
         _isLoadingMore = false;
@@ -747,25 +742,6 @@ class _RealEstateListingsScreenState extends State<RealEstateListingsScreen> {
         _isLoading = false;
         _isLoadingMore = false;
       });
-    }
-  }
-
-  /// Падеж при числе: 1 объявление, 2 объявления, 5 объявлений.
-  /// Одиннадцать и прочие подростки идут по последнему.
-  String _padezhObyavleniy(int n) {
-    final sotni = n % 100;
-
-    if (sotni >= 11 && sotni <= 14) return 'объявлений';
-
-    switch (n % 10) {
-      case 1:
-        return 'объявление';
-      case 2:
-      case 3:
-      case 4:
-        return 'объявления';
-      default:
-        return 'объявлений';
     }
   }
 
@@ -1404,34 +1380,12 @@ class _RealEstateListingsScreenState extends State<RealEstateListingsScreen> {
                     )
                   else ...[
                     /*
-                     * СКОЛЬКО ВСЕГО НАШЛОСЬ (14.12.2026).
-                     *
-                     * То же, что на главном экране. Анна: выдача вроде
-                     * большая, но понять, всё ли показано, нельзя никак.
-                     * Число приходит от сервера в каждом ответе, мы его
-                     * просто не показывали.
-                     *
-                     * Здесь считаем только объявления: товары этот экран
-                     * добирает отдельным запросом и ровно столько, сколько
-                     * влезло, своего счёта у них тут нет.
+                     * Строки «Найдено столько-то» здесь больше нет
+                     * (14.12.2026). Заводили её на один день, чтобы
+                     * проверить, вся ли выдача доходит до экрана.
+                     * Проверили, и убрали по просьбе Анны. Само число
+                     * сервер по-прежнему присылает в `meta.total`.
                      */
-                    if (_totalFound > 0)
-                      SliverToBoxAdapter(
-                        child: Padding(
-                          padding: const EdgeInsets.only(
-                            left: 12,
-                            right: 12,
-                            bottom: 8,
-                          ),
-                          child: Text(
-                            'Найдено $_totalFound ${_padezhObyavleniy(_totalFound)}',
-                            style: TextStyle(
-                              color: Colors.grey[400],
-                              fontSize: 13,
-                            ),
-                          ),
-                        ),
-                      ),
                     SliverPadding(
                       padding: const EdgeInsets.only(left: 12, right: 12, bottom: 7),
                       sliver: SliverGrid(
