@@ -172,16 +172,32 @@ class _CrmFeedCatalogDialogState extends State<CrmFeedCatalogDialog> {
    * XML и Excel своего экрана не имеют: файл загружают на экране
    * автовыгрузки, кнопкой «Загрузить файлом». Поэтому обе ведут туда.
    */
+  /*
+   * ВСЕ ЧЕТЫРЕ КНОПКИ СТОЯТ В ОДНУ СТРОКУ (задача 117, 14.12.2026).
+   *
+   * Так они занимают меньше места и видно больше разделов. Шире кнопки не
+   * делаем: ширину каждой задаёт её же надпись.
+   *
+   * FittedBox нужен на узких экранах и при крупном системном шрифте: если
+   * вчетвером они в строку не влезают, строка целиком ужимается, а не
+   * разъезжается в столбик, как было с Wrap.
+   */
   Widget _knopkiPodklyucheniy() {
-    return Wrap(
-      spacing: 8,
-      runSpacing: 8,
-      children: [
-        _knopkaPodklyucheniya('CRM', '/crm_connections'),
-        _knopkaPodklyucheniya('1С', '/one_c'),
-        _knopkaPodklyucheniya('XML', '/crm_feed'),
-        _knopkaPodklyucheniya('Excel', '/crm_feed'),
-      ],
+    return FittedBox(
+      fit: BoxFit.scaleDown,
+      alignment: Alignment.centerLeft,
+      child: Row(
+        mainAxisSize: MainAxisSize.min,
+        children: [
+          _knopkaPodklyucheniya('CRM', '/crm_connections'),
+          const SizedBox(width: 8),
+          _knopkaPodklyucheniya('1С', '/one_c'),
+          const SizedBox(width: 8),
+          _knopkaPodklyucheniya('XML', '/crm_feed'),
+          const SizedBox(width: 8),
+          _knopkaPodklyucheniya('Excel', '/crm_feed'),
+        ],
+      ),
     );
   }
 
