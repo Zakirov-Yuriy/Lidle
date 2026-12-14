@@ -13,9 +13,17 @@
 // Разделы берём те же, что на экране подачи объявления, вместе с их
 // картинками: это один и тот же справочник, и держать второй список
 // руками означало бы, что рано или поздно они разойдутся.
+//
+// ЭТО ОБЫЧНЫЙ ЭКРАН, А НЕ ОКНО (задача 117, 14.12.2026). Раньше здесь было
+// окно поверх затемнённого экрана, с подложкой и кнопкой «Отмена». Заказчик
+// попросил такой же экран, как выбор категории при подаче объявления: тот же
+// фон, та же шапка, та же кнопка «Назад», та же сетка разделов. Поэтому
+// showDialog заменён на обычный переход, а «Отмена» убрана: назад ведёт
+// кнопка «Назад».
 
 import 'package:flutter/material.dart';
 import 'package:lidle/constants.dart';
+import 'package:lidle/widgets/components/header.dart';
 import 'package:lidle/models/catalog_model.dart';
 import 'package:lidle/services/api_service.dart';
 import 'package:lidle/core/logger.dart';
@@ -23,15 +31,14 @@ import 'package:lidle/core/logger.dart';
 class CrmFeedCatalogDialog extends StatefulWidget {
   const CrmFeedCatalogDialog({super.key});
 
-  /// Открыть окно и дождаться выбора.
+  /// Открыть экран и дождаться выбора.
   ///
-  /// Возвращает выбранный раздел или null, если человек закрыл окно. На
-  /// null вызывающая сторона ничего не делает: это осознанный отказ, а не
-  /// ошибка.
+  /// Возвращает выбранный раздел или null, если человек ушёл назад. На null
+  /// вызывающая сторона ничего не делает: это осознанный отказ, а не ошибка.
   static Future<Catalog?> show(BuildContext context) {
-    return showDialog<Catalog>(
-      context: context,
-      builder: (_) => const CrmFeedCatalogDialog(),
+    return Navigator.push<Catalog>(
+      context,
+      MaterialPageRoute(builder: (_) => const CrmFeedCatalogDialog()),
     );
   }
 
@@ -40,7 +47,6 @@ class CrmFeedCatalogDialog extends StatefulWidget {
 }
 
 class _CrmFeedCatalogDialogState extends State<CrmFeedCatalogDialog> {
-  static const Color bgColor = Color(0xFF1F2C3A);
   static const Color tileColor = Color(0xFF2A3A4F);
 
   List<Catalog> _catalogs = [];
@@ -77,58 +83,81 @@ class _CrmFeedCatalogDialogState extends State<CrmFeedCatalogDialog> {
 
   @override
   Widget build(BuildContext context) {
-    return Dialog(
-      backgroundColor: bgColor,
-      // Отступы подобраны так, чтобы ячейка вышла той же ширины, что на
-      // экране подачи объявления (там поля экрана 25). Иначе при одной и
-      // той же пропорции картинки в окне выглядят крупнее и обрезаются
-      // сильнее (07.10.2026).
-      insetPadding: const EdgeInsets.symmetric(horizontal: 12, vertical: 40),
-      shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(12)),
-      child: Padding(
-        padding: const EdgeInsets.fromLTRB(13, 20, 13, 12),
-        child: Column(
-          mainAxisSize: MainAxisSize.min,
-          crossAxisAlignment: CrossAxisAlignment.start,
-          children: [
-            const Text(
-              'Выберите категорию автовыгрузки',
-              style: TextStyle(
-                color: Colors.white,
-                fontSize: 18,
-                fontWeight: FontWeight.w600,
+    // Фон, шапка, кнопка «Назад» и поля экрана повторяют экран выбора
+    // категории при подаче объявления: человек переходит сюда с него и
+    // должен видеть то же самое, только с кнопками подключений.
+    return Scaffold(
+      backgroundColor: const Color(0xFF1D2835),
+      body: Column(
+        crossAxisAlignment: CrossAxisAlignment.start,
+        children: [
+          const Padding(
+            padding: EdgeInsets.only(bottom: 10, right: 23, top: 20),
+            child: Row(
+              crossAxisAlignment: CrossAxisAlignment.center,
+              children: [Header()],
+            ),
+          ),
+          Padding(
+            padding: const EdgeInsets.symmetric(horizontal: 25),
+            child: GestureDetector(
+              onTap: () => Navigator.pop(context),
+              child: const Row(
+                children: [
+                  Icon(
+                    Icons.arrow_back_ios,
+                    color: activeIconColor,
+                    size: 16,
+                  ),
+                  Text(
+                    'Назад',
+                    style: TextStyle(
+                      color: activeIconColor,
+                      fontSize: 16,
+                      fontWeight: FontWeight.w500,
+                    ),
+                  ),
+                ],
               ),
             ),
-            const SizedBox(height: 6),
-            const Text(
+          ),
+          const Padding(
+            padding: EdgeInsets.only(left: 25, right: 25, top: 7),
+            child: Text(
+              'Выберите категорию автовыгрузки',
+              style: TextStyle(
+                fontSize: 15,
+                fontWeight: FontWeight.bold,
+                color: Colors.white,
+              ),
+            ),
+          ),
+          const Padding(
+            padding: EdgeInsets.only(left: 25, right: 25, top: 8),
+            child: Text(
               'Подключите',
               style: TextStyle(color: Colors.white70, fontSize: 13),
             ),
-            const SizedBox(height: 8),
-            _knopkiPodklyucheniy(),
-            const SizedBox(height: 12),
-            const Text(
+          ),
+          Padding(
+            padding: const EdgeInsets.only(left: 25, right: 25, top: 8),
+            child: _knopkiPodklyucheniy(),
+          ),
+          const Padding(
+            padding: EdgeInsets.only(left: 25, right: 25, top: 12),
+            child: Text(
               'Категории, доступные для загрузки или просмотра.',
               style: TextStyle(color: Colors.white70, fontSize: 13),
             ),
-            const SizedBox(height: 16),
-            Flexible(child: _buildBody()),
-            const SizedBox(height: 8),
-            Align(
-              alignment: Alignment.centerRight,
-              child: TextButton(
-                onPressed: () => Navigator.pop(context),
-                child: Text(
-                  'Отмена',
-                  style: TextStyle(
-                    color: activeIconColor,
-                    fontWeight: FontWeight.w600,
-                  ),
-                ),
-              ),
+          ),
+          const SizedBox(height: 14),
+          Expanded(
+            child: Padding(
+              padding: const EdgeInsets.symmetric(horizontal: 25),
+              child: _buildBody(),
             ),
-          ],
-        ),
+          ),
+        ],
       ),
     );
   }
@@ -167,7 +196,11 @@ class _CrmFeedCatalogDialogState extends State<CrmFeedCatalogDialog> {
         navigator.pushNamed(marshrut);
       },
       child: Container(
-        padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 7),
+        // Высота кнопки задана прямо: с обычными отступами она выходила
+        // слишком рослой и занимала пол-экрана (задача 117, 14.12.2026).
+        height: 24,
+        alignment: Alignment.center,
+        padding: const EdgeInsets.symmetric(horizontal: 12),
         decoration: BoxDecoration(
           color: Colors.transparent,
           borderRadius: BorderRadius.circular(10),
