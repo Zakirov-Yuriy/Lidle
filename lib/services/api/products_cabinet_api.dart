@@ -440,6 +440,11 @@ class ProductsCabinetApi {
     /// фасона другого цвета обходится теми же снимками, пока продавец не
     /// загрузит свои. Копируются имена файлов, а не сами файлы.
     int? copyImagesFrom,
+
+    /// Службы доставки позиции (задача 119, 14.12.2026): `cdek`, `yandex`,
+    /// `ozon`, `dellin`. Пустой список значит, что службами эту позицию не
+    /// возят. null означает «не трогать набор».
+    List<String>? deliveryProviders,
   }) async {
     final response = await ApiService.post('/me/products', {
       'publication_id': publicationId,
@@ -455,6 +460,7 @@ class ProductsCabinetApi {
       if (brandId != null) 'brand_id': brandId,
       if (colorId != null) 'color_id': colorId,
       if (attributes != null) 'attributes': attributes,
+      if (deliveryProviders != null) 'delivery_providers': deliveryProviders,
     });
 
     final data = response['data'];
@@ -491,6 +497,10 @@ class ProductsCabinetApi {
     int? colorId,
     String? description,
     Map<String, dynamic>? attributes,
+
+    /// Службы доставки позиции (задача 119, 14.12.2026). null значит «не
+    /// трогать», пустой список — «службами не возим».
+    List<String>? deliveryProviders,
   }) async {
     await ApiService.put('/me/products/$productId', {
       if (name != null) 'name': name,
@@ -502,6 +512,7 @@ class ProductsCabinetApi {
       if (brandId != null) 'brand_id': brandId,
       if (colorId != null) 'color_id': colorId,
       if (attributes != null) 'attributes': attributes,
+      if (deliveryProviders != null) 'delivery_providers': deliveryProviders,
     });
   }
 

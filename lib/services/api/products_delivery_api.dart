@@ -130,4 +130,133 @@ class ProductsDeliveryApi {
       fieldName: 'image',
     );
   }
+
+  // ── Службы доставки у позиций (задача 119, 14.12.2026) ────────────
+  //
+  // Продавец отмечает, какими службами возится каждый товар. Пустой набор
+  // значит, что службами его не возят вовсе: покупателю доставка службой
+  // предложена не будет.
+
+  /// Позиции витрины со службами и список самих служб.
+  static Future<DeliveryProvidersPage> providers(int publicationId) async {
+    final response = await ApiService.get(
+      '/me/product-publications/$publicationId/delivery-providers',
+    );
+
+    return DeliveryProvidersPage.fromJson(
+      Map<String, dynamic>.from(response['data'] as Map),
+    );
+  }
+
+  /// Отметить одну службу сразу у выбранных позиций.
+  ///
+  /// Присланный список ЗАМЕЩАЕТ прежний по этой службе: у позиций из списка
+  /// она ставится, у остальных позиций витрины снимается.
+  static Future<void> setProvider({
+    required int publicationId,
+    required String provider,
+    required List<int> productIds,
+  }) async {
+    await ApiService.put(
+      '/me/product-publications/$publicationId/delivery-providers',
+      {
+        'provider': provider,
+        'product_ids': productIds,
+      },
+    );
+  }
+}
+
+/// Служба доставки в списке выбора (задача 119).
+class DeliveryProviderChoice {
+  const DeliveryProviderChoice({
+    required this.key,
+    required this.title,
+    this.connected = false,
+    this.ready = false,
+  });
+
+  factory DeliveryProviderChoice.fromJson(Map<String, dynamic> json) {
+    return DeliveryProviderChoice(
+      key: (json['key'] as String?) ?? '',
+      title: (json['title'] as String?) ?? '',
+      connected: json['connected'] == true,
+      ready: json['ready'] == true,
+    );
+  }
+
+  final String key;
+  final String title;
+
+  /// Подключение заведено, пусть даже недозаполнено.
+  final bool connected;
+
+  /// Все ключи на месте, служба готова считать.
+  final bool ready;
+}
+
+/// Позиция витрины со своими службами (задача 119).
+class DeliveryProviderProduct {
+  const DeliveryProviderProduct({
+    required this.id,
+    required this.name,
+    this.image,
+    this.price,
+    this.providers = const [],
+  });
+
+  factory DeliveryProviderProduct.fromJson(Map<String, dynamic> json) {
+    final providers = json['delivery_providers'];
+
+    return DeliveryProviderProduct(
+      id: (json['id'] as num?)?.toInt() ?? 0,
+      name: (json['name'] as String?) ?? '',
+      image: json['image'] as String?,
+      price: json['price']?.toString(),
+      providers: providers is List
+          ? providers.map((e) => e.toString()).toList()
+          : const [],
+    );
+  }
+
+  final int id;
+  final String name;
+  final String? image;
+  final String? price;
+  final List<String> providers;
+}
+
+/// Ответ ручки: службы и позиции разом.
+class DeliveryProvidersPage {
+  const DeliveryProvidersPage({
+    this.providers = const [],
+    this.products = const [],
+  });
+
+  factory DeliveryProvidersPage.fromJson(Map<String, dynamic> json) {
+    final providers = json['providers'];
+    final products = json['products'];
+
+    return DeliveryProvidersPage(
+      providers: providers is List
+          ? providers
+              .whereType<Map>()
+              .map((e) => DeliveryProviderChoice.fromJson(
+                    Map<String, dynamic>.from(e),
+                  ))
+              .toList()
+          : const [],
+      products: products is List
+          ? products
+              .whereType<Map>()
+              .map((e) => DeliveryProviderProduct.fromJson(
+                    Map<String, dynamic>.from(e),
+                  ))
+              .toList()
+          : const [],
+    );
+  }
+
+  final List<DeliveryProviderChoice> providers;
+  final List<DeliveryProviderProduct> products;
 }

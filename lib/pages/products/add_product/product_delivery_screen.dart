@@ -19,6 +19,7 @@ import 'package:lidle/models/products/product_delivery.dart';
 import 'package:lidle/models/products/product_publication.dart';
 import 'package:lidle/pages/products/add_product/group_dialog.dart';
 import 'package:lidle/pages/products/add_product/product_delivery_option_screen.dart';
+import 'package:lidle/pages/products/add_product/product_delivery_providers_screen.dart';
 import 'package:lidle/pages/products/add_product/product_review_screen.dart';
 import 'package:lidle/pages/products/add_product/tile_grid.dart';
 import 'package:lidle/services/api/products_delivery_api.dart';
@@ -51,12 +52,16 @@ class _ProductDeliveryScreenState extends State<ProductDeliveryScreen> {
   /// объекты новые, а выбор человека должен остаться прежним.
   int? _openGroupId;
 
+  /// Службы доставки с признаком подключения (задача 119, 14.12.2026).
+  List<DeliveryProviderChoice> _sluzhby = const [];
+
   bool _isLoading = true;
 
   @override
   void initState() {
     super.initState();
     _reload();
+    _zagruzitSluzhby();
   }
 
   Future<void> _reload() async {
@@ -279,6 +284,111 @@ class _ProductDeliveryScreenState extends State<ProductDeliveryScreen> {
     return answer == true;
   }
 
+  /*
+   * КНОПКИ СЛУЖБ ДОСТАВКИ (задача 119, 14.12.2026).
+   *
+   * Службы приходят с сервера вместе с признаком, подключена ли она у этого
+   * продавца. Своего списка здесь нет сознательно: он уже есть на сервере,
+   * и второй, зашитый в приложение, однажды с ним разойдётся.
+   *
+   * Нажатие:
+   *  - служба не подключена — ведём на экран служб доставки, там вставляют
+   *    ключи от своего договора;
+   *  - подключена — открываем список позиций витрины с галочками.
+   *
+   * Все кнопки в одну строку, как на экране автовыгрузки: FittedBox ужимает
+   * строку на узком экране, вместо того чтобы разваливать её в столбик.
+   */
+  Widget _knopkiSluzhb() {
+    if (_sluzhby.isEmpty) {
+      return const Text(
+        'Службы доставки пока недоступны',
+        style: TextStyle(color: textMuted, fontSize: 13),
+      );
+    }
+
+    final knopki = <Widget>[];
+
+    for (final sluzhba in _sluzhby) {
+      if (knopki.isNotEmpty) {
+        knopki.add(const SizedBox(width: 8));
+      }
+
+      knopki.add(_knopkaSluzhby(sluzhba));
+    }
+
+    return FittedBox(
+      fit: BoxFit.scaleDown,
+      alignment: Alignment.centerLeft,
+      child: Row(mainAxisSize: MainAxisSize.min, children: knopki),
+    );
+  }
+
+  Widget _knopkaSluzhby(DeliveryProviderChoice sluzhba) {
+    return GestureDetector(
+      onTap: () => _otkrytSluzhbu(sluzhba),
+      child: Container(
+        height: 24,
+        alignment: Alignment.center,
+        padding: const EdgeInsets.symmetric(horizontal: 12),
+        decoration: BoxDecoration(
+          color: Colors.transparent,
+          borderRadius: BorderRadius.circular(10),
+          border: Border.all(color: activeIconColor, width: 1.5),
+        ),
+        child: Text(
+          sluzhba.title,
+          style: const TextStyle(
+            color: activeIconColor,
+            fontSize: 13,
+            fontWeight: FontWeight.w600,
+          ),
+        ),
+      ),
+    );
+  }
+
+  Future<void> _otkrytSluzhbu(DeliveryProviderChoice sluzhba) async {
+    // Ключей от службы нет: отмечать товары нечем, сначала договор.
+    if (!sluzhba.connected) {
+      await Navigator.pushNamed(context, '/delivery_connections');
+
+      // Человек мог подключить её прямо сейчас: перечитываем признаки.
+      await _zagruzitSluzhby();
+
+      return;
+    }
+
+    final izmenili = await Navigator.push<bool>(
+      context,
+      MaterialPageRoute(
+        builder: (_) => ProductDeliveryProvidersScreen(
+          publicationId: widget.publication.id,
+          providerKey: sluzhba.key,
+          providerTitle: sluzhba.title,
+        ),
+      ),
+    );
+
+    if (izmenili == true) {
+      _say('Служба сохранена у выбранных товаров');
+    }
+  }
+
+  /// Список служб с признаком подключения. Отказ сервера экран не роняет:
+  /// без служб просто не показываем кнопки.
+  Future<void> _zagruzitSluzhby() async {
+    try {
+      final page = await ProductsDeliveryApi.providers(widget.publication.id);
+
+      if (!mounted) return;
+
+      setState(() => _sluzhby = page.providers);
+    } catch (e) {
+      log.d('Список служб доставки не пришёл: $e');
+    }
+  }
+
   void _say(String message) {
     if (!mounted) return;
 
@@ -397,6 +507,14 @@ class _ProductDeliveryScreenState extends State<ProductDeliveryScreen> {
                   ],
                 ),
               ),
+
+              // Службы доставки (задача 119, 14.12.2026). Подробности в
+              // _knopkiSluzhb.
+              const SizedBox(height: 16),
+              const Text('Доставка службами',
+                  style: TextStyle(color: textPrimary, fontSize: 15)),
+              const SizedBox(height: 8),
+              _knopkiSluzhb(),
 
               const SizedBox(height: 16),
               const Text('Название группы',

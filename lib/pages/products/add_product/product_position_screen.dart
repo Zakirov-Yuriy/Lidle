@@ -28,6 +28,7 @@ import 'package:lidle/pages/products/add_product/product_attributes_form.dart';
 import 'package:lidle/pages/products/add_product/photo_source_sheet.dart';
 import 'package:lidle/pages/products/add_product/product_clusters_screen.dart';
 import 'package:lidle/services/api/products_cabinet_api.dart';
+import 'package:lidle/services/api/products_delivery_api.dart';
 import 'package:lidle/widgets/components/header.dart';
 
 class ProductPositionScreen extends StatefulWidget {
@@ -119,6 +120,20 @@ class _ProductPositionScreenState extends State<ProductPositionScreen> {
   /// живут здесь и показываются прямо с диска.
   final List<String> _photos = [];
 
+  /*
+   * СЛУЖБЫ ДОСТАВКИ ЭТОЙ ПОЗИЦИИ (задача 119, 14.12.2026).
+   *
+   * Продавец отмечает, какими службами возится эта вещь. Пустой набор
+   * значит, что службами её не возят вовсе, и покупателю доставка службой
+   * предложена не будет.
+   *
+   * Те же галочки есть на экране доставки, списком по всей витрине. Два
+   * места сознательно: там удобно разметить сразу всё, здесь — заполнить
+   * одну вещь, не выходя из её формы.
+   */
+  List<DeliveryProviderChoice> _sluzhby = const [];
+  final Set<String> _vybranyeSluzhby = <String>{};
+
   bool _isLoading = true;
   bool _isSaving = false;
   final Map<String, String> _errors = {};
@@ -146,9 +161,11 @@ class _ProductPositionScreenState extends State<ProductPositionScreen> {
       _quantity.text = '${existing.stockQuantity}';
       _description.text = existing.description;
       _saved.addAll(existing.images);
+      _vybranyeSluzhby.addAll(existing.deliveryProviders);
     }
 
     _loadFields();
+    _zagruzitSluzhby();
   }
 
   @override
@@ -160,6 +177,117 @@ class _ProductPositionScreenState extends State<ProductPositionScreen> {
     _description.dispose();
     _attributes.dispose();
     super.dispose();
+  }
+
+  /// Список служб с признаком подключения. Отказ сервера форму не роняет:
+  /// без списка блок просто не показывается.
+  Future<void> _zagruzitSluzhby() async {
+    try {
+      final page = await ProductsDeliveryApi.providers(widget.publication.id);
+
+      if (!mounted) return;
+
+      setState(() {
+        _sluzhby = page.providers;
+
+        // У новой позиции сервер ещё ничего не знает, а у существующей
+        // отметки могли поменять с экрана доставки: берём свежие.
+        final existing = widget.existing;
+
+        if (existing != null) {
+          for (final product in page.products) {
+            if (product.id != existing.id) continue;
+
+            _vybranyeSluzhby
+              ..clear()
+              ..addAll(product.providers);
+          }
+        }
+      });
+    } catch (e) {
+      log.d('Службы доставки для позиции не пришли: $e');
+    }
+  }
+
+  /// Блок галочек «Доставка службами».
+  ///
+  /// Неподключённую службу показываем тоже, но серой и с подписью: иначе
+  /// человек не понимает, почему СДЭК, о котором он знает, пропал. Нажатие
+  /// на неё ведёт на экран подключения.
+  Widget _blokSluzhb() {
+    if (_sluzhby.isEmpty) return const SizedBox.shrink();
+
+    return Column(
+      crossAxisAlignment: CrossAxisAlignment.start,
+      children: [
+        const SizedBox(height: 20),
+        const Text(
+          'Доставка службами',
+          style: TextStyle(
+            color: textPrimary,
+            fontSize: 16,
+            fontWeight: FontWeight.w600,
+          ),
+        ),
+        const SizedBox(height: 6),
+        const Text(
+          'Отметьте, какими службами возится этот товар. Без отметки '
+          'доставка службой покупателю не предлагается.',
+          style: TextStyle(color: textMuted, fontSize: 12),
+        ),
+        const SizedBox(height: 8),
+        for (final sluzhba in _sluzhby) _strokaSluzhby(sluzhba),
+      ],
+    );
+  }
+
+  Widget _strokaSluzhby(DeliveryProviderChoice sluzhba) {
+    final otmechena = _vybranyeSluzhby.contains(sluzhba.key);
+
+    return GestureDetector(
+      onTap: () async {
+        if (!sluzhba.connected) {
+          await Navigator.pushNamed(context, '/delivery_connections');
+          await _zagruzitSluzhby();
+
+          return;
+        }
+
+        setState(() {
+          if (otmechena) {
+            _vybranyeSluzhby.remove(sluzhba.key);
+          } else {
+            _vybranyeSluzhby.add(sluzhba.key);
+          }
+        });
+      },
+      child: Padding(
+        padding: const EdgeInsets.symmetric(vertical: 6),
+        child: Row(
+          children: [
+            Icon(
+              sluzhba.connected
+                  ? (otmechena ? Icons.check_box : Icons.check_box_outline_blank)
+                  : Icons.lock_outline,
+              color: otmechena ? activeIconColor : Colors.white38,
+              size: 22,
+            ),
+            const SizedBox(width: 10),
+            Expanded(
+              child: Text(
+                sluzhba.connected
+                    ? sluzhba.title
+                    : '${sluzhba.title} — не подключена',
+                style: TextStyle(
+                  color: sluzhba.connected ? textPrimary : textMuted,
+                  fontSize: 14,
+                ),
+              ),
+            ),
+          ],
+        ),
+      ),
+    );
   }
 
   Future<void> _loadFields() async {
@@ -516,6 +644,9 @@ class _ProductPositionScreenState extends State<ProductPositionScreen> {
           brandId: brandId,
           colorId: _color?.id,
           attributes: _attributes.payload(),
+
+          // Службы доставки этой позиции (задача 119, 14.12.2026).
+          deliveryProviders: _vybranyeSluzhby.toList(),
         );
       }
 
@@ -532,6 +663,7 @@ class _ProductPositionScreenState extends State<ProductPositionScreen> {
             brandId: brandId,
             colorId: _color?.id,
             attributes: _attributes.payload(),
+            deliveryProviders: _vybranyeSluzhby.toList(),
 
             // «Сохранить как новый товар»: фотографии берём у той позиции, из
             // которой делаем копию. Своих у нового цвета обычно нет, а
@@ -791,6 +923,8 @@ class _ProductPositionScreenState extends State<ProductPositionScreen> {
                   style: const TextStyle(color: textMuted, fontSize: 12),
                 ),
               ),
+
+              _blokSluzhb(),
 
               const SizedBox(height: 20),
               const Text(

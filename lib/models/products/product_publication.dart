@@ -201,6 +201,7 @@ class ProductPosition {
     this.variantLabel,
     this.variants = const [],
     this.variantsCount = 0,
+    this.deliveryProviders = const [],
   });
 
   final int id;
@@ -249,6 +250,14 @@ class ProductPosition {
   /// Отдельно от списка: строке «Вариантов: 4» массив не нужен, а ответ без
   /// него легче. Если сервер прислал сам список, число берём из него.
   final int variantsCount;
+
+  /// Службы доставки, отмеченные у позиции (задача 119, 14.12.2026):
+  /// `cdek`, `yandex`, `ozon`, `dellin`.
+  ///
+  /// Пустой список значит, что службами позицию не возят вовсе. Это не то
+  /// же самое, что «везём чем угодно»: покупателю доставка службой тогда не
+  /// предлагается.
+  final List<String> deliveryProviders;
 
   bool get isVariant => parentId != null;
   bool get hasVariants => variants.isNotEmpty || variantsCount > 0;
@@ -309,6 +318,12 @@ class ProductPosition {
           : const [],
       variantsCount: _int(data['variants_count']) ??
           (data['variants'] is List ? (data['variants'] as List).length : 0),
+      deliveryProviders: data['delivery_providers'] is List
+          ? (data['delivery_providers'] as List)
+                .map((item) => '$item')
+                .where((item) => item.isNotEmpty)
+                .toList()
+          : const [],
     );
   }
 }
