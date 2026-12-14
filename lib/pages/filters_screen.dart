@@ -15,7 +15,7 @@ import 'package:lidle/services/selected_city_service.dart';
 class FiltersScreen extends StatefulWidget {
   static const routeName = '/filters';
 
-  const FiltersScreen({super.key, this.query});
+  const FiltersScreen({super.key, this.query, this.priceMin, this.priceMax});
 
   /// Что человек набрал в строке поиска на главной.
   ///
@@ -23,6 +23,11 @@ class FiltersScreen extends StatefulWidget {
   /// человек искал «квартиры», раздел «Недвижимость» должен подставиться
   /// сам: заставлять его выбирать то, что он уже написал, незачем.
   final String? query;
+
+  /// Цена, уже заданная на предыдущем экране (задача 109, 14.12.2026).
+  /// Подставляется в поля, чтобы человек не набирал её заново.
+  final int? priceMin;
+  final int? priceMax;
 
   @override
   State<FiltersScreen> createState() => _FiltersScreenState();
@@ -92,6 +97,10 @@ class _FiltersScreenState extends State<FiltersScreen> {
   @override
   void initState() {
     super.initState();
+
+    // Цена с предыдущего экрана (задача 109).
+    if (widget.priceMin != null) _priceFrom.text = widget.priceMin.toString();
+    if (widget.priceMax != null) _priceTo.text = widget.priceMax.toString();
     // Города загружаются динамически с API
     _cities = [];
 

@@ -28,7 +28,11 @@ class IntermediateFiltersScreen extends StatefulWidget {
   final int? categoryId; // 🎯 ПРЯМОЙ ID категории (чтобы не искать по имени)
   final String? catalogName; // 🎯 Название каталога для отображения в фильтрах (Недвижимость, Автомобили и т.д.)
 
-  const IntermediateFiltersScreen({super.key, this.displayTitle, this.catalogId, this.categoryId, this.catalogName});
+  /// Цена, уже заданная на предыдущем экране (задача 109, 14.12.2026).
+  final int? priceMin;
+  final int? priceMax;
+
+  const IntermediateFiltersScreen({super.key, this.displayTitle, this.catalogId, this.categoryId, this.catalogName, this.priceMin, this.priceMax});
 
   @override
   State<IntermediateFiltersScreen> createState() =>
@@ -75,6 +79,10 @@ class _IntermediateFiltersScreenState extends State<IntermediateFiltersScreen> {
   void initState() {
     super.initState();
     _scrollController = ScrollController();
+    // Цена с предыдущего экрана (задача 109).
+    if (widget.priceMin != null) priceFrom.text = widget.priceMin.toString();
+    if (widget.priceMax != null) priceTo.text = widget.priceMax.toString();
+
     // Initialize with empty list, will be populated from API
     apiCities = [];
     

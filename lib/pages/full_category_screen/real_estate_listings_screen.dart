@@ -4,6 +4,7 @@ import 'package:flutter/material.dart';
 import 'package:flutter_svg/flutter_svg.dart';
 import 'package:flutter_bloc/flutter_bloc.dart';
 import 'package:lidle/constants.dart';
+import 'package:lidle/pages/filters_screen.dart';
 import 'package:lidle/services/store_menu_service.dart';
 import 'package:lidle/widgets/navigation/open_my_store.dart';
 import 'package:lidle/widgets/navigation/nav_metrics.dart';
@@ -1571,16 +1572,40 @@ class _RealEstateListingsScreenState extends State<RealEstateListingsScreen> {
               log.d('🟣 Opening IntermediateFiltersScreen');
               log.d('🟣 ════════════════════════════════════════\n');
 
-              // Открыть IntermediateFiltersScreen
+              /*
+               * КУДА ВЕДЁТ «ФИЛЬТРЫ» (задача 109, 14.12.2026).
+               *
+               * Экран фильтров разделов рассчитан на то, что раздел уже
+               * известен: он грузит категории ОДНОГО каталога. Если человек
+               * пришёл сюда с главной, задав только цену, раздела нет вовсе,
+               * и экран грузил чужой каталог номер один. Выходило «Категории
+               * не найдены», а кнопка «Применить» требовала выбрать
+               * категорию, которую выбрать было негде.
+               *
+               * Поэтому без раздела открываем ОБЫЧНЫЙ фильтр, тот же, что с
+               * главной: он умеет выбрать каталог и категорию с нуля.
+               * Цену передаём в оба, чтобы не набирать заново.
+               */
+              final razdelIzvesten =
+                  widget.catalogId != null || widget.categoryId != null;
+
               Navigator.push(
                 context,
                 MaterialPageRoute(
-                  builder: (_) => IntermediateFiltersScreen(
-                    displayTitle: widget.categoryName ?? 'Недвижимость',
-                    catalogId: widget.catalogId,
-                    categoryId: widget.categoryId, // 🎯 Передаём categoryId напрямую
-                    catalogName: widget.catalogName, // 🎯 Передаём название каталога
-                  ),
+                  builder: (_) => razdelIzvesten
+                      ? IntermediateFiltersScreen(
+                          displayTitle: widget.categoryName ?? 'Недвижимость',
+                          catalogId: widget.catalogId,
+                          categoryId: widget.categoryId,
+                          catalogName: widget.catalogName,
+                          priceMin: widget.priceMin,
+                          priceMax: widget.priceMax,
+                        )
+                      : FiltersScreen(
+                          query: _serverSearch.isEmpty ? null : _serverSearch,
+                          priceMin: widget.priceMin,
+                          priceMax: widget.priceMax,
+                        ),
                 ),
               );
             },
