@@ -4,6 +4,7 @@
 
 import 'package:equatable/equatable.dart';
 import 'package:flutter/foundation.dart';
+import 'package:lidle/core/logger.dart';
 import 'package:flutter_bloc/flutter_bloc.dart';
 import '../../hive_service.dart';
 import '../../models/home_models.dart';
@@ -89,7 +90,7 @@ class WishlistBloc extends Bloc<WishlistEvent, WishlistState> {
       _cachedWishlistIds = ids;
       _cachedListings    = listings;
 
-      debugPrint('✅ WishlistBloc.LoadWishlist: ${ids.length} items');
+      log.d('✅ WishlistBloc.LoadWishlist: ${ids.length} items');
 
       emit(WishlistLoaded(
         wishlistIds: ids,
@@ -99,7 +100,7 @@ class WishlistBloc extends Bloc<WishlistEvent, WishlistState> {
       ));
     } catch (serverError) {
       // Сервер упал (500, сеть и т.д.) — используем Hive как fallback
-      debugPrint('⚠️ WishlistBloc.LoadWishlist: server error, Hive fallback. Error: $serverError');
+      log.w('⚠️ WishlistBloc.LoadWishlist: server error, Hive fallback. Error: $serverError');
 
       final localIds = FavoritesService.getFavorites()
           .map((id) => int.tryParse(id))
@@ -160,7 +161,7 @@ class WishlistBloc extends Bloc<WishlistEvent, WishlistState> {
               msg.contains('duplicate');
 
           if (alreadyExists) {
-            debugPrint('ℹ️ WishlistBloc.Add: already on server for ${event.listingId}, keeping Hive');
+            log.d('ℹ️ WishlistBloc.Add: already on server for ${event.listingId}, keeping Hive');
             emit(WishlistLoaded(
               wishlistIds: Set.from(_cachedWishlistIds),
               listings:    List.from(_cachedListings),
@@ -173,7 +174,7 @@ class WishlistBloc extends Bloc<WishlistEvent, WishlistState> {
           throw Exception(response['message'] ?? 'Ошибка при добавлении в избранное');
         }
 
-        debugPrint('✅ WishlistBloc.Add: OK for advert ${event.listingId}');
+        log.d('✅ WishlistBloc.Add: OK for advert ${event.listingId}');
 
         emit(WishlistLoaded(
           wishlistIds: Set.from(_cachedWishlistIds),
@@ -186,7 +187,7 @@ class WishlistBloc extends Bloc<WishlistEvent, WishlistState> {
         ));
       } catch (serverError) {
         // POST упал — откатываем Hive и кеш ID
-        debugPrint('❌ WishlistBloc.Add: server error for ${event.listingId}: $serverError');
+        log.e('❌ WishlistBloc.Add: server error for ${event.listingId}: $serverError');
         FavoritesService.toggleFavorite(event.listingId.toString());
         _cachedWishlistIds.remove(event.listingId);
         _emitError(
@@ -246,14 +247,14 @@ class WishlistBloc extends Bloc<WishlistEvent, WishlistState> {
         );
 
         if (response['success'] != true) {
-          debugPrint('⚠️ WishlistBloc.Remove: server returned false for ${event.listingId}');
+          log.w('⚠️ WishlistBloc.Remove: server returned false for ${event.listingId}');
         } else {
           _wishlistIdMapping.remove(event.listingId);
-          debugPrint('✅ WishlistBloc.Remove: OK for advert ${event.listingId}');
+          log.d('✅ WishlistBloc.Remove: OK for advert ${event.listingId}');
         }
       } catch (serverError) {
         // Ошибка сервера — не откатываем, LoadWishlist синхронизирует
-        debugPrint('⚠️ WishlistBloc.Remove: server error for ${event.listingId}: $serverError');
+        log.w('⚠️ WishlistBloc.Remove: server error for ${event.listingId}: $serverError');
       }
 
       emit(WishlistLoaded(
@@ -319,7 +320,7 @@ class WishlistBloc extends Bloc<WishlistEvent, WishlistState> {
       _cachedWishlistIds = serverIds;
       _cachedListings    = listings;
 
-      debugPrint('✅ WishlistBloc.SyncOnAuth: ${serverIds.length} items');
+      log.d('✅ WishlistBloc.SyncOnAuth: ${serverIds.length} items');
 
       emit(WishlistLoaded(
         wishlistIds: serverIds,
@@ -330,7 +331,7 @@ class WishlistBloc extends Bloc<WishlistEvent, WishlistState> {
     } catch (e) {
       // Сервер упал (например 500 из-за удалённых объявлений в wishlist).
       // НЕ трогаем Hive — используем его как источник истины.
-      debugPrint('⚠️ WishlistBloc.SyncOnAuth: server error, falling back to Hive. Error: $e');
+      log.w('⚠️ WishlistBloc.SyncOnAuth: server error, falling back to Hive. Error: $e');
 
       final localIds = FavoritesService.getFavorites()
           .map((id) => int.tryParse(id))
