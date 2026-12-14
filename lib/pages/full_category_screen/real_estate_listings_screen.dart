@@ -1,3 +1,5 @@
+import 'dart:async';
+
 import 'package:flutter/material.dart';
 import 'package:flutter_svg/flutter_svg.dart';
 import 'package:flutter_bloc/flutter_bloc.dart';
@@ -143,8 +145,27 @@ class _RealEstateListingsScreenState extends State<RealEstateListingsScreen> {
 
   // Поисковая функция
   late final TextEditingController _searchController;
-  List<Listing> _searchResults = []; // Результаты поиска
-  String _currentSearchQuery = ''; // Текущий поисковый запрос
+  /*
+   * СЛОВО, ПО КОТОРОМУ СЕЙЧАС СОБРАНА ВЫДАЧА (14.12.2026).
+   *
+   * Поначалу это слово, с которым на экран пришли (`widget.search`), а
+   * дальше то, что человек набрал в строке поиска вверху экрана.
+   *
+   * ЗАЧЕМ. Строка поиска искала ПО ЗАГРУЖЕННОМУ: брала карточки, уже
+   * лежащие на экране, и отбирала среди них по названию, адресу и
+   * описанию. Пока загружено двадцать объявлений из ста девяноста, она и
+   * искала по этим двадцати, и человек получал пустой экран на запрос, по
+   * которому объявления есть, просто лежат на пятой странице.
+   *
+   * Теперь слово уходит на сервер, и выдача пересобирается целиком, с
+   * первой страницы, со своим листанием. Так же, как на главном экране.
+   */
+  String _serverSearch = '';
+
+  String _currentSearchQuery = ''; // Что набрано в строке поиска
+
+  /// Ждём, пока человек допечатает, и только потом идём на сервер.
+  Timer? _searchDebounce;
 
   late final ScrollController _scrollController;
 
@@ -201,7 +222,9 @@ class _RealEstateListingsScreenState extends State<RealEstateListingsScreen> {
       _appliedFilters['sort_price'] = widget.sortPrice;
     }
 
-    _searchController = TextEditingController(text: widget.search ?? '');
+    _serverSearch = widget.search?.trim() ?? '';
+    _currentSearchQuery = _serverSearch;
+    _searchController = TextEditingController(text: _serverSearch);
     // 🚀 ОПТИМИЗАЦИЯ: Отложить загрузку атрибутов после отрисовки UI
     // Сначала загружаем объявления, потом атрибуты в фоне
     _loadAdverts();
@@ -220,6 +243,7 @@ class _RealEstateListingsScreenState extends State<RealEstateListingsScreen> {
   @override
   void dispose() {
     _scrollController.removeListener(_onScroll);
+    _searchDebounce?.cancel();
     _scrollController.dispose();
     _searchController.dispose();
     super.dispose();
@@ -260,7 +284,9 @@ class _RealEstateListingsScreenState extends State<RealEstateListingsScreen> {
         : 'c${_place.cityId ?? 0}r${_place.regionId ?? 0}';
 
     // Слово входит в ключ: по «дом» и по «гараж» это разные выдачи.
-    return 'listings_${widget.categoryId}_${widget.catalogId}_${widget.search ?? ''}_${widget.seller ?? ''}_${sort ?? _currentSort}_${place}_$filters';
+    // Слово берём ТЕКУЩЕЕ, а не то, с которым пришли: иначе выдача по
+    // новому запросу легла бы в ячейку прежнего и подменила его.
+    return 'listings_${widget.categoryId}_${widget.catalogId}_${_serverSearch}_${widget.seller ?? ''}_${sort ?? _currentSort}_${place}_$filters';
   }
 
   /// Проверяет является ли кеш валидным
@@ -501,7 +527,7 @@ class _RealEstateListingsScreenState extends State<RealEstateListingsScreen> {
       var response = await ApiService.getAdverts(
         categoryId: widget.categoryId,
         catalogId: widget.catalogId,
-        search: widget.search,
+        search: _serverSearch.isEmpty ? null : _serverSearch,
         seller: widget.seller,
         sort: sort,
         filters: filtersForApi.isNotEmpty ? filtersForApi : null,
@@ -947,212 +973,55 @@ class _RealEstateListingsScreenState extends State<RealEstateListingsScreen> {
     return DateTime(1900);
   }
 
-  /// 🔍 Выполняет поиск по объявлениям
+  /*
+   * ПОИСК СО СТРОКИ ЭКРАНА ИДЁТ НА СЕРВЕР (14.12.2026).
+   *
+   * Было: отбирали среди уже загруженных карточек, см. пояснение у
+   * `_serverSearch`. Стало: слово уходит в запрос, выдача пересобирается
+   * с первой страницы и листается дальше как обычно.
+   *
+   * Ждём, пока человек допечатает: иначе на каждую букву уходил бы запрос.
+   */
   void _performSearch(String query) {
-    _currentSearchQuery = query.toLowerCase();
-    
-    log.d('\n🔍 ═══════════════════════════════════════════════════════════');
-    log.d('🔍 _performSearch() CALLED');
-    log.d('🔍 Query: "$query" (lowercase: "$_currentSearchQuery")');
-    log.d('🔍 Total listings available: ${_listings.length}');
-    log.d('🔍 ═══════════════════════════════════════════════════════════\n');
-    
-    if (_currentSearchQuery.isEmpty) {
-      // Если поле поиска пусто - показываем все объявления и восстанавливаем базовый город
-      setState(() {
-        _searchResults.clear();
-        _selectedCityName = _baseCityName; // 🌍 Восстанавливаем базовый город
-        log.d('🔍 Search cleared');
-        log.d('🌍 City restored to base: $_baseCityName');
-      });
-      return;
-    }
-
-    log.d('🔍 SEARCH STARTED: "$query"');
-    log.d('🔍 Searching in ${_listings.length} listings...\n');
-
-    final results = _listings.where((listing) {
-      return _matchesSearchQuery(listing, _currentSearchQuery);
-    }).toList();
-
-    // 🌍 Автоматическое определение города из результатов поиска
-    String displayCityName = _baseCityName; // По умолчанию используем базовый город
-    
-    if (results.isNotEmpty) {
-      // Получаем все уникальные города из результатов
-      final citiesInResults = <String>{};
-      
-      log.d('\n📍 COLLECTING CITIES FROM RESULTS:');
-      log.d('   Total results: ${results.length}');
-      
-      for (int i = 0; i < results.length; i++) {
-        final listing = results[i];
-        log.d('\n   Result #$i:');
-        log.d('      ID: ${listing.id}');
-        log.d('      Title: ${listing.title}');
-        log.d('      City: "${listing.city}"');
-        log.d('      Location: "${listing.location}"');
-        log.d('      City is empty? ${listing.city?.isEmpty ?? true}');
-        log.d('      City is null? ${listing.city == null}');
-        
-        if (listing.city != null && listing.city!.isNotEmpty) {
-          citiesInResults.add(listing.city!);
-          log.d('      ✅ ADDED to cities set');
-        } else {
-          log.d('      ❌ SKIPPED (null or empty)');
-        }
-      }
-      
-      log.d('\n   📊 Final cities set: $citiesInResults');
-      log.d('   📊 Number of unique cities: ${citiesInResults.length}');
-      
-      // Если все результаты из одного города - показываем этот город
-      if (citiesInResults.length == 1) {
-        displayCityName = citiesInResults.first;
-        log.d('   ✅ SINGLE CITY FOUND: "$displayCityName"');
-      } else if (citiesInResults.length > 1) {
-        // Если результаты из разных городов - показываем "Несколько городов"
-        displayCityName = 'Несколько городов';
-        log.d('   ⚠️ MULTIPLE CITIES FOUND: $citiesInResults');
-      } else {
-        log.d('   ⚠️ NO CITIES FOUND IN RESULTS (using base city)');
-      }
-    } else {
-      log.d('\n📍 NO RESULTS - using base city');
-    }
-
-    log.d('\n🔍 BEFORE setState:');
-    log.d('   _selectedCityName: "$_selectedCityName"');
-    log.d('   displayCityName: "$displayCityName"');
-    log.d('   _searchResults.length: ${_searchResults.length}');
+    final slovo = query.trim();
 
     setState(() {
-      _searchResults = results;
-      _selectedCityName = displayCityName;
-      
-      log.d('\n🔍 AFTER setState (inside):');
-      log.d('   _selectedCityName: "$_selectedCityName"');
-      log.d('   _searchResults.length: ${_searchResults.length}');
+      _currentSearchQuery = slovo;
     });
 
-    log.d('\n🔍 AFTER setState (outside):');
-    log.d('   _selectedCityName: "$_selectedCityName"');
-    log.d('🔍 ═══════════════════════════════════════════════════════════\n');
+    _searchDebounce?.cancel();
+
+    if (slovo == _serverSearch) return;
+
+    // Сервер принимает слово от двух букв: на одну букву он ответит
+    // отказом, а выдачу мы при этом уже стёрли бы. Просто ждём вторую.
+    if (slovo.length == 1) return;
+
+    _searchDebounce = Timer(const Duration(milliseconds: 450), () {
+      if (!mounted) return;
+
+      log.d('Поиск по разделу: спрашиваем сервер про "$slovo"');
+
+      setState(() {
+        _serverSearch = slovo;
+        _listings = [];
+        _currentPage = 1;
+        _totalPages = 1;
+        // Город в подписи возвращаем к своему: прежний код подменял его
+        // на «Несколько городов», считая по горстке загруженных карточек.
+        _selectedCityName = _baseCityName;
+      });
+
+      _loadAdverts(forceRefresh: true);
+    });
   }
 
-  /// Проверяет, соответствует ли объявление поисковому запросу
-  bool _matchesSearchQuery(Listing listing, String query) {
-    // 🔍 Поиск в заголовке
-    if (listing.title.toLowerCase().contains(query)) {
-      log.d('  ✅ Match in title: ${listing.title}');
-      return true;
-    }
+  /*
+   * Отбор по слову на стороне приложения убран (14.12.2026): искал среди
+   * загруженных карточек и терял всё, что лежит на следующих страницах.
+   * Слово теперь уходит на сервер, см. `_performSearch`.
+   */
 
-    // 🔍 Поиск в локации
-    if (listing.location.toLowerCase().contains(query)) {
-      log.d('  ✅ Match in location: ${listing.location}');
-      return true;
-    }
-
-    // 🔍 Поиск в городе
-    if (listing.city?.toLowerCase().contains(query) ?? false) {
-      log.d('  ✅ Match in city: ${listing.city}');
-      return true;
-    }
-
-    // 🔍 Поиск в улице
-    if (listing.street?.toLowerCase().contains(query) ?? false) {
-      log.d('  ✅ Match in street: ${listing.street}');
-      return true;
-    }
-
-    // 🔍 Поиск в регионе
-    if (listing.region?.toLowerCase().contains(query) ?? false) {
-      log.d('  ✅ Match in region: ${listing.region}');
-      return true;
-    }
-
-    // 🔍 Поиск в главном регионе
-    if (listing.mainRegion?.toLowerCase().contains(query) ?? false) {
-      log.d('  ✅ Match in mainRegion: ${listing.mainRegion}');
-      return true;
-    }
-
-    // 🔍 Поиск в подрегионе
-    if (listing.subRegion?.toLowerCase().contains(query) ?? false) {
-      log.d('  ✅ Match in subRegion: ${listing.subRegion}');
-      return true;
-    }
-
-    // 🔍 Поиск в районе
-    if (listing.district?.toLowerCase().contains(query) ?? false) {
-      log.d('  ✅ Match in district: ${listing.district}');
-      return true;
-    }
-
-    // 🔍 Поиск в описании
-    if (listing.description?.toLowerCase().contains(query) ?? false) {
-      log.d('  ✅ Match in description');
-      return true;
-    }
-
-    // 🔍 Поиск в характеристиках
-    if (_searchInCharacteristics(listing.characteristics, query)) {
-      return true;
-    }
-
-    return false;
-  }
-
-  /// Рекурсивно ищет текст в структуре характеристик
-  bool _searchInCharacteristics(Map<String, dynamic> characteristics, String query) {
-    if (characteristics.isEmpty) return false;
-
-    for (final entry in characteristics.entries) {
-      final key = entry.key.toLowerCase();
-      final value = entry.value;
-
-      // Ищем в ключе
-      if (key.contains(query)) {
-        log.d('  ✅ Match in characteristic key: $key');
-        return true;
-      }
-
-      // Ищем в значении
-      if (_searchInValue(value, query)) {
-        log.d('  ✅ Match in characteristic value for key: $key');
-        return true;
-      }
-    }
-    return false;
-  }
-
-  /// Рекурсивно ищет текст в значении любого типа
-  bool _searchInValue(dynamic value, String query) {
-    if (value == null) return false;
-
-    // Если это Map - ищем во всех значениях
-    if (value is Map) {
-      for (final entry in value.entries) {
-        final key = entry.key.toString().toLowerCase();
-        if (key.contains(query)) return true;
-        if (_searchInValue(entry.value, query)) return true;
-      }
-      return false;
-    }
-
-    // Если это List - ищем во всех элементах
-    if (value is List) {
-      for (final item in value) {
-        if (_searchInValue(item, query)) return true;
-      }
-      return false;
-    }
-
-    // Для простых типов - преобразуем в String и ищем
-    final valueStr = value.toString().toLowerCase();
-    return valueStr.contains(query);
-  }
 
   // ============================================================
   //                        BUILD
@@ -1229,7 +1098,7 @@ class _RealEstateListingsScreenState extends State<RealEstateListingsScreen> {
                    */
                   SliverToBoxAdapter(
                     child: MapPreviewCard(
-                      query: widget.search,
+                      query: _serverSearch.isEmpty ? null : _serverSearch,
                       categoryId: widget.categoryId,
                       catalogId: widget.catalogId,
                     ),
@@ -1337,7 +1206,7 @@ class _RealEstateListingsScreenState extends State<RealEstateListingsScreen> {
                         ),
                       ),
                     )
-                  else if (_currentSearchQuery.isNotEmpty && _searchResults.isEmpty)
+                  else if (_serverSearch.isNotEmpty && _listings.isEmpty)
                     // Результатов поиска не найдено
                     SliverToBoxAdapter(
                       child: Center(
@@ -1398,8 +1267,9 @@ class _RealEstateListingsScreenState extends State<RealEstateListingsScreen> {
                             ),
                         delegate: SliverChildBuilderDelegate(
                           (context, i) {
-                            // Если есть активный поиск - показываем результаты поиска
-                            final listToDisplay = _currentSearchQuery.isNotEmpty ? _searchResults : _listings;
+                            // Список один: выдачу по слову собирает сервер,
+                            // отдельной стопки «результаты поиска» больше нет.
+                            final listToDisplay = _listings;
                             final displayCount = listToDisplay.length > MAX_LISTINGS ? MAX_LISTINGS : listToDisplay.length;
                             
                             // Показываем карточки до лимита
@@ -1413,9 +1283,9 @@ class _RealEstateListingsScreenState extends State<RealEstateListingsScreen> {
                             // Показываем надпись если достигнут лимит и есть ещё объявления
                             return const SizedBox.shrink();
                           },
-                          childCount: _currentSearchQuery.isNotEmpty 
-                              ? (_searchResults.length > MAX_LISTINGS ? MAX_LISTINGS : _searchResults.length)
-                              : (_listings.length > MAX_LISTINGS ? MAX_LISTINGS : _listings.length),
+                          childCount: _listings.length > MAX_LISTINGS
+                              ? MAX_LISTINGS
+                              : _listings.length,
                         ),
                       ),
                     ),
@@ -1859,7 +1729,7 @@ class _RealEstateListingsScreenState extends State<RealEstateListingsScreen> {
     // Форматируем заголовок из категории, удаляя переносы строк и очищая текст
     // Пришли с карты по слову, и раздел не выбран: заголовком ставим само
     // слово, иначе над выдачей по запросу «дом» стояло бы «Объявления».
-    final poisk = widget.search?.trim() ?? '';
+    final poisk = _serverSearch;
 
     final displayTitle = widget.categoryName?.replaceAll('\n', ' ').trim() ??
         (poisk.isEmpty ? 'Объявления' : poisk);
