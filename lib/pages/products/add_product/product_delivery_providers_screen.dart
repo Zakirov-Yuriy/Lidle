@@ -19,7 +19,6 @@
 // службой покупателю не предлагается вовсе.
 
 import 'package:flutter/material.dart';
-import 'package:flutter_svg/flutter_svg.dart';
 import 'package:lidle/constants.dart';
 import 'package:lidle/core/logger.dart';
 import 'package:lidle/services/api/products_cabinet_api.dart';
@@ -476,10 +475,10 @@ class _ProductDeliveryProvidersScreenState
    * в ряду выглядит как поломка экрана.
    */
   static const Map<String, String> _znachki = {
-    'cdek': 'assets/payment/delivery_cdek.svg',
-    'yandex': 'assets/payment/delivery_yandex.svg',
-    'ozon': 'assets/payment/delivery_ozon.svg',
-    'dellin': 'assets/payment/delivery_dellin.svg',
+    'cdek': 'assets/payment/delivery_cdek.png',
+    'yandex': 'assets/payment/delivery_yandex.png',
+    'ozon': 'assets/payment/delivery_ozon.png',
+    'dellin': 'assets/payment/delivery_dellin.png',
   };
 
   Widget _znachok(String key) {
@@ -487,18 +486,22 @@ class _ProductDeliveryProvidersScreenState
 
     if (put == null) return _zapasnoyZnachok();
 
-    return SvgPicture.asset(
-      put,
-      width: 32,
-      height: 22,
-      fit: BoxFit.contain,
-      placeholderBuilder: (_) => _zapasnoyZnachok(),
+    // Логотипы квадратные, поэтому место под них тоже квадратное: иначе
+    // один значок окажется крупнее соседнего и ряд поедет.
+    return SizedBox(
+      width: 28,
+      height: 28,
+      child: Image.asset(
+        put,
+        fit: BoxFit.contain,
+        errorBuilder: (_, __, ___) => _zapasnoyZnachok(),
+      ),
     );
   }
 
   Widget _zapasnoyZnachok() => Container(
-        width: 32,
-        height: 22,
+        width: 28,
+        height: 28,
         alignment: Alignment.center,
         decoration: BoxDecoration(
           color: formBackground,
