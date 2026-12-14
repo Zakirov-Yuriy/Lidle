@@ -19,6 +19,7 @@
 // службой покупателю не предлагается вовсе.
 
 import 'package:flutter/material.dart';
+import 'package:flutter_svg/flutter_svg.dart';
 import 'package:lidle/constants.dart';
 import 'package:lidle/core/logger.dart';
 import 'package:lidle/services/api/products_cabinet_api.dart';
@@ -420,52 +421,95 @@ class _ProductDeliveryProvidersScreenState
   Widget _strokaSluzhby(DeliveryProviderChoice sluzhba) {
     final otmechena = _vybrano.contains(sluzhba.key);
 
+    // Подложки у строки нет сознательно: ряд выглядит так же, как на
+    // экране «Добавить оплату», значок слева, название, галочка справа.
     return Padding(
-      padding: const EdgeInsets.only(bottom: 8),
+      padding: const EdgeInsets.symmetric(vertical: 10),
       child: GestureDetector(
+        behavior: HitTestBehavior.opaque,
         onTap: () => _perekluchit(sluzhba.key),
-        child: Container(
-          padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 14),
-          decoration: BoxDecoration(
-            color: formBackground,
-            borderRadius: BorderRadius.circular(8),
-          ),
-          child: Row(
-            children: [
-              Expanded(
-                child: Column(
-                  crossAxisAlignment: CrossAxisAlignment.start,
-                  children: [
-                    Text(
-                      sluzhba.title,
-                      style:
-                          const TextStyle(color: Colors.white, fontSize: 14),
-                    ),
+        child: Row(
+          children: [
+            _znachok(sluzhba.key),
+            const SizedBox(width: 12),
+            Expanded(
+              child: Column(
+                crossAxisAlignment: CrossAxisAlignment.start,
+                children: [
+                  Text(
+                    sluzhba.title,
+                    style: const TextStyle(color: Colors.white, fontSize: 14),
+                  ),
 
-                    // Ключи вставлены, но служба чего-то не досчиталась:
-                    // честнее сказать это прямо, чем молча не считать её
-                    // покупателю.
-                    if (!sluzhba.ready) ...[
-                      const SizedBox(height: 2),
-                      const Text(
-                        'Подключение не завершено',
-                        style: TextStyle(color: textMuted, fontSize: 12),
-                      ),
-                    ],
+                  // Ключи вставлены, но служба чего-то не досчиталась:
+                  // честнее сказать это прямо, чем молча не считать её
+                  // покупателю.
+                  if (!sluzhba.ready) ...[
+                    const SizedBox(height: 2),
+                    const Text(
+                      'Подключение не завершено',
+                      style: TextStyle(color: textMuted, fontSize: 12),
+                    ),
                   ],
-                ),
+                ],
               ),
-              const SizedBox(width: 12),
-              CustomCheckbox(
-                value: otmechena,
-                onChanged: (_) => _perekluchit(sluzhba.key),
-              ),
-            ],
-          ),
+            ),
+            const SizedBox(width: 12),
+            CustomCheckbox(
+              value: otmechena,
+              onChanged: (_) => _perekluchit(sluzhba.key),
+            ),
+          ],
         ),
       ),
     );
   }
+
+  /*
+   * ЗНАЧОК СЛУЖБЫ (задача 119, 14.12.2026).
+   *
+   * Лежит в приложении, как и значки способов оплаты: это оформление, и
+   * гонять его по сети незачем. Имена файлов по ключу службы, поэтому
+   * заменить рисунок можно, положив файл с тем же именем, без правки кода.
+   *
+   * Если файла нет или он не открылся, рисуем запасной значок: пустое место
+   * в ряду выглядит как поломка экрана.
+   */
+  static const Map<String, String> _znachki = {
+    'cdek': 'assets/payment/delivery_cdek.svg',
+    'yandex': 'assets/payment/delivery_yandex.svg',
+    'ozon': 'assets/payment/delivery_ozon.svg',
+    'dellin': 'assets/payment/delivery_dellin.svg',
+  };
+
+  Widget _znachok(String key) {
+    final put = _znachki[key];
+
+    if (put == null) return _zapasnoyZnachok();
+
+    return SvgPicture.asset(
+      put,
+      width: 32,
+      height: 22,
+      fit: BoxFit.contain,
+      placeholderBuilder: (_) => _zapasnoyZnachok(),
+    );
+  }
+
+  Widget _zapasnoyZnachok() => Container(
+        width: 32,
+        height: 22,
+        alignment: Alignment.center,
+        decoration: BoxDecoration(
+          color: formBackground,
+          borderRadius: BorderRadius.circular(4),
+        ),
+        child: const Icon(
+          Icons.local_shipping_outlined,
+          color: activeIconColor,
+          size: 15,
+        ),
+      );
 
   void _perekluchit(String key) {
     setState(() {
