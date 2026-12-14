@@ -64,8 +64,14 @@ class _HomePageState extends State<HomePage>
   /// Защита от двойного клика на кнопку поделиться
   bool _isShareInProgress = false;
   
-  /// Дебоунс загрузки следующей страницы при прокручивании (3 секунды)
-  static const Duration _loadMoreDebounce = Duration(seconds: 3);
+  /*
+   * Пауза между догрузками страниц при прокрутке.
+   *
+   * Было три секунды. Человек долистывал до конца и ждал: объявления
+   * будто кончились, хотя они просто ещё не пришли. Секунды достаточно,
+   * чтобы не сыпать запросами, и незаметно при листании (14.12.2026).
+   */
+  static const Duration _loadMoreDebounce = Duration(seconds: 1);
   
   /// Время последней загрузки следующей страницы
   DateTime? _lastLoadMoreTime;
