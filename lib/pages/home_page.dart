@@ -316,7 +316,7 @@ class _HomePageState extends State<HomePage>
     _vozvratProkrutki = Timer.periodic(
       const Duration(milliseconds: 120),
       (t) {
-        if (!mounted || popytok > 16) {
+        if (!mounted || popytok > 24) {
           t.cancel();
 
           if (!dobralis) {
@@ -324,6 +324,32 @@ class _HomePageState extends State<HomePage>
           }
 
           return;
+        }
+
+        /*
+         * ЛЕНТУ НЕ ДАЁМ ПОДМЕНИТЬ, ПОКА ВОЗВРАЩАЕМСЯ (задача 116).
+         *
+         * Короткая лента приходит уже ПОСЛЕ возврата: в журнале это видно
+         * как «Лента укоротилась: было 60, стало 12». Прокрутка в этот
+         * момент честно встаёт на место, а вставать уже некуда, и человека
+         * выносит наверх.
+         *
+         * Поэтому три секунды после возврата держим свою ленту: пришло
+         * что-то короче, ставим обратно.
+         */
+        final svoya = _lentaPriUhode;
+
+        if (svoya != null && mounted) {
+          final sejchas = context.read<ListingsBloc>().state;
+
+          final korotkaya = sejchas is! ListingsLoaded ||
+              sejchas.listings.length < svoya.listings.length;
+
+          if (korotkaya) {
+            log.i('Ленту подменили, возвращаем свою: ${svoya.listings.length}');
+
+            context.read<ListingsBloc>().emit(svoya);
+          }
         }
 
         proverit();
