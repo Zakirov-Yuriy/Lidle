@@ -1139,20 +1139,6 @@ class ApiService {
      * пользователя, а характеристика объявления, отбор делает сервер.
      */
     String? seller,
-    /*
-     * СТРОГИЙ ПОИСК (14.12.2026).
-     *
-     * Сервер вернёт только то, у чего слово есть в названии раздела или
-     * в заголовке объявления. Нужен поиску на главном экране: там выдача
-     * должна показывать искомое, а не всё, где слово встретилось в
-     * описании или адресе.
-     *
-     * Раньше это отсеивало приложение, уже получив страницу. Из тридцати
-     * оставалось девять, число найденного не сходилось с показанным, а
-     * короткий экран не прокручивался, и следующая страница не
-     * запрашивалась никогда.
-     */
-    bool strict = false,
     Map<String, dynamic>? filters,
     Map<String, int>? place,
     int? page,
@@ -1183,7 +1169,6 @@ class ApiService {
       
       if (seller != null && seller.isNotEmpty) queryParams['seller'] = seller;
 
-      if (strict) queryParams['strict'] = 1;
       if (sort != null) queryParams['sort'] = sort;
       if (page != null) queryParams['page'] = page;
       if (limit != null) queryParams['limit'] = limit;

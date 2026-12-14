@@ -598,17 +598,6 @@ class ListingsBloc extends Bloc<ListingsEvent, ListingsState> {
           page: 1,
           limit: searchPageSize,
           place: gorod == null ? null : {'city_id': gorod},
-          /*
-           * СТРОГИЙ ОТБОР ДЕЛАЕТ СЕРВЕР (14.12.2026).
-           *
-           * Раньше приложение само выбрасывало из пришедшей страницы
-           * всё, что совпало только по описанию или адресу. Из тридцати
-           * оставалось девять, «найдено 196» не сходилось с показанным,
-           * а короткий экран не прокручивался, и вторая страница не
-           * запрашивалась никогда. Нашла Анна 14.12.2026 на запросе
-           * «мариуполь».
-           */
-          strict: true,
         ),
         CompaniesSearchService.search(query),
         ApiService.getCategoryProducts(
@@ -717,9 +706,6 @@ class ListingsBloc extends Bloc<ListingsEvent, ListingsState> {
         page: nextPage,
         limit: searchPageSize,
         place: gorod == null ? null : {'city_id': gorod},
-        // Тот же отбор, что на первой странице, иначе со второй полезло
-        // бы то, что на первой мы не показывали.
-        strict: true,
       );
 
       /*
