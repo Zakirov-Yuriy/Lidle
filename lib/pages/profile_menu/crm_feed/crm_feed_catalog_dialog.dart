@@ -173,13 +173,13 @@ class _CrmFeedCatalogDialogState extends State<CrmFeedCatalogDialog> {
    * автовыгрузки, кнопкой «Загрузить файлом». Поэтому обе ведут туда.
    */
   /*
-   * ВСЕ ЧЕТЫРЕ КНОПКИ СТОЯТ В ОДНУ СТРОКУ (задача 117, 14.12.2026).
+   * ВСЕ КНОПКИ СТОЯТ В ОДНУ СТРОКУ (задача 117, 14.12.2026).
    *
    * Так они занимают меньше места и видно больше разделов. Шире кнопки не
    * делаем: ширину каждой задаёт её же надпись.
    *
    * FittedBox нужен на узких экранах и при крупном системном шрифте: если
-   * вчетвером они в строку не влезают, строка целиком ужимается, а не
+   * все они в строку не влезают, строка целиком ужимается, а не
    * разъезжается в столбик, как было с Wrap.
    */
   Widget _knopkiPodklyucheniy() {
@@ -196,6 +196,10 @@ class _CrmFeedCatalogDialogState extends State<CrmFeedCatalogDialog> {
           _knopkaPodklyucheniya('XML', '/crm_feed'),
           const SizedBox(width: 8),
           _knopkaPodklyucheniya('Excel', '/crm_feed'),
+          const SizedBox(width: 8),
+          // MCP это экран ключей для ИИ-агентов: там выдают адрес
+          // MCP-сервера и ключ к нему (задача 117, 14.12.2026).
+          _knopkaPodklyucheniya('MCP', '/agent_keys'),
         ],
       ),
     );
