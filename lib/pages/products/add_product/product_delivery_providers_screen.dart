@@ -488,13 +488,18 @@ class _ProductDeliveryProvidersScreenState
 
     // Логотипы квадратные, поэтому место под них тоже квадратное: иначе
     // один значок окажется крупнее соседнего и ряд поедет.
-    return SizedBox(
-      width: 28,
-      height: 28,
-      child: Image.asset(
-        put,
-        fit: BoxFit.contain,
-        errorBuilder: (_, __, ___) => _zapasnoyZnachok(),
+    return ClipRRect(
+      // Тот же радиус, что у нашего чекбокса: в одной строке квадрат с
+      // острыми углами рядом со скруглённой галочкой смотрится чужеродно.
+      borderRadius: BorderRadius.circular(5),
+      child: SizedBox(
+        width: 28,
+        height: 28,
+        child: Image.asset(
+          put,
+          fit: BoxFit.cover,
+          errorBuilder: (_, __, ___) => _zapasnoyZnachok(),
+        ),
       ),
     );
   }
@@ -505,7 +510,7 @@ class _ProductDeliveryProvidersScreenState
         alignment: Alignment.center,
         decoration: BoxDecoration(
           color: formBackground,
-          borderRadius: BorderRadius.circular(4),
+          borderRadius: BorderRadius.circular(5),
         ),
         child: const Icon(
           Icons.local_shipping_outlined,
