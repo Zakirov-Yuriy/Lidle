@@ -598,6 +598,17 @@ class ListingsBloc extends Bloc<ListingsEvent, ListingsState> {
           page: 1,
           limit: searchPageSize,
           place: gorod == null ? null : {'city_id': gorod},
+          /*
+           * СТРОГИЙ ОТБОР ДЕЛАЕТ СЕРВЕР (14.12.2026).
+           *
+           * Раньше приложение само выбрасывало из пришедшей страницы
+           * всё, что совпало только по описанию или адресу. Из тридцати
+           * оставалось девять, «найдено 196» не сходилось с показанным,
+           * а короткий экран не прокручивался, и вторая страница не
+           * запрашивалась никогда. Нашла Анна 14.12.2026 на запросе
+           * «мариуполь».
+           */
+          strict: true,
         ),
         CompaniesSearchService.search(query),
         ApiService.getCategoryProducts(
@@ -646,7 +657,8 @@ class ListingsBloc extends Bloc<ListingsEvent, ListingsState> {
           currentPage: 1,
           // Дальше есть что брать, если сервер говорит о следующих страницах
           // и мы не упёрлись в потолок выдачи.
-          hasMore: lastPage > 1 && searchResults.length < searchLimit,
+          hasMore: (lastPage > 1 || tovary.length >= searchPageSize) &&
+              searchResults.length < searchLimit,
           total: total,
           feedCityName: _feedCityName ?? SelectedCityService().homeCityName,
           feedAllCities: _ignoreFeedCity,
@@ -705,6 +717,23 @@ class ListingsBloc extends Bloc<ListingsEvent, ListingsState> {
         page: nextPage,
         limit: searchPageSize,
         place: gorod == null ? null : {'city_id': gorod},
+        // Тот же отбор, что на первой странице, иначе со второй полезло
+        // бы то, что на первой мы не показывали.
+        strict: true,
+      );
+
+      /*
+       * ТОВАРЫ ТОЖЕ ЛИСТАЮТСЯ (14.12.2026).
+       *
+       * Первая страница брала тридцать товаров и на этом всё: по слову
+       * «стеллаж» на площадке под тысячу позиций, а человек видел
+       * тридцать и упирался в конец.
+       */
+      final tovary = await ApiService.getCategoryProducts(
+        search: _lastSearchQuery,
+        page: nextPage,
+        perPage: searchPageSize,
+        token: token,
       );
 
       // Пока ходили на сервер, человек мог начать новый поиск. Тогда наш
@@ -723,6 +752,9 @@ class ListingsBloc extends Bloc<ListingsEvent, ListingsState> {
 
       _searchPage = nextPage;
 
+      // Товары идут следом за объявлениями, как и на первой странице.
+      page.addAll(tovary);
+
       final seenIds = currentState.searchResults.map((l) => l.id).toSet();
       final fresh = page.where((l) => !seenIds.contains(l.id)).toList();
 
@@ -738,7 +770,9 @@ class ListingsBloc extends Bloc<ListingsEvent, ListingsState> {
         currentPage: nextPage,
         // Останавливаемся, если страницы кончились, упёрлись в потолок или
         // страница пришла, но вся состояла из уже показанного.
-        hasMore: nextPage < lastPage &&
+        // Товары кончаются не вместе с объявлениями, поэтому листаем,
+        // пока есть хоть что-то из двух.
+        hasMore: (nextPage < lastPage || tovary.length >= searchPageSize) &&
             merged.length < searchLimit &&
             fresh.isNotEmpty,
         isLoadingMore: false,
