@@ -73,6 +73,20 @@ class _HomePageState extends State<HomePage>
   /// Следит за прокруткой после возврата с объявления (задача 116).
   Timer? _vozvratProkrutki;
 
+  /*
+   * ЛЕНТА, КОТОРУЮ ЧЕЛОВЕК ВИДЕЛ, КОГДА УХОДИЛ (задача 116, 14.12.2026).
+   *
+   * Храним её ЗДЕСЬ, на экране, а не только в блоке. Блок запоминает
+   * последнее состояние ленты, какое бы оно ни было, а на этом же блоке
+   * работают и другие экраны: пока человек смотрел объявление, в блок
+   * успевала лечь короткая лента, и возврат доставал её вместо полной.
+   * В логе это и было видно: «в ленте 12 объявлений», а прокрутка стояла
+   * на 4352 точках.
+   *
+   * Экран же знает ровно то, что показывал сам.
+   */
+  static ListingsLoaded? _lentaPriUhode;
+
   /// 💾 Сохранять страницу в памяти при навигации
   @override
   bool get wantKeepAlive => true;
@@ -178,16 +192,27 @@ class _HomePageState extends State<HomePage>
      *
      * За свежестью идём только если показывать нечего.
      */
-    final savedFeed = bloc.lastFeedState;
+    final sejchas = bloc.state;
+    final dlinaSejchas =
+        sejchas is ListingsLoaded ? sejchas.listings.length : 0;
+
+    // Берём ту ленту, которую сами же показывали. Если её нет, подойдёт
+    // последняя, какую помнит блок.
+    final savedFeed = _lentaPriUhode ?? bloc.lastFeedState;
 
     log.i(
-      'Возврат на главную: в ленте ${savedFeed?.listings.length ?? 0}'
-      ' объявлений, прокрутка была $_globalScrollPosition,'
-      ' состояние блока ${bloc.state.runtimeType}',
+      'Возврат на главную: своя лента ${_lentaPriUhode?.listings.length ?? 0},'
+      ' у блока ${bloc.lastFeedState?.listings.length ?? 0},'
+      ' сейчас на экране $dlinaSejchas,'
+      ' прокрутка была $_globalScrollPosition',
     );
 
     if (savedFeed != null) {
-      if (bloc.state is! ListingsLoaded) {
+      // Возвращаем, если на экране сейчас НЕ лента или она короче прежней.
+      // Короче значит, что её кто-то подменил, пока человек смотрел
+      // объявление, и прокрутке просто некуда будет встать.
+      if (sejchas is! ListingsLoaded ||
+          dlinaSejchas < savedFeed.listings.length) {
         bloc.emit(savedFeed);
       }
 
@@ -321,6 +346,17 @@ class _HomePageState extends State<HomePage>
 
     if (_scrollController.hasClients) {
       _globalScrollPosition = _scrollController.position.pixels;
+    }
+
+    final sostoyanie = context.read<ListingsBloc>().state;
+
+    if (sostoyanie is ListingsLoaded && sostoyanie.listings.isNotEmpty) {
+      _lentaPriUhode = sostoyanie;
+
+      log.i(
+        'Уходим с главной: запомнили ${sostoyanie.listings.length}'
+        ' объявлений и прокрутку $_globalScrollPosition',
+      );
     }
   }
 

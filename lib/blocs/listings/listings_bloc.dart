@@ -160,6 +160,16 @@ class ListingsBloc extends Bloc<ListingsEvent, ListingsState> {
     final next = change.nextState;
 
     if (next is ListingsLoaded && next.listings.isNotEmpty) {
+      final bylo = _lastFeedState?.listings.length ?? 0;
+
+      // Лента вдруг стала заметно короче: значит её кто-то пересобрал. Для
+      // прокрутки это больно, поэтому оставляем след в журнале (задача 116).
+      if (bylo > 0 && next.listings.length < bylo - 5) {
+        log.i(
+          'Лента укоротилась: было $bylo, стало ${next.listings.length}',
+        );
+      }
+
       _lastFeedState = next;
     }
   }
