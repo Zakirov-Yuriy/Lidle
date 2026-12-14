@@ -1029,6 +1029,8 @@ class ApiService {
     int page = 1,
     int perPage = 60,
     String? token,
+    int? priceMin,
+    int? priceMax,
   }) async {
     final params = <String>['page=$page', 'per_page=$perPage'];
 
@@ -1045,6 +1047,21 @@ class ApiService {
     if (search != null && search.trim().isNotEmpty) {
       params.add('search=${Uri.encodeQueryComponent(search.trim())}');
     }
+
+    /*
+     * ЦЕНА ОТ И ДО (задача 109, 14.12.2026).
+     *
+     * У товаров отбор по цене СВОИ параметры: плоские `price_min` и
+     * `price_max`, а не `filters[price][min]`, как у объявлений. Это две
+     * разные ручки с разной историей, и сводить их сейчас не станем.
+     *
+     * Без этого выходила путаница: человек задавал цену, объявления
+     * отбирались, а товары подмешивались все подряд. На экране это
+     * выглядело как «фильтр не работает»: по запросу от 900 до 1500 в
+     * выдаче стояли стеллажи за 2990. Нашла Анна 14.12.2026.
+     */
+    if (priceMin != null) params.add('price_min=$priceMin');
+    if (priceMax != null) params.add('price_max=$priceMax');
 
     try {
       final response = await get('/products?${params.join('&')}', token: token);
@@ -1086,6 +1103,8 @@ class ApiService {
     int? categoryId,
     int? catalogId,
     String? sort,
+    int? priceMin,
+    int? priceMax,
     /*
      * ПОИСК ПО ТОВАРАМ (задача 105, 08.12.2026).
      *
@@ -1116,6 +1135,11 @@ class ApiService {
     if (search != null && search.trim().isNotEmpty) {
       params.add('search=${Uri.encodeQueryComponent(search.trim())}');
     }
+
+    // Цена от и до (задача 109): у товаров свои параметры, см. пояснение
+    // в `getCategoryProductsPage`.
+    if (priceMin != null) params.add('price_min=$priceMin');
+    if (priceMax != null) params.add('price_max=$priceMax');
 
     try {
       final response = await get('/products?${params.join('&')}', token: token);

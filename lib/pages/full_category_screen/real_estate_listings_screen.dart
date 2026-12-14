@@ -687,6 +687,9 @@ class _RealEstateListingsScreenState extends State<RealEstateListingsScreen> {
           categoryId: widget.categoryId,
           catalogId: widget.catalogId,
           token: token,
+          // Товары отбираются по цене так же, как объявления (задача 109).
+          priceMin: widget.priceMin,
+          priceMax: widget.priceMax,
         );
 
         log.d('🛒 Товаров в разделе: ${products.length}');
