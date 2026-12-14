@@ -1,38 +1,38 @@
 // ============================================================
-// Экран «Какие товары возит эта служба» (задача 119, 14.12.2026).
+// Экран «Доставка службами» (задача 119, 14.12.2026).
 // ============================================================
 //
-// Продавец нажал СДЭК на экране доставки и попал сюда: список всех позиций
-// витрины с галочками. Отметил те, что возит СДЭК, сохранил.
+// Продавец нажал на службу на экране доставки и попал сюда. Здесь он видит
+// ВСЕ службы, которые уже подключил, и галочками отмечает, какими из них
+// возится товар. Покупатель потом выбирает из отмеченных.
 //
-// ПУСТОЙ ВЫБОР ЗНАЧИТ «НЕ ВОЗИМ». Решение заказчика от 14.12.2026: если у
-// товара не отмечено ни одной службы, покупателю доставка службой не
-// предлагается вовсе. Это не то же самое, что «везём чем угодно».
+// ОДИН ЭКРАН НА ВСЕ СЛУЖБЫ, а не свой на каждую (решение заказчика от
+// 14.12.2026). Нажатие на СДЭК и на Яндекс открывает одно и то же: плодить
+// одинаковые экраны и гонять по ним человека незачем.
 //
-// Галочки той же службы есть и в карточке самой позиции. Два места
-// сознательно: здесь удобно разметить сразу всю витрину, там — заполнить
-// одну вещь, не выходя из её формы.
+// ГАЛОЧКИ СТАВЯТСЯ ТОВАРУ. Витрина обычно об одной-двух позициях, и тогда
+// выбирать нечего. Если позиций больше, сверху появляется строка товара:
+// переключил товар — увидел его службы. Уход с товара сохраняет то, что на
+// нём отмечено, чтобы переключение ничего не теряло.
+//
+// ПУСТОЙ НАБОР ЗНАЧИТ «НЕ ВОЗИМ». Решение заказчика: без отметок доставка
+// службой покупателю не предлагается вовсе.
 
 import 'package:flutter/material.dart';
 import 'package:lidle/constants.dart';
 import 'package:lidle/core/logger.dart';
+import 'package:lidle/services/api/products_cabinet_api.dart';
 import 'package:lidle/services/api/products_delivery_api.dart';
+import 'package:lidle/widgets/components/custom_checkbox.dart';
 import 'package:lidle/widgets/components/header.dart';
 
 class ProductDeliveryProvidersScreen extends StatefulWidget {
   const ProductDeliveryProvidersScreen({
     super.key,
     required this.publicationId,
-    required this.providerKey,
-    required this.providerTitle,
   });
 
   final int publicationId;
-
-  /// Ключ службы: cdek, yandex, ozon, dellin.
-  final String providerKey;
-
-  final String providerTitle;
 
   @override
   State<ProductDeliveryProvidersScreen> createState() =>
@@ -43,13 +43,15 @@ class _ProductDeliveryProvidersScreenState
     extends State<ProductDeliveryProvidersScreen> {
   static const bgColor = Color(0xFF1D2835);
   static const formBackground = Color(0xFF243241);
-  static const textMuted = Colors.white54;
 
-  List<DeliveryProviderProduct> _products = const [];
+  List<DeliveryProviderChoice> _sluzhby = const [];
+  List<DeliveryProviderProduct> _tovary = const [];
 
-  /// Отмеченные позиции. Держим номера, а не объекты: после сохранения
-  /// список перечитывается, и объекты становятся новыми.
-  final Set<int> _vybrano = {};
+  /// Товар, службы которого сейчас на экране.
+  int? _tovarId;
+
+  /// Отмеченные службы текущего товара.
+  final Set<String> _vybrano = <String>{};
 
   bool _loading = true;
   bool _saving = false;
@@ -68,52 +70,169 @@ class _ProductDeliveryProvidersScreenState
       if (!mounted) return;
 
       setState(() {
-        _products = page.products;
-        _vybrano
-          ..clear()
-          ..addAll(
-            page.products
-                .where((p) => p.providers.contains(widget.providerKey))
-                .map((p) => p.id),
-          );
+        // Показываем только подключённые: отмечать службу, от которой нет
+        // ключей, нечем, и покупателю она всё равно ничего не посчитает.
+        _sluzhby = page.providers.where((s) => s.connected).toList();
+        _tovary = page.products;
+        _tovarId = page.products.isEmpty ? null : page.products.first.id;
+        _postavitGalochki();
         _loading = false;
       });
     } catch (e) {
-      log.d('Не удалось загрузить позиции для служб доставки: $e');
+      log.d('Не удалось загрузить службы доставки позиций: $e');
 
       if (!mounted) return;
 
       setState(() {
-        _error = 'Не удалось загрузить товары';
+        _error = 'Не удалось загрузить данные';
         _loading = false;
       });
     }
   }
 
-  Future<void> _save() async {
-    setState(() => _saving = true);
+  /// Подставить галочки текущего товара.
+  void _postavitGalochki() {
+    _vybrano.clear();
+
+    for (final tovar in _tovary) {
+      if (tovar.id != _tovarId) continue;
+
+      _vybrano.addAll(tovar.providers);
+    }
+  }
+
+  DeliveryProviderProduct? get _tovar {
+    for (final tovar in _tovary) {
+      if (tovar.id == _tovarId) return tovar;
+    }
+
+    return null;
+  }
+
+  /// Сохранить набор служб текущего товара.
+  ///
+  /// Возвращает true, если сохранилось. Сервер принимает набор целиком:
+  /// снятая галочка иначе не передаётся.
+  Future<bool> _sohranit({bool tiho = false}) async {
+    final id = _tovarId;
+
+    if (id == null) return false;
+
+    if (!tiho) setState(() => _saving = true);
 
     try {
-      await ProductsDeliveryApi.setProvider(
-        publicationId: widget.publicationId,
-        provider: widget.providerKey,
-        productIds: _vybrano.toList(),
+      await ProductsCabinetApi.updatePosition(
+        id,
+        deliveryProviders: _vybrano.toList(),
       );
 
-      if (!mounted) return;
+      // Держим ответ у себя, чтобы переключение товаров показывало
+      // сохранённое, а не прежнее.
+      _tovary = _tovary
+          .map((tovar) => tovar.id == id
+              ? DeliveryProviderProduct(
+                  id: tovar.id,
+                  name: tovar.name,
+                  image: tovar.image,
+                  price: tovar.price,
+                  providers: _vybrano.toList(),
+                )
+              : tovar)
+          .toList();
 
-      Navigator.pop(context, true);
+      return true;
     } catch (e) {
-      log.d('Не удалось сохранить службу у позиций: $e');
+      log.d('Не удалось сохранить службы у позиции: $e');
 
-      if (!mounted) return;
+      if (mounted && !tiho) {
+        setState(() => _saving = false);
 
-      setState(() => _saving = false);
+        ScaffoldMessenger.of(context).showSnackBar(
+          const SnackBar(
+            content: Text('Не удалось сохранить, попробуйте ещё раз'),
+          ),
+        );
+      }
 
-      ScaffoldMessenger.of(context).showSnackBar(
-        const SnackBar(content: Text('Не удалось сохранить, попробуйте ещё раз')),
-      );
+      return false;
     }
+  }
+
+  Future<void> _sohranitIVyiti() async {
+    final ok = await _sohranit();
+
+    if (!mounted || !ok) return;
+
+    Navigator.pop(context, true);
+  }
+
+  /// Выбор товара, когда позиций больше одной.
+  Future<void> _vybratTovar() async {
+    final vybor = await showModalBottomSheet<int>(
+      context: context,
+      backgroundColor: formBackground,
+      shape: const RoundedRectangleBorder(
+        borderRadius: BorderRadius.vertical(top: Radius.circular(12)),
+      ),
+      builder: (_) => SafeArea(
+        child: Column(
+          mainAxisSize: MainAxisSize.min,
+          children: [
+            const Padding(
+              padding: EdgeInsets.all(16),
+              child: Text(
+                'Выберите товар',
+                style: TextStyle(
+                  color: Colors.white,
+                  fontSize: 16,
+                  fontWeight: FontWeight.w600,
+                ),
+              ),
+            ),
+            Flexible(
+              child: ListView.builder(
+                shrinkWrap: true,
+                itemCount: _tovary.length,
+                itemBuilder: (context, index) {
+                  final tovar = _tovary[index];
+
+                  return ListTile(
+                    title: Text(
+                      tovar.name.isEmpty ? 'Без названия' : tovar.name,
+                      style: const TextStyle(color: Colors.white),
+                    ),
+                    subtitle: Text(
+                      tovar.providers.isEmpty
+                          ? 'Службы не выбраны'
+                          : 'Служб выбрано: ${tovar.providers.length}',
+                      style: const TextStyle(color: textMuted, fontSize: 12),
+                    ),
+                    trailing: tovar.id == _tovarId
+                        ? const Icon(Icons.check, color: activeIconColor)
+                        : null,
+                    onTap: () => Navigator.pop(context, tovar.id),
+                  );
+                },
+              ),
+            ),
+            const SizedBox(height: 8),
+          ],
+        ),
+      ),
+    );
+
+    if (vybor == null || vybor == _tovarId) return;
+
+    // Уходя с товара, сохраняем то, что на нём отмечено: иначе переключение
+    // молча теряло бы галочки.
+    await _sohranit(tiho: true);
+
+    if (!mounted) return;
+
+    setState(() {
+      _tovarId = vybor;
+      _postavitGalochki();
+    });
   }
 
   @override
@@ -148,11 +267,11 @@ class _ProductDeliveryProvidersScreenState
                 ),
               ),
             ),
-            Padding(
-              padding: const EdgeInsets.only(left: 25, right: 25, top: 7),
+            const Padding(
+              padding: EdgeInsets.only(left: 25, right: 25, top: 7),
               child: Text(
-                widget.providerTitle,
-                style: const TextStyle(
+                'Доставка службами',
+                style: TextStyle(
                   fontSize: 15,
                   fontWeight: FontWeight.bold,
                   color: Colors.white,
@@ -162,14 +281,14 @@ class _ProductDeliveryProvidersScreenState
             const Padding(
               padding: EdgeInsets.only(left: 25, right: 25, top: 6),
               child: Text(
-                'Отметьте товары, которые возит эта служба. Без отметки '
-                'доставка этой службой покупателю не предлагается.',
+                'Отметьте, какими службами возится товар. Покупатель выберет '
+                'из отмеченных. Без отметок доставка службой не предлагается.',
                 style: TextStyle(color: textMuted, fontSize: 13),
               ),
             ),
             const SizedBox(height: 14),
             Expanded(child: _body()),
-            _bottom(),
+            if (!_loading && _error == null && _sluzhby.isNotEmpty) _bottom(),
           ],
         ),
       ),
@@ -208,74 +327,154 @@ class _ProductDeliveryProvidersScreenState
       );
     }
 
-    if (_products.isEmpty) {
+    if (_tovary.isEmpty) {
       return const Padding(
         padding: EdgeInsets.symmetric(horizontal: 25),
         child: Text(
-          'В этой витрине пока нет товаров. Заведите товар, и его можно '
-          'будет отметить.',
+          'В этой витрине пока нет товаров. Заведите товар, и ему можно будет '
+          'выбрать службы доставки.',
           style: TextStyle(color: textMuted, fontSize: 14),
         ),
       );
     }
 
-    return ListView.separated(
-      padding: const EdgeInsets.symmetric(horizontal: 25),
-      itemCount: _products.length,
-      separatorBuilder: (_, __) => const SizedBox(height: 8),
-      itemBuilder: (context, index) => _tile(_products[index]),
-    );
-  }
-
-  Widget _tile(DeliveryProviderProduct product) {
-    final otmechen = _vybrano.contains(product.id);
-
-    return GestureDetector(
-      onTap: () {
-        setState(() {
-          if (otmechen) {
-            _vybrano.remove(product.id);
-          } else {
-            _vybrano.add(product.id);
-          }
-        });
-      },
-      child: Container(
-        padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 12),
-        decoration: BoxDecoration(
-          color: formBackground,
-          borderRadius: BorderRadius.circular(8),
-        ),
-        child: Row(
+    if (_sluzhby.isEmpty) {
+      return Padding(
+        padding: const EdgeInsets.symmetric(horizontal: 25),
+        child: Column(
+          crossAxisAlignment: CrossAxisAlignment.start,
           children: [
-            Expanded(
-              child: Column(
-                crossAxisAlignment: CrossAxisAlignment.start,
-                children: [
-                  Text(
-                    product.name.isEmpty ? 'Без названия' : product.name,
-                    style: const TextStyle(color: Colors.white, fontSize: 14),
-                  ),
-                  if (product.price != null && product.price!.isNotEmpty) ...[
-                    const SizedBox(height: 2),
-                    Text(
-                      product.price!,
-                      style: const TextStyle(color: textMuted, fontSize: 12),
-                    ),
-                  ],
-                ],
-              ),
+            const Text(
+              'У вас пока не подключено ни одной службы доставки. Подключите '
+              'свой договор, и службу можно будет выбрать товару.',
+              style: TextStyle(color: textMuted, fontSize: 14),
             ),
-            const SizedBox(width: 12),
-            Icon(
-              otmechen ? Icons.check_box : Icons.check_box_outline_blank,
-              color: otmechen ? activeIconColor : Colors.white38,
-              size: 24,
+            const SizedBox(height: 12),
+            GestureDetector(
+              onTap: () async {
+                await Navigator.pushNamed(context, '/delivery_connections');
+
+                if (!mounted) return;
+
+                setState(() => _loading = true);
+                await _load();
+              },
+              child: const Text(
+                'Подключить службу',
+                style: TextStyle(color: activeIconColor, fontSize: 14),
+              ),
             ),
           ],
         ),
+      );
+    }
+
+    return ListView(
+      padding: const EdgeInsets.symmetric(horizontal: 25),
+      children: [
+        // Строка товара нужна только там, где есть из чего выбирать.
+        if (_tovary.length > 1) ...[
+          const Text('Товар', style: TextStyle(color: textPrimary, fontSize: 15)),
+          const SizedBox(height: 8),
+          GestureDetector(
+            onTap: _saving ? null : _vybratTovar,
+            child: Container(
+              padding:
+                  const EdgeInsets.symmetric(horizontal: 14, vertical: 12),
+              decoration: BoxDecoration(
+                color: formBackground,
+                borderRadius: BorderRadius.circular(8),
+              ),
+              child: Row(
+                children: [
+                  Expanded(
+                    child: Text(
+                      _tovar?.name.isNotEmpty == true
+                          ? _tovar!.name
+                          : 'Выберите товар',
+                      style: const TextStyle(
+                          color: Colors.white, fontSize: 14),
+                    ),
+                  ),
+                  const Text(
+                    'Изменить',
+                    style: TextStyle(color: activeIconColor, fontSize: 14),
+                  ),
+                ],
+              ),
+            ),
+          ),
+          const SizedBox(height: 20),
+        ] else if (_tovar != null) ...[
+          Text(
+            _tovar!.name.isEmpty ? 'Без названия' : _tovar!.name,
+            style: const TextStyle(color: Colors.white, fontSize: 14),
+          ),
+          const SizedBox(height: 16),
+        ],
+        for (final sluzhba in _sluzhby) _strokaSluzhby(sluzhba),
+      ],
+    );
+  }
+
+  Widget _strokaSluzhby(DeliveryProviderChoice sluzhba) {
+    final otmechena = _vybrano.contains(sluzhba.key);
+
+    return Padding(
+      padding: const EdgeInsets.only(bottom: 8),
+      child: GestureDetector(
+        onTap: () => _perekluchit(sluzhba.key),
+        child: Container(
+          padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 14),
+          decoration: BoxDecoration(
+            color: formBackground,
+            borderRadius: BorderRadius.circular(8),
+          ),
+          child: Row(
+            children: [
+              Expanded(
+                child: Column(
+                  crossAxisAlignment: CrossAxisAlignment.start,
+                  children: [
+                    Text(
+                      sluzhba.title,
+                      style:
+                          const TextStyle(color: Colors.white, fontSize: 14),
+                    ),
+
+                    // Ключи вставлены, но служба чего-то не досчиталась:
+                    // честнее сказать это прямо, чем молча не считать её
+                    // покупателю.
+                    if (!sluzhba.ready) ...[
+                      const SizedBox(height: 2),
+                      const Text(
+                        'Подключение не завершено',
+                        style: TextStyle(color: textMuted, fontSize: 12),
+                      ),
+                    ],
+                  ],
+                ),
+              ),
+              const SizedBox(width: 12),
+              CustomCheckbox(
+                value: otmechena,
+                onChanged: (_) => _perekluchit(sluzhba.key),
+              ),
+            ],
+          ),
+        ),
       ),
     );
+  }
+
+  void _perekluchit(String key) {
+    setState(() {
+      if (_vybrano.contains(key)) {
+        _vybrano.remove(key);
+      } else {
+        _vybrano.add(key);
+      }
+    });
   }
 
   Widget _bottom() {
@@ -285,7 +484,7 @@ class _ProductDeliveryProvidersScreenState
         width: double.infinity,
         height: 48,
         child: ElevatedButton(
-          onPressed: _saving || _loading ? null : _save,
+          onPressed: _saving || _tovarId == null ? null : _sohranitIVyiti,
           style: ElevatedButton.styleFrom(
             backgroundColor: activeIconColor,
             shape: RoundedRectangleBorder(

@@ -362,16 +362,17 @@ class _ProductDeliveryScreenState extends State<ProductDeliveryScreen> {
     final izmenili = await Navigator.push<bool>(
       context,
       MaterialPageRoute(
+        // Экран один на все службы: нажатие на любую кнопку открывает его
+        // же, а внутри человек отмечает галочками все свои службы разом
+        // (решение заказчика от 14.12.2026).
         builder: (_) => ProductDeliveryProvidersScreen(
           publicationId: widget.publication.id,
-          providerKey: sluzhba.key,
-          providerTitle: sluzhba.title,
         ),
       ),
     );
 
     if (izmenili == true) {
-      _say('Служба сохранена у выбранных товаров');
+      _say('Службы доставки сохранены');
     }
   }
 

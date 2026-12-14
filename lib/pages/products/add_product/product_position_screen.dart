@@ -29,6 +29,7 @@ import 'package:lidle/pages/products/add_product/photo_source_sheet.dart';
 import 'package:lidle/pages/products/add_product/product_clusters_screen.dart';
 import 'package:lidle/services/api/products_cabinet_api.dart';
 import 'package:lidle/services/api/products_delivery_api.dart';
+import 'package:lidle/widgets/components/custom_checkbox.dart';
 import 'package:lidle/widgets/components/header.dart';
 
 class ProductPositionScreen extends StatefulWidget {
@@ -265,13 +266,24 @@ class _ProductPositionScreenState extends State<ProductPositionScreen> {
         padding: const EdgeInsets.symmetric(vertical: 6),
         child: Row(
           children: [
-            Icon(
-              sluzhba.connected
-                  ? (otmechena ? Icons.check_box : Icons.check_box_outline_blank)
-                  : Icons.lock_outline,
-              color: otmechena ? activeIconColor : Colors.white38,
-              size: 22,
-            ),
+            // Чекбокс наш, тот же, что и на остальных экранах приложения.
+            // У неподключённой службы вместо него замок: отмечать нечего,
+            // нажатие ведёт на подключение.
+            if (sluzhba.connected)
+              CustomCheckbox(
+                value: otmechena,
+                onChanged: (_) {
+                  setState(() {
+                    if (otmechena) {
+                      _vybranyeSluzhby.remove(sluzhba.key);
+                    } else {
+                      _vybranyeSluzhby.add(sluzhba.key);
+                    }
+                  });
+                },
+              )
+            else
+              const Icon(Icons.lock_outline, color: Colors.white38, size: 22),
             const SizedBox(width: 10),
             Expanded(
               child: Text(
