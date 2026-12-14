@@ -1014,6 +1014,74 @@ class ApiService {
   /// Ошибку не поднимаем: товары это добавка к списку объявлений, и если
   /// ручка недоступна, раздел должен открыться прежним образом, а не пустым
   /// экраном с ошибкой.
+  /// Страница товаров ВМЕСТЕ со счётом найденного (14.12.2026).
+  ///
+  /// `getCategoryProducts` отдаёт только карточки, и сколько всего нашлось,
+  /// по ним не узнать. Поиску на главном экране это понадобилось: он
+  /// показывает человеку строку «Найдено столько-то» и обязан считать
+  /// товары наравне с объявлениями, иначе по слову «стеллаж» в строке
+  /// стояло бы тридцать при девяти сотнях на площадке.
+  static Future<ProductsPage> getCategoryProductsPage({
+    int? categoryId,
+    int? catalogId,
+    String? sort,
+    String? search,
+    int page = 1,
+    int perPage = 60,
+    String? token,
+  }) async {
+    final params = <String>['page=$page', 'per_page=$perPage'];
+
+    if (categoryId != null) {
+      params.add('category_id=$categoryId');
+    } else if (catalogId != null) {
+      params.add('catalog_id=$catalogId');
+    }
+
+    if (sort != null && sort.isNotEmpty) {
+      params.add('sort=$sort');
+    }
+
+    if (search != null && search.trim().isNotEmpty) {
+      params.add('search=${Uri.encodeQueryComponent(search.trim())}');
+    }
+
+    try {
+      final response = await get('/products?${params.join('&')}', token: token);
+      final raw = response['data'];
+
+      if (raw is! List) return const ProductsPage();
+
+      final items = raw
+          .whereType<Map<String, dynamic>>()
+          .map(_productListing)
+          .toList();
+
+      // Счёт лежит в `meta`. Если его нет, берём длину страницы: лучше
+      // показать честное «столько-то на экране», чем ноль.
+      final meta = response['meta'];
+      final int total = meta is Map ? _kolichestvo(meta['total']) : 0;
+      final int lastPage = meta is Map ? _kolichestvo(meta['last_page']) : 0;
+
+      return ProductsPage(
+        items: items,
+        total: total > 0 ? total : items.length,
+        lastPage: lastPage > 0 ? lastPage : 1,
+      );
+    } catch (e) {
+      log.d('Товары раздела не загрузились: $e');
+
+      return const ProductsPage();
+    }
+  }
+
+  static int _kolichestvo(dynamic value) {
+    if (value is int) return value;
+    if (value is num) return value.toInt();
+
+    return int.tryParse('${value ?? ''}') ?? 0;
+  }
+
   static Future<List<Listing>> getCategoryProducts({
     int? categoryId,
     int? catalogId,
@@ -3521,4 +3589,25 @@ class ApiService {
       return false;
     }
   }
+}
+
+/// Страница товаров со счётом найденного (14.12.2026).
+///
+/// Нужна поиску на главном экране: по строке «Найдено столько-то» человек
+/// понимает, всю ли выдачу он видит, а товары без этого счёта считались по
+/// длине первой страницы.
+class ProductsPage {
+  const ProductsPage({
+    this.items = const <Listing>[],
+    this.total = 0,
+    this.lastPage = 1,
+  });
+
+  final List<Listing> items;
+
+  /// Сколько всего нашлось, по словам сервера.
+  final int total;
+
+  /// Сколько всего страниц. По нему поиск решает, есть ли что догружать.
+  final int lastPage;
 }

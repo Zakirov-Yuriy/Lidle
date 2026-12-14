@@ -956,6 +956,49 @@ class _HomePageState extends State<HomePage>
     );
   }
 
+  /*
+   * СТРОКА «НАЙДЕНО» ПОД ЗАГОЛОВКОМ ПОИСКА (14.12.2026).
+   *
+   * Оба числа приходят от сервера: объявления из `meta.total` выдачи
+   * объявлений, товары из `meta.total` выдачи товаров. Складывать длины
+   * страниц нельзя, на странице их по тридцать.
+   *
+   * Падежи считаем сами: пакета склонений в приложении нет, а «найдено 196
+   * объявление» выглядит так, будто считать мы не умеем вовсе.
+   */
+  String _naydeno(int obyavleniya, int tovary) {
+    final chasti = <String>[];
+
+    if (obyavleniya > 0) {
+      chasti.add('$obyavleniya ${_padezh(obyavleniya, 'объявление', 'объявления', 'объявлений')}');
+    }
+
+    if (tovary > 0) {
+      chasti.add('$tovary ${_padezh(tovary, 'товар', 'товара', 'товаров')}');
+    }
+
+    return 'Найдено ${chasti.join(' и ')}';
+  }
+
+  /// Падеж существительного при числе: 1 объявление, 2 объявления,
+  /// 5 объявлений. Одиннадцать и прочие подростки идут по последнему.
+  String _padezh(int n, String odin, String dva, String mnogo) {
+    final sotni = n % 100;
+
+    if (sotni >= 11 && sotni <= 14) return mnogo;
+
+    switch (n % 10) {
+      case 1:
+        return odin;
+      case 2:
+      case 3:
+      case 4:
+        return dva;
+      default:
+        return mnogo;
+    }
+  }
+
   /// Подпись над лентой: по какому городу она собрана и как это изменить.
   ///
   /// «Сбросить» больше не стирает город в профиле (24.09.2026): человек просто
@@ -1322,6 +1365,28 @@ class _HomePageState extends State<HomePage>
               ),
             ),
           ),
+          /*
+           * СКОЛЬКО ВСЕГО НАШЛОСЬ (14.12.2026).
+           *
+           * Анна: выдача вроде большая, но понять, всё ли показано,
+           * нельзя никак, и приходится лазить на сервер считать.
+           *
+           * Сервер присылает число в каждом ответе, мы его просто не
+           * показывали. Теперь оно стоит строкой под заголовком, и
+           * сверить его с тем, что долистывается, может кто угодно.
+           */
+          if (searchState != null && searchState.total > 0)
+            Padding(
+              padding: const EdgeInsets.only(left: 12, right: 12, top: 4),
+              child: Text(
+                _naydeno(searchState.totalAdverts, searchState.totalProducts),
+                style: const TextStyle(
+                  color: textSecondary,
+                  fontSize: 13,
+                  height: 1.2,
+                ),
+              ),
+            ),
           /*
            * ПОДПИСЬ ПРО ГОРОД ЕСТЬ И ПРИ ПОИСКЕ (задача 105, 08.12.2026).
            *

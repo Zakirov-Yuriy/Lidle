@@ -600,7 +600,7 @@ class ListingsBloc extends Bloc<ListingsEvent, ListingsState> {
           place: gorod == null ? null : {'city_id': gorod},
         ),
         CompaniesSearchService.search(query),
-        ApiService.getCategoryProducts(
+        ApiService.getCategoryProductsPage(
           search: query,
           perPage: searchPageSize,
           token: token,
@@ -609,7 +609,8 @@ class ListingsBloc extends Bloc<ListingsEvent, ListingsState> {
 
       final response = results[0] as dynamic;
       final companies = results[1] as List<CompanySearchItem>;
-      final tovary = results[2] as List<home.Listing>;
+      final tovaryPage = results[2] as ProductsPage;
+      final tovary = tovaryPage.items;
 
       // Парсим ответ в модели Listing тем же способом, что при загрузке.
       final List<home.Listing> searchResults =
@@ -628,7 +629,12 @@ class ListingsBloc extends Bloc<ListingsEvent, ListingsState> {
 
       final meta = response.meta;
       final int lastPage = meta.lastPage;
-      final int total = meta.total + tovary.length;
+
+      // Считаем по словам сервера, а не по длине страницы: товаров по слову
+      // «стеллаж» под тысячу, а на первой странице их тридцать.
+      final int vsegoObyavleniy = meta.total;
+      final int vsegoTovarov = tovaryPage.total;
+      final int total = vsegoObyavleniy + vsegoTovarov;
 
       _lastSearchQuery = query;
       _searchPage = 1;
@@ -645,10 +651,13 @@ class ListingsBloc extends Bloc<ListingsEvent, ListingsState> {
           companies: companies,
           currentPage: 1,
           // Дальше есть что брать, если сервер говорит о следующих страницах
-          // и мы не упёрлись в потолок выдачи.
-          hasMore: (lastPage > 1 || tovary.length >= searchPageSize) &&
+          // хоть по объявлениям, хоть по товарам, и мы не упёрлись в
+          // потолок выдачи.
+          hasMore: (lastPage > 1 || tovaryPage.lastPage > 1) &&
               searchResults.length < searchLimit,
           total: total,
+          totalAdverts: vsegoObyavleniy,
+          totalProducts: vsegoTovarov,
           feedCityName: _feedCityName ?? SelectedCityService().homeCityName,
           feedAllCities: _ignoreFeedCity,
       );
@@ -715,12 +724,13 @@ class ListingsBloc extends Bloc<ListingsEvent, ListingsState> {
        * «стеллаж» на площадке под тысячу позиций, а человек видел
        * тридцать и упирался в конец.
        */
-      final tovary = await ApiService.getCategoryProducts(
+      final tovaryPage = await ApiService.getCategoryProductsPage(
         search: _lastSearchQuery,
         page: nextPage,
         perPage: searchPageSize,
         token: token,
       );
+      final tovary = tovaryPage.items;
 
       // Пока ходили на сервер, человек мог начать новый поиск. Тогда наш
       // ответ относится к прошлому запросу, и подмешивать его нельзя.
@@ -758,7 +768,7 @@ class ListingsBloc extends Bloc<ListingsEvent, ListingsState> {
         // страница пришла, но вся состояла из уже показанного.
         // Товары кончаются не вместе с объявлениями, поэтому листаем,
         // пока есть хоть что-то из двух.
-        hasMore: (nextPage < lastPage || tovary.length >= searchPageSize) &&
+        hasMore: (nextPage < lastPage || nextPage < tovaryPage.lastPage) &&
             merged.length < searchLimit &&
             fresh.isNotEmpty,
         isLoadingMore: false,

@@ -97,6 +97,20 @@ class ListingsSearchResults extends ListingsState {
   final int total;
 
   /*
+   * СКОЛЬКО ИМЕННО ЧЕГО НАШЛОСЬ (14.12.2026).
+   *
+   * Экран показывает человеку строку «Найдено столько-то объявлений и
+   * столько-то товаров», и для неё одного общего числа мало.
+   *
+   * Зачем строка вообще. Анна 14.12.2026: выдача вроде большая, но
+   * понять, всё ли показано, нельзя никак. Теперь число видно сразу, и
+   * сверить его с тем, что долистывается, может кто угодно, без похода
+   * на сервер.
+   */
+  final int totalAdverts;
+  final int totalProducts;
+
+  /*
    * ГОРОД ЖИВЁТ И ВО ВРЕМЯ ПОИСКА (задача 105, 08.12.2026).
    *
    * Подпись «Сначала показываем ваш город» со «Сбросить» пропадала, как
@@ -117,6 +131,8 @@ class ListingsSearchResults extends ListingsState {
     this.hasMore = false,
     this.isLoadingMore = false,
     this.total = 0,
+    this.totalAdverts = 0,
+    this.totalProducts = 0,
     this.feedCityName,
     this.feedAllCities = false,
   });
@@ -127,6 +143,8 @@ class ListingsSearchResults extends ListingsState {
     bool? hasMore,
     bool? isLoadingMore,
     int? total,
+    int? totalAdverts,
+    int? totalProducts,
   }) {
     return ListingsSearchResults(
       searchResults: searchResults ?? this.searchResults,
@@ -137,6 +155,8 @@ class ListingsSearchResults extends ListingsState {
       hasMore: hasMore ?? this.hasMore,
       isLoadingMore: isLoadingMore ?? this.isLoadingMore,
       total: total ?? this.total,
+      totalAdverts: totalAdverts ?? this.totalAdverts,
+      totalProducts: totalProducts ?? this.totalProducts,
       feedCityName: feedCityName,
       feedAllCities: feedAllCities,
     );
