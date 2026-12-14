@@ -15,6 +15,16 @@ import 'package:lidle/pages/full_category_screen/map_screen.dart';
 import 'package:lidle/pages/full_category_screen/real_estate_listings_filter_screen.dart';
 import 'package:lidle/core/logger.dart';
 
+/*
+ * ВЫБОР КАТЕГОРИИ ДЛЯ ФИЛЬТРА (задача 109, 14.12.2026).
+ *
+ * Когда категорию выбирают для фильтра, экраны выбора открываются с этим
+ * именем маршрута. После выбора конечной категории мы закрываем подряд все
+ * помеченные экраны и человек оказывается снова на экране фильтров, где
+ * выбранная категория уже подставлена.
+ */
+const String marshrutVyboraKategorii = 'vybor-kategorii-dlya-filtra';
+
 /// ============================================================
 /// Универсальный экран для просмотра категорий и подкатегорий
 /// Заменяет все специальные экраны недвижимости
@@ -159,6 +169,20 @@ class _UniversalBrowseCategoryScreenState
 
   /// Определяет, какой экран списков открыть для данной категории
   void _navigateToListings(Category category) {
+    /*
+     * Категорию выбирают для фильтра (задача 109, 14.12.2026): ничего не
+     * открываем, отдаём выбор на экран фильтров и закрываем за собой экраны
+     * выбора. Большой фильтр человек откроет сам кнопкой «Применить».
+     */
+    if (widget.onCategorySelected != null) {
+      widget.onCategorySelected!(category.name, category.id);
+      Navigator.popUntil(
+        context,
+        (route) => route.settings.name != marshrutVyboraKategorii,
+      );
+      return;
+    }
+
     // 🎯 Если переход с filters_screen, используем RealEstateListingsFilterScreen
     if (widget.isFromFiltersScreen) {
       Navigator.push(
@@ -398,6 +422,11 @@ class _UniversalBrowseCategoryScreenState
                                   Navigator.push(
                                     context,
                                     MaterialPageRoute(
+                                      settings: widget.onCategorySelected != null
+                                          ? const RouteSettings(
+                                              name: marshrutVyboraKategorii,
+                                            )
+                                          : null,
                                       builder: (context) =>
                                           UniversalBrowseCategoryScreen(
                                             category: category,
@@ -406,6 +435,14 @@ class _UniversalBrowseCategoryScreenState
                                             level: widget.level + 1,
                                             // 🔍 Сохраняем текущую категорию для отслеживания уровня
                                             currentLevelCategory: category,
+                                            // Выбор категории продолжается и на
+                                            // вложенных уровнях (задача 109).
+                                            isFromFiltersScreen:
+                                                widget.isFromFiltersScreen,
+                                            preSelectedCity:
+                                                widget.preSelectedCity,
+                                            onCategorySelected:
+                                                widget.onCategorySelected,
                                           ),
                                     ),
                                   );

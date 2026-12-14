@@ -181,6 +181,13 @@ class _FullCategoryScreenState extends State<FullCategoryScreen>
                             Navigator.push(
                               context,
                               MaterialPageRoute(
+                                // Метка экранов выбора категории для фильтра
+                                // (задача 109, 14.12.2026).
+                                settings: widget.onCategorySelected != null
+                                    ? const RouteSettings(
+                                        name: marshrutVyboraKategorii,
+                                      )
+                                    : null,
                                 builder: (context) =>
                                     UniversalBrowseCategoryScreen(
                                       catalogId: catalog.id,

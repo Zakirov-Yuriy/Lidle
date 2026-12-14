@@ -4,6 +4,7 @@ import 'package:lidle/constants.dart';
 import 'package:lidle/hive_service.dart';
 import 'package:lidle/pages/full_category_screen/real_estate_full_subcategories_screen.dart';
 import 'package:lidle/pages/full_category_screen/full_category_screen.dart';
+import 'package:lidle/pages/full_category_screen/universal_browse_category_screen.dart';
 import 'package:lidle/pages/full_category_screen/real_estate_full_filters_screen.dart';
 import 'package:lidle/services/address_service.dart';
 import 'package:lidle/services/api_service.dart';
@@ -870,6 +871,12 @@ class _IntermediateFiltersScreenState extends State<IntermediateFiltersScreen> {
                 await Navigator.push(
                   context,
                   MaterialPageRoute(
+                    // Метка экранов выбора категории для фильтра: по ней
+                    // выбор закрывает за собой все свои экраны и человек
+                    // возвращается сюда (задача 109, 14.12.2026).
+                    settings: const RouteSettings(
+                      name: marshrutVyboraKategorii,
+                    ),
                     builder: (context) => FullCategoryScreen(
                       isFromFiltersScreen: true,
                       onCategorySelected: (categoryName, categoryId) {

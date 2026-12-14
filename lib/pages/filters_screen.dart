@@ -9,6 +9,7 @@ import 'package:lidle/models/catalog_model.dart' as catalog_models;
 import 'package:lidle/pages/full_category_screen/real_estate_listings_screen.dart';
 import 'package:lidle/widgets/dialogs/cities_filter_dialog.dart';
 import 'package:lidle/pages/full_category_screen/full_category_screen.dart';
+import 'package:lidle/pages/full_category_screen/universal_browse_category_screen.dart';
 import 'package:lidle/services/api_service.dart';
 import 'package:lidle/services/selected_city_service.dart';
 
@@ -441,6 +442,13 @@ class _FiltersScreenState extends State<FiltersScreen> {
                         Navigator.push(
                           context,
                           MaterialPageRoute(
+                            // Метка экранов выбора категории для фильтра: по
+                            // ней выбор закрывает за собой свои экраны и
+                            // человек возвращается сюда (задача 109,
+                            // 14.12.2026).
+                            settings: const RouteSettings(
+                              name: marshrutVyboraKategorii,
+                            ),
                             builder: (context) => FullCategoryScreen(
                               isFromFiltersScreen: true,
                               preSelectedCity: hasCity ? selectedCity : null,
