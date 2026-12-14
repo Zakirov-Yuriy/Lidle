@@ -316,74 +316,14 @@ class _SettingsScreenState extends State<SettingsScreen> {
                 const Divider(color: Colors.white24),
 
                 // ───── Settings list ─────
-                _settingsItem(
-                  SvgPicture.asset(
-                    'assets/profile_menu/settings/message-text-square-02.svg',
-                    color: Colors.white,
-                    width: 21,
-                    height: 21,
-                  ),
-                  'Настройка чатов',
-                  onTap: () => Navigator.pushNamed(context, '/chat_settings'),
-                ),
-                _settingsItem(
-                  SvgPicture.asset(
-                    'assets/profile_menu/settings/layout-alt-02.svg',
-                    color: Colors.white,
-                    width: 21,
-                    height: 21,
-                  ),
-                  'Конфиденциальность',
-                  onTap: () =>
-                      Navigator.pushNamed(context, '/privacy_settings'),
-                ),
-                _settingsItem(
-                  Image.asset(
-                    'assets/profile_menu/settings/crm-icon.png',
-                    color: Colors.white,
-                    width: 21,
-                    height: 21,
-                  ),
-                  'Автовыгрузка через CRM систему',
-                  onTap: () => Navigator.pushNamed(context, '/crm_feed'),
-                ),
-                // Подключение CRM компании (задача 88, 28.10.2026). Рядом с
-                // автовыгрузкой намеренно: это две половины одной истории,
-                // туда объявления, оттуда обращения по ним.
-                _settingsItem(
-                  const Icon(
-                    Icons.sync_alt,
-                    color: Colors.white,
-                    size: 21,
-                  ),
-                  'Подключение CRM',
-                  onTap: () => Navigator.pushNamed(context, '/crm_connections'),
-                ),
-                // Службы доставки (задача 53, 16.11.2026). Здесь же, в ряду
-                // подключений: компания вставляет свои ключи от СДЭК и
-                // других служб, договор у неё с ними напрямую.
-                _settingsItem(
-                  const Icon(
-                    Icons.local_shipping_outlined,
-                    color: Colors.white,
-                    size: 21,
-                  ),
-                  'Службы доставки',
-                  onTap: () =>
-                      Navigator.pushNamed(context, '/delivery_connections'),
-                ),
-                // Обмен с 1С (задача 54, 10.11.2026). Рядом с автовыгрузкой
-                // и подключением CRM: это третий способ связать свою систему
-                // с площадкой, и искать его человек будет здесь же.
-                _settingsItem(
-                  const Icon(
-                    Icons.storage,
-                    color: Colors.white,
-                    size: 21,
-                  ),
-                  'Обмен с 1С',
-                  onTap: () => Navigator.pushNamed(context, '/one_c'),
-                ),
+                /*
+                 * ПОРЯДОК ПУНКТОВ ЗАДАН ЗАКАЗЧИКОМ (задача 117, 14.12.2026).
+                 *
+                 * Сверху идёт то, с чего начинает компания: свои контакты, а
+                 * следом все подключения. Личные настройки приложения
+                 * (чаты, язык, уведомления) спущены вниз. Менять порядок
+                 * можно только по согласованию.
+                 */
                 _settingsItem(
                   SvgPicture.asset(
                     'assets/profile_menu/settings/image-user.svg',
@@ -405,6 +345,40 @@ class _SettingsScreenState extends State<SettingsScreen> {
                   onTap: () =>
                       Navigator.pushNamed(context, '/company_contact_data'),
                 ),
+                // Подключение CRM компании (задача 88, 28.10.2026). Рядом с
+                // автовыгрузкой намеренно: это две половины одной истории,
+                // туда объявления, оттуда обращения по ним.
+                _settingsItem(
+                  const Icon(
+                    Icons.sync_alt,
+                    color: Colors.white,
+                    size: 21,
+                  ),
+                  'Подключение CRM',
+                  onTap: () => Navigator.pushNamed(context, '/crm_connections'),
+                ),
+                _settingsItem(
+                  Image.asset(
+                    'assets/profile_menu/settings/crm-icon.png',
+                    color: Colors.white,
+                    width: 21,
+                    height: 21,
+                  ),
+                  'Автовыгрузка через CRM систему',
+                  onTap: () => Navigator.pushNamed(context, '/crm_feed'),
+                ),
+                // Обмен с 1С (задача 54, 10.11.2026). Рядом с автовыгрузкой
+                // и подключением CRM: это третий способ связать свою систему
+                // с площадкой, и искать его человек будет здесь же.
+                _settingsItem(
+                  const Icon(
+                    Icons.storage,
+                    color: Colors.white,
+                    size: 21,
+                  ),
+                  'Обмен с 1С',
+                  onTap: () => Navigator.pushNamed(context, '/one_c'),
+                ),
                 // Ключи для ИИ-агентов (задача 55, 27.10.2026). Иконка своя,
                 // из набора Material: отдельной картинки под ключ в ассетах
                 // нет, а заводить её ради одного пункта незачем.
@@ -416,6 +390,40 @@ class _SettingsScreenState extends State<SettingsScreen> {
                   ),
                   'Ключи для ИИ-агентов',
                   onTap: () => Navigator.pushNamed(context, '/agent_keys'),
+                ),
+                // Службы доставки (задача 53, 16.11.2026). Здесь же, в ряду
+                // подключений: компания вставляет свои ключи от СДЭК и
+                // других служб, договор у неё с ними напрямую.
+                _settingsItem(
+                  const Icon(
+                    Icons.local_shipping_outlined,
+                    color: Colors.white,
+                    size: 21,
+                  ),
+                  'Службы доставки',
+                  onTap: () =>
+                      Navigator.pushNamed(context, '/delivery_connections'),
+                ),
+                _settingsItem(
+                  SvgPicture.asset(
+                    'assets/profile_menu/settings/message-text-square-02.svg',
+                    color: Colors.white,
+                    width: 21,
+                    height: 21,
+                  ),
+                  'Настройка чатов',
+                  onTap: () => Navigator.pushNamed(context, '/chat_settings'),
+                ),
+                _settingsItem(
+                  SvgPicture.asset(
+                    'assets/profile_menu/settings/layout-alt-02.svg',
+                    color: Colors.white,
+                    width: 21,
+                    height: 21,
+                  ),
+                  'Конфиденциальность',
+                  onTap: () =>
+                      Navigator.pushNamed(context, '/privacy_settings'),
                 ),
                 _settingsItem(
                   SvgPicture.asset(
@@ -1176,7 +1184,9 @@ class _SettingsScreenState extends State<SettingsScreen> {
 
   Widget _settingsItem(Widget icon, String title, {VoidCallback? onTap, Widget? titleWidget}) {
     Widget item = Padding(
-      padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 10),
+      // Отступ между пунктами уменьшен вдвое, с 10 до 5 (задача 117,
+      // 14.12.2026): список был слишком разреженным.
+      padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 5),
       child: Row(
         children: [
           icon,

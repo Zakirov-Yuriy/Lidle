@@ -101,9 +101,11 @@ class _CrmFeedCatalogDialogState extends State<CrmFeedCatalogDialog> {
             ),
             const SizedBox(height: 6),
             const Text(
-              'Подключите CRM или XML файл',
+              'Подключите',
               style: TextStyle(color: Colors.white70, fontSize: 13),
             ),
+            const SizedBox(height: 8),
+            _knopkiPodklyucheniy(),
             const SizedBox(height: 12),
             const Text(
               'Категории, доступные для загрузки или просмотра.',
@@ -126,6 +128,58 @@ class _CrmFeedCatalogDialogState extends State<CrmFeedCatalogDialog> {
               ),
             ),
           ],
+        ),
+      ),
+    );
+  }
+
+  /*
+   * КНОПКИ ПОДКЛЮЧЕНИЙ (задача 117, 14.12.2026).
+   *
+   * Каждый способ подключения это своя кнопка, и каждая ведёт на свой экран
+   * настройки. Раньше здесь была просто строка текста, и человек не знал,
+   * где эти подключения заводятся.
+   *
+   * XML и Excel своего экрана не имеют: файл загружают на экране
+   * автовыгрузки, кнопкой «Загрузить файлом». Поэтому обе ведут туда.
+   */
+  Widget _knopkiPodklyucheniy() {
+    return Wrap(
+      spacing: 8,
+      runSpacing: 8,
+      children: [
+        _knopkaPodklyucheniya('CRM', '/crm_connections'),
+        _knopkaPodklyucheniya('1С', '/one_c'),
+        _knopkaPodklyucheniya('XML', '/crm_feed'),
+        _knopkaPodklyucheniya('Excel', '/crm_feed'),
+      ],
+    );
+  }
+
+  Widget _knopkaPodklyucheniya(String nazvanie, String marshrut) {
+    return GestureDetector(
+      onTap: () {
+        // Навигатор берём ДО закрытия окна: после pop этот контекст уже
+        // снят с дерева, и открыть по нему новый экран нельзя.
+        final navigator = Navigator.of(context);
+
+        navigator.pop();
+        navigator.pushNamed(marshrut);
+      },
+      child: Container(
+        padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 7),
+        decoration: BoxDecoration(
+          color: Colors.transparent,
+          borderRadius: BorderRadius.circular(10),
+          border: Border.all(color: activeIconColor, width: 1.5),
+        ),
+        child: Text(
+          nazvanie,
+          style: TextStyle(
+            color: activeIconColor,
+            fontSize: 13,
+            fontWeight: FontWeight.w600,
+          ),
         ),
       ),
     );

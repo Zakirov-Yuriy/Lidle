@@ -485,7 +485,8 @@ class _CategorySelectionScreenState extends State<CategorySelectionScreen> {
     );
   }
 
-  /// Кнопка "Автовыгрузка через CRM систему".
+  /// Кнопка "Автовыгрузка CRM, 1С, MCP" (название задано заказчиком,
+  /// задача 117, 14.12.2026).
   /// Внешний вид одинаковый; ширину задаёт родитель
   /// (в сетке — как ячейка, вне сетки — на всю ширину).
   Widget _buildCrmButton({double fontSize = 12}) {
@@ -503,7 +504,7 @@ class _CategorySelectionScreenState extends State<CategorySelectionScreen> {
           ),
         ),
         child: Text(
-          'Автовыгрузка через CRM систему',
+          'Автовыгрузка CRM, 1С, MCP',
           textAlign: TextAlign.center,
           style: TextStyle(
             fontSize: fontSize,
