@@ -95,10 +95,6 @@ class _HomePageState extends State<HomePage>
   void initState() {
     super.initState();
 
-    // Если эта строка появляется при возврате с объявления, значит экран
-    // пересоздаётся целиком, и прокрутку держать нечем (задача 116).
-    log.i('Главная: экран создан заново');
-
     WidgetsBinding.instance.addObserver(this);
     
     // Инициализируем ScrollController
@@ -200,13 +196,6 @@ class _HomePageState extends State<HomePage>
     // последняя, какую помнит блок.
     final savedFeed = _lentaPriUhode ?? bloc.lastFeedState;
 
-    log.i(
-      'Возврат на главную: своя лента ${_lentaPriUhode?.listings.length ?? 0},'
-      ' у блока ${bloc.lastFeedState?.listings.length ?? 0},'
-      ' сейчас на экране $dlinaSejchas,'
-      ' прокрутка была $_globalScrollPosition',
-    );
-
     if (savedFeed != null) {
       // Возвращаем, если на экране сейчас НЕ лента или она короче прежней.
       // Короче значит, что её кто-то подменил, пока человек смотрел
@@ -276,7 +265,6 @@ class _HomePageState extends State<HomePage>
     _vozvratProkrutki?.cancel();
 
     var popytok = 0;
-    var dobralis = false;
 
     void proverit() {
       popytok++;
@@ -294,11 +282,6 @@ class _HomePageState extends State<HomePage>
         _scrollController.jumpTo(kuda);
       }
 
-      if ((kuda - cel).abs() < 1 && !dobralis) {
-        dobralis = true;
-
-        log.i('Возврат прокрутки: встали на $cel с $popytok попытки');
-      }
     }
 
     /*
@@ -318,10 +301,6 @@ class _HomePageState extends State<HomePage>
       (t) {
         if (!mounted || popytok > 24) {
           t.cancel();
-
-          if (!dobralis) {
-            log.i('Возврат прокрутки: до $cel так и не добрались');
-          }
 
           return;
         }
@@ -346,8 +325,6 @@ class _HomePageState extends State<HomePage>
               sejchas.listings.length < svoya.listings.length;
 
           if (korotkaya) {
-            log.i('Ленту подменили, возвращаем свою: ${svoya.listings.length}');
-
             context.read<ListingsBloc>().emit(svoya);
           }
         }
@@ -378,11 +355,6 @@ class _HomePageState extends State<HomePage>
 
     if (sostoyanie is ListingsLoaded && sostoyanie.listings.isNotEmpty) {
       _lentaPriUhode = sostoyanie;
-
-      log.i(
-        'Уходим с главной: запомнили ${sostoyanie.listings.length}'
-        ' объявлений и прокрутку $_globalScrollPosition',
-      );
     }
   }
 
@@ -1418,13 +1390,26 @@ class _HomePageState extends State<HomePage>
       );
     }
 
+    /*
+     * ЧУЖОЕ СОСТОЯНИЕ ЛЕНТУ НЕ СТИРАЕТ (задача 116, 14.12.2026).
+     *
+     * Карточка объявления работает на ЭТОМ ЖЕ блоке: открываясь, она шлёт
+     * `LoadAdvertEvent`, и блок переходит сначала в «загружаю», потом в
+     * «объявление загружено». Главная в этот момент оставалась без
+     * объявлений, список схлопывался, и прокрутка падала в начало ещё до
+     * того, как человек нажал «назад».
+     *
+     * Поэтому при чужом состоянии показываем свою последнюю ленту. Она
+     * всё равно под карточкой не видна, зато список не разбирается и не
+     * собирается заново.
+     */
     final listings = (state is ListingsLoaded)
         ? state.listings
         : (state is ListingsSearchResults)
         ? state.searchResults
         : (state is ListingsFiltered)
         ? state.filteredListings
-        : <Listing>[];
+        : (_lentaPriUhode?.listings ?? <Listing>[]);
 
     // Поисковое состояние отдельной переменной: внутри вложенных замыканий
     // ниже на сужение типа по `state is ...` полагаться не стоит.

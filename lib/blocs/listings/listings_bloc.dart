@@ -153,20 +153,6 @@ class ListingsBloc extends Bloc<ListingsEvent, ListingsState> {
    * города и восстановление после неудачи. Расставлять запоминание по
    * каждому значит однажды его забыть.
    */
-  /*
-   * Кто попросил (задача 116, 14.12.2026).
-   *
-   * Лента после возврата с объявления становилась короче, и было не
-   * понять, кто её пересобирает. Теперь каждое событие подписывается в
-   * журнал, и виновник виден по строке перед «Лента укоротилась».
-   */
-  @override
-  void onEvent(ListingsEvent event) {
-    super.onEvent(event);
-
-    log.i('Лента, событие: ${event.runtimeType}');
-  }
-
   @override
   void onChange(Change<ListingsState> change) {
     super.onChange(change);
@@ -174,16 +160,6 @@ class ListingsBloc extends Bloc<ListingsEvent, ListingsState> {
     final next = change.nextState;
 
     if (next is ListingsLoaded && next.listings.isNotEmpty) {
-      final bylo = _lastFeedState?.listings.length ?? 0;
-
-      // Лента вдруг стала заметно короче: значит её кто-то пересобрал. Для
-      // прокрутки это больно, поэтому оставляем след в журнале (задача 116).
-      if (bylo > 0 && next.listings.length < bylo - 5) {
-        log.i(
-          'Лента укоротилась: было $bylo, стало ${next.listings.length}',
-        );
-      }
-
       _lastFeedState = next;
     }
   }
