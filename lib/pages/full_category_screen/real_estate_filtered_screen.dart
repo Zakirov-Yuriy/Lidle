@@ -149,6 +149,13 @@ class _RealEstateFilteredScreen extends State<RealEstateFilteredScreen> {
       log.d('🔄 [API] Запрашиваем объявления для categoryId=${widget.categoryId}');
       log.d('🔄 [API] Структурированные фильтры для API: $structuredFilters');
       
+      // Временная строка для разбора задачи 109: что именно уходит в запрос.
+      log.i(
+        'Выдача по фильтрам: категория ${widget.categoryId},'
+        ' цена от ${widget.priceMin} до ${widget.priceMax},'
+        ' фильтры $structuredFilters, место $placeQuery',
+      );
+
       final response = await ApiService.getAdverts(
         categoryId: widget.categoryId,  // ← ИСПРАВЛЕНО: используем categoryId
         filters: structuredFilters.isNotEmpty ? structuredFilters : null,  // ← ДОБАВЛЕНО: передаём фильтры серверу
