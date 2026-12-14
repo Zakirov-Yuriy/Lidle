@@ -59,6 +59,21 @@ class RealEstateFilteredScreen extends StatefulWidget {
   final int? priceMin;
   final int? priceMax;
 
+  /*
+   * КАТАЛОГ, КОГДА КОНКРЕТНАЯ КАТЕГОРИЯ НЕ ВЫБРАНА (14.12.2026, задача 109).
+   *
+   * «Недвижимость» это КАТАЛОГ, а не категория: внутри него лежат
+   * Квартиры, Дома, Гаражи и прочее. Пока человек не выбрал одну из них,
+   * спрашивать надо каталогом.
+   *
+   * Было так: в `category_id` уходил номер каталога, 44. Категория с таким
+   * номером в базе есть, но это «Продажа домов за рубежом» из другого
+   * каталога, и она пустая. Человек ставил цену от 900 до пяти миллионов
+   * и получал пустой экран, думая, что сломан отбор по цене. Поймала Анна
+   * 14.12.2026.
+   */
+  final int? catalogId;
+
   const RealEstateFilteredScreen({
     super.key,
     required this.selectedCategory,
@@ -68,6 +83,7 @@ class RealEstateFilteredScreen extends StatefulWidget {
     this.bookingTo,
     this.priceMin,
     this.priceMax,
+    this.catalogId,
   });
 
   @override
@@ -152,12 +168,16 @@ class _RealEstateFilteredScreen extends State<RealEstateFilteredScreen> {
       // Временная строка для разбора задачи 109: что именно уходит в запрос.
       log.i(
         'Выдача по фильтрам: категория ${widget.categoryId},'
+        ' каталог ${widget.catalogId},'
         ' цена от ${widget.priceMin} до ${widget.priceMax},'
         ' фильтры $structuredFilters, место $placeQuery',
       );
 
       final response = await ApiService.getAdverts(
-        categoryId: widget.categoryId,  // ← ИСПРАВЛЕНО: используем categoryId
+        // Категорию спрашиваем только когда она выбрана, иначе каталог:
+        // сервер сам развернёт его в конечные категории.
+        categoryId: widget.catalogId != null ? null : widget.categoryId,
+        catalogId: widget.catalogId,
         filters: structuredFilters.isNotEmpty ? structuredFilters : null,  // ← ДОБАВЛЕНО: передаём фильтры серверу
         place: placeQuery.isNotEmpty ? placeQuery : null,
         token: token,

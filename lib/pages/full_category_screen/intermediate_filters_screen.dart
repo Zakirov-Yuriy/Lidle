@@ -495,6 +495,22 @@ class _IntermediateFiltersScreenState extends State<IntermediateFiltersScreen> {
     );
   }
 
+  /// Выбрал ли человек настоящую подкатегорию (задача 109).
+  ///
+  /// Запасной номер 1 и номер, равный номеру каталога, настоящей категорией
+  /// не считаются: это ровно те случаи, когда выдача оказывалась пустой.
+  bool _podkategoriyaVybrana() {
+    if (widget.categoryId != null) return true;
+
+    if (selectedSubcategoryId <= 1) return false;
+
+    if (widget.catalogId != null && selectedSubcategoryId == widget.catalogId) {
+      return false;
+    }
+
+    return true;
+  }
+
   /// Число из поля цены: пустое поле значит «без ограничения».
   int? _cenaIzPolya(TextEditingController pole) {
     final tolkoTsifry = pole.text.replaceAll(RegExp(r'[^0-9]'), '');
@@ -633,9 +649,21 @@ class _IntermediateFiltersScreenState extends State<IntermediateFiltersScreen> {
             // Переход на экран фильтра с подтянутыми данными из промежуточного фильтра
             final selectedCityName = selectedCity.isNotEmpty ? selectedCity.first : null;
             
-            // 🎯 ВАЛИДАЦИЯ: Если пришли с основной категорией (catalogId), проверяем что выбрана подкатегория
-            if (widget.categoryId == null && widget.catalogId != null && selectedSubcategoryId == 1) {
-              log.w('⚠️  VALIDATION FAILED: пользователь не выбрал подкатегорию');
+            /*
+             * ПОДКАТЕГОРИЮ БОЛЬШЕ НЕ ТРЕБУЕМ (задача 109, 14.12.2026).
+             *
+             * Раньше без неё экран не пускал дальше. Теперь не нужно: если
+             * человек её не выбрал, мы спрашиваем сервер КАТАЛОГОМ, и он
+             * сам развернёт его в конечные категории. Искать по всей
+             * недвижимости сразу это нормальное желание.
+             *
+             * Если каталога нет вовсе и категория не выбрана, спрашивать
+             * нечем, вот тогда и просим выбрать.
+             */
+            if (widget.categoryId == null
+                && widget.catalogId == null
+                && selectedSubcategoryId <= 1) {
+              log.w('Не выбрана категория и нет каталога, спрашивать нечем');
               setState(() {
                 showCategoryError = true;
               });
@@ -661,7 +689,22 @@ class _IntermediateFiltersScreenState extends State<IntermediateFiltersScreen> {
                       selectedSubcategory ??
                       widget.displayTitle ??
                       'Недвижимость',
-                  categoryId: selectedSubcategoryId,
+                  /*
+                   * КАТЕГОРИЯ ИЛИ КАТАЛОГ (задача 109, 14.12.2026).
+                   *
+                   * Пока человек не выбрал подкатегорию, здесь лежит
+                   * запасной номер, а не настоящая категория. Раньше он
+                   * уходил на сервер как `category_id`, и выдача была
+                   * пустой: номер каталога «Недвижимость» совпал с номером
+                   * чужой пустой категории «Продажа домов за рубежом».
+                   *
+                   * Теперь в таком случае отдаём КАТАЛОГ, а сервер сам
+                   * развернёт его в конечные категории.
+                   */
+                  categoryId: _podkategoriyaVybrana()
+                      ? selectedSubcategoryId
+                      : (widget.categoryId ?? 1),
+                  catalogId: _podkategoriyaVybrana() ? null : widget.catalogId,
                   selectedCity: selectedCityName,
                   selectedDateSort: selectedDateSort.isNotEmpty ? selectedDateSort : null,
                   selectedPriceSort: selectedPriceSort.isNotEmpty ? selectedPriceSort : null,

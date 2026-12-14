@@ -35,6 +35,11 @@ class RealEstateFullFiltersScreen extends StatefulWidget {
   final int? priceMin;
   final int? priceMax;
 
+  /// Каталог, когда конкретная категория не выбрана (задача 109).
+  /// «Недвижимость» это каталог, а не категория, см. пояснение в
+  /// `real_estate_filtered_screen.dart`.
+  final int? catalogId;
+
   const RealEstateFullFiltersScreen({
     super.key,
     required this.selectedCategory,
@@ -46,6 +51,7 @@ class RealEstateFullFiltersScreen extends StatefulWidget {
     this.catalogName, // 🎯 По умолчанию null, будет использовано значение из параметра
     this.priceMin,
     this.priceMax,
+    this.catalogId,
   });
 
   @override
@@ -2336,6 +2342,7 @@ class _RealEstateFullFiltersScreenState
                       // Цена от и до (задача 109).
                       priceMin: _cenaIzPolya(priceMin),
                       priceMax: _cenaIzPolya(priceMax),
+                      catalogId: widget.catalogId,
                     ),
                   ),
                 );
