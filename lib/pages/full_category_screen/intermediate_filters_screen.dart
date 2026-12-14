@@ -3,6 +3,7 @@ import 'package:flutter/services.dart';
 import 'package:lidle/constants.dart';
 import 'package:lidle/hive_service.dart';
 import 'package:lidle/pages/full_category_screen/real_estate_full_subcategories_screen.dart';
+import 'package:lidle/pages/full_category_screen/full_category_screen.dart';
 import 'package:lidle/pages/full_category_screen/real_estate_full_filters_screen.dart';
 import 'package:lidle/services/address_service.dart';
 import 'package:lidle/services/api_service.dart';
@@ -851,6 +852,42 @@ class _IntermediateFiltersScreenState extends State<IntermediateFiltersScreen> {
               // Если пришли с конкретной категории (widget.categoryId != null) и 
               // знаем из какого каталога она (widget.catalogId), используем его
               // Если пришли с основной категории (catalogId известен), используем его
+              /*
+               * ВЫБОР КАТЕГОРИИ, КОГДА РАЗДЕЛ НЕИЗВЕСТЕН (задача 109,
+               * 14.12.2026).
+               *
+               * Этот экран показывает подкатегории ОДНОГО каталога. Если
+               * человек пришёл с главной, задав только цену, каталога нет
+               * вовсе, и сюда подставлялась единица: открывался чужой
+               * каталог, а на экране было «Категории не найдены».
+               *
+               * Поэтому без каталога открываем обычный выбор категории, тот
+               * же, что на экране фильтров с главной: он начинает с каталогов
+               * и ведёт до конечной категории. Переходы экрана при этом те же:
+               * кнопка «Выбрать» как открывала выбор, так и открывает.
+               */
+              if (widget.catalogId == null && widget.categoryId == null) {
+                await Navigator.push(
+                  context,
+                  MaterialPageRoute(
+                    builder: (context) => FullCategoryScreen(
+                      isFromFiltersScreen: true,
+                      onCategorySelected: (categoryName, categoryId) {
+                        setState(() {
+                          selectedSubcategory = categoryName;
+                          selectedSubcategoryId = categoryId;
+                          showCategoryError = false;
+                        });
+                      },
+                    ),
+                  ),
+                );
+
+                _isNavigating = false;
+
+                return;
+              }
+
               final catalogIdForDialog = widget.catalogId ?? 1;
               
               log.d('📢 Opening category selection dialog for catalogId=$catalogIdForDialog');
