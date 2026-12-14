@@ -167,6 +167,20 @@ class _RealEstateListingsScreenState extends State<RealEstateListingsScreen> {
   /// Ждём, пока человек допечатает, и только потом идём на сервер.
   Timer? _searchDebounce;
 
+  /*
+   * НОМЕР ЗАПРОСА (14.12.2026).
+   *
+   * Запросы уходят вперёд и возвращаются не в том порядке. Человек листал
+   * выдачу по слову «дом», успел стереть слово, мы начали собирать выдачу
+   * заново, и тут прилетел ответ догрузки по прежнему слову и подмешал
+   * свои карточки в новый список. На экране оказывались вперемешку
+   * квартиры, машина и суши. Поймала Анна 14.12.2026.
+   *
+   * Поэтому каждый запрос получает номер, и ответ принимается, только
+   * если за время похода на сервер его никто не обогнал.
+   */
+  int _nomerZaprosa = 0;
+
   late final ScrollController _scrollController;
 
   @override
@@ -443,6 +457,8 @@ class _RealEstateListingsScreenState extends State<RealEstateListingsScreen> {
     bool isNextPage = false,
     bool forceRefresh = false,
   }) async {
+    final moy = ++_nomerZaprosa;
+
     try {
       if (!isNextPage) {
         log.d('\n🔵 ═══════════════════════════════════════');
@@ -748,6 +764,14 @@ class _RealEstateListingsScreenState extends State<RealEstateListingsScreen> {
       }
       log.d('✅ ═══════════════════════════════════════════════════════════════\n');
 
+      // Нас обогнал запрос посвежее: этот ответ относится к прежнему
+      // слову или прежнему отбору, и подмешивать его нельзя.
+      if (moy != _nomerZaprosa) {
+        log.d('Ответ устарел, выбрасываем: запрос $moy, текущий $_nomerZaprosa');
+
+        return;
+      }
+
       setState(() {
         if (isNextPage) {
           _listings.addAll(fullListings);
@@ -763,6 +787,9 @@ class _RealEstateListingsScreenState extends State<RealEstateListingsScreen> {
       });
     } catch (e) {
       log.d('❌ Error loading listings: $e');
+
+      if (moy != _nomerZaprosa) return;
+
       setState(() {
         _errorMessage = e.toString();
         _isLoading = false;
@@ -985,9 +1012,8 @@ class _RealEstateListingsScreenState extends State<RealEstateListingsScreen> {
   void _performSearch(String query) {
     final slovo = query.trim();
 
-    setState(() {
-      _currentSearchQuery = slovo;
-    });
+    // Без setState: пока человек печатает, экран не трогаем вовсе.
+    _currentSearchQuery = slovo;
 
     _searchDebounce?.cancel();
 
@@ -1360,27 +1386,41 @@ class _RealEstateListingsScreenState extends State<RealEstateListingsScreen> {
                 color: const Color(0xFF1A2536),
                 borderRadius: BorderRadius.circular(5),
               ),
-              child: TextField(
-                controller: _searchController,
-                style: const TextStyle(color: Colors.white),
-                decoration: InputDecoration(
-                  border: InputBorder.none,
-                  hintText: "Поиск",
-                  hintStyle: const TextStyle(color: Colors.white54),
-                  suffixIcon: _searchController.text.isNotEmpty
-                      ? GestureDetector(
-                          onTap: () {
-                            _searchController.clear();
-                            _performSearch('');
-                          },
-                          child: const Icon(Icons.close, color: Colors.white54, size: 20),
-                        )
-                      : null,
+              /*
+               * ПОЛЕ ПОИСКА НЕ ПЕРЕСТРАИВАЕМ НА КАЖДУЮ БУКВУ (14.12.2026).
+               *
+               * Было так: `onChanged` вызывал `setState` ради крестика
+               * справа, и весь экран перерисовывался прямо посреди набора.
+               * Андроидная клавиатура в этот момент досылала набранное
+               * заново, и в строке получалось «квартираквартира», а
+               * сервер честно искал эту бессмыслицу. Поймала Анна
+               * 14.12.2026.
+               *
+               * Теперь на ввод никто не перестраивается: крестик следит за
+               * полем сам, через `ValueListenableBuilder`, и меняется
+               * только он один.
+               */
+              child: ValueListenableBuilder<TextEditingValue>(
+                valueListenable: _searchController,
+                builder: (context, value, _) => TextField(
+                  controller: _searchController,
+                  style: const TextStyle(color: Colors.white),
+                  decoration: InputDecoration(
+                    border: InputBorder.none,
+                    hintText: "Поиск",
+                    hintStyle: const TextStyle(color: Colors.white54),
+                    suffixIcon: value.text.isNotEmpty
+                        ? GestureDetector(
+                            onTap: () {
+                              _searchController.clear();
+                              _performSearch('');
+                            },
+                            child: const Icon(Icons.close, color: Colors.white54, size: 20),
+                          )
+                        : null,
+                  ),
+                  onChanged: _performSearch,
                 ),
-                onChanged: (query) {
-                  setState(() {});
-                  _performSearch(query);
-                },
               ),
             ),
           ),
