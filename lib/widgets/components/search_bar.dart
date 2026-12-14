@@ -2,6 +2,8 @@
 //  "Панель поиска"
 // ============================================================
 
+import 'dart:async';
+
 import 'package:flutter/material.dart';
 import 'package:flutter_svg/flutter_svg.dart';
 import 'package:lidle/constants.dart';
@@ -29,8 +31,43 @@ class SearchBarWidget extends StatefulWidget {
 class _SearchBarWidgetState extends State<SearchBarWidget> {
   final TextEditingController _searchController = TextEditingController();
 
+  /*
+   * ЖДЁМ, ПОКА ЧЕЛОВЕК ДОПЕЧАТАЕТ (14.12.2026).
+   *
+   * Было так: каждая буква тут же уходила в поиск, а поиск это три
+   * запроса на сервер (объявления, товары, компании) и пересборка всего
+   * списка. На слове «мариуполь» получалось девять таких заходов подряд.
+   *
+   * Приложение не успевало отвечать клавиатуре, та через две с половиной
+   * секунды считала ввод потерянным и досылала набранное заново. В строке
+   * оказывалось «мариупольмариуполь», и сервер честно искал эту
+   * бессмыслицу. В логе это видно по строкам «Timeout waiting for IME».
+   * Поймала Анна 14.12.2026.
+   *
+   * Теперь ждём 400 миллисекунд тишины и только тогда ищем. Очистку поля
+   * пропускаем сразу: человек стёр слово и ждёт свою ленту обратно.
+   */
+  Timer? _pauza;
+
+  void _vvod(String query) {
+    _pauza?.cancel();
+
+    if (query.trim().isEmpty) {
+      widget.onSearchChanged?.call(query);
+
+      return;
+    }
+
+    _pauza = Timer(const Duration(milliseconds: 400), () {
+      if (!mounted) return;
+
+      widget.onSearchChanged?.call(query);
+    });
+  }
+
   @override
   void dispose() {
+    _pauza?.cancel();
     _searchController.dispose();
     super.dispose();
   }
@@ -83,7 +120,7 @@ class _SearchBarWidgetState extends State<SearchBarWidget> {
                         border: InputBorder.none,
                         contentPadding: EdgeInsets.zero,
                       ),
-                      onChanged: widget.onSearchChanged,
+                      onChanged: _vvod,
                     ),
                   ),
                   const SizedBox(width: 8),
