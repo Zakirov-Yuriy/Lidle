@@ -45,6 +45,9 @@ import 'package:lidle/pages/products/my_orders_screen.dart';
 import 'package:lidle/pages/products/order_details_screen.dart';
 import 'package:lidle/pages/profile_dashboard/offers/price_offers_empty_page.dart';
 import 'package:lidle/pages/profile_dashboard/responses/responses_empty_page.dart';
+import 'package:lidle/pages/profile_dashboard/reviews/reviews_empty_page.dart';
+import 'package:lidle/pages/profile_dashboard/my_listings/my_listings_screen.dart';
+import 'package:lidle/pages/products/product_reviews_screen.dart';
 import 'package:lidle/services/api/chat_api.dart';
 import 'package:lidle/services/orders_service.dart';
 import 'package:lidle/services/token_service.dart';
@@ -174,6 +177,55 @@ class PushRouter {
 
       case 'booking':
         _openBooking(_int(data['booking_id']), event);
+
+        return;
+
+      /*
+       * ОТЗЫВЫ (задача 107, 15.12.2026).
+       *
+       * Новый отзыв приходит продавцу: открываем отзывы САМОГО ТОВАРА, там
+       * он его и прочитает, и ответит. Номер товара в уведомлении есть.
+       *
+       * Нет номера — открываем раздел отзывов кабинета: пусть лучше человек
+       * окажется там, чем нигде.
+       */
+      case 'review':
+        final productId = _int(data['product_id']);
+
+        if (productId == null) {
+          _push(const ReviewsEmptyPage());
+
+          return;
+        }
+
+        _push(ProductReviewsScreen(productId: productId));
+
+        return;
+
+      // Ответ на мой отзыв: туда же, в отзывы товара, где этот ответ и
+      // виден под отзывом.
+      case 'review_answer':
+        final productId = _int(data['product_id']);
+
+        if (productId == null) {
+          _push(const ReviewsEmptyPage());
+
+          return;
+        }
+
+        _push(ProductReviewsScreen(productId: productId));
+
+        return;
+
+      /*
+       * ЕЖЕДНЕВНАЯ СТАТИСТИКА (задача 107, 15.12.2026).
+       *
+       * Чисел в уведомлении нет сознательно, человек идёт смотреть их на
+       * экран. Ведём в «Мои объявления»: там у каждого объявления свои
+       * показатели, и оттуда же открывается подробная статистика.
+       */
+      case 'daily_stats':
+        _push(const MyListingsScreen());
 
         return;
 
