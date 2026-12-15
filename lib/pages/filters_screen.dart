@@ -649,13 +649,20 @@ class _FiltersScreenState extends State<FiltersScreen> {
         ),
       ),
 
-      // Кнопка "Показать" на низу
+      /*
+       * Кнопка «Показать» внизу.
+       *
+       * Отступ от низа тот же, что у кнопки «Применить» на экране фильтров
+       * выдачи (15.12.2026, просьба заказчика): десять точек плюс системный
+       * отступ под полосу жестов. Было сорок три, и кнопка висела заметно
+       * выше, чем на соседнем экране.
+       */
       bottomNavigationBar: Padding(
         padding: EdgeInsets.fromLTRB(
           25,
           0,
           25,
-          43 + MediaQuery.of(context).padding.bottom,
+          10 + MediaQuery.of(context).padding.bottom,
         ),
         child: SizedBox(
           height: 52,
