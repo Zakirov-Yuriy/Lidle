@@ -66,6 +66,10 @@ class _ProductDetailsScreenState extends State<ProductDetailsScreen> {
    * номер живёт в состоянии, а не берётся из widget.
    */
   late int _otkrytyiId = widget.productId;
+
+  /// Идёт переключение на соседний товар кластера. Экран при этом не
+  /// гасим, признак нужен только чтобы не ловить двойные нажатия.
+  bool _peregruzhaem = false;
   bool _isLoading = true;
   bool _isAdding = false;
 
@@ -483,7 +487,7 @@ class _ProductDetailsScreenState extends State<ProductDetailsScreen> {
         // (15.12.2026). Подробности в _lentaKlastera.
         _lentaKlastera(product),
 
-        const SizedBox(height: 8),
+        const SizedBox(height: 4),
         Text(
           // Цена ВЫБРАННОГО варианта: у 46-го и 54-го она бывает разной, и
           // показывать цену модели значит соврать о том, сколько человек
@@ -499,14 +503,14 @@ class _ProductDetailsScreenState extends State<ProductDetailsScreen> {
         // Отступы ниже поджаты по просьбе заказчика (15.12.2026): карточка
         // была слишком разреженной, цена, название, цвет и размер стояли
         // далеко друг от друга.
-        const SizedBox(height: 4),
+        const SizedBox(height: 2),
         Text(
           product.name,
           style: const TextStyle(color: Colors.white, fontSize: 17),
         ),
 
         if (product.hasVariants) ...[
-          const SizedBox(height: 8),
+          const SizedBox(height: 4),
           _buildVariants(product),
         ],
 
@@ -2152,48 +2156,69 @@ class _ProductDetailsScreenState extends State<ProductDetailsScreen> {
 
     if (tovary.length < 2) return const SizedBox.shrink();
 
+    /*
+     * ДО ПЯТИ ШТУК СТОЯТ В РЯД, ДАЛЬШЕ КАРУСЕЛЬ (15.12.2026).
+     *
+     * Пока товаров немного, ряд раздвигается на всю ширину: крайние по
+     * краям экрана, остальные поровну между ними. Прижатые влево квадратики
+     * на широком экране выглядели брошенными.
+     *
+     * Шесть и больше в строку не влезают, и тогда это обычная прокрутка:
+     * человек листает, как на витрине.
+     */
+    final vRyad = tovary.length <= 5;
+
     return Padding(
-      padding: const EdgeInsets.only(top: 10),
+      padding: const EdgeInsets.only(top: 6),
       child: SizedBox(
         height: 64,
-        child: ListView.separated(
-          scrollDirection: Axis.horizontal,
-          itemCount: tovary.length,
-          separatorBuilder: (_, __) => const SizedBox(width: 8),
-          itemBuilder: (context, index) {
-            final tovar = tovary[index];
-            final tekushchiy = tovar.id == _otkrytyiId;
-
-            return GestureDetector(
-              onTap: tekushchiy ? null : () => _otkrytTovarKlastera(tovar.id),
-              child: Container(
-                width: 64,
-                height: 64,
-                decoration: BoxDecoration(
-                  color: const Color(0xFF243241),
-                  borderRadius: BorderRadius.circular(8),
-                  border: Border.all(
-                    color: tekushchiy ? activeIconColor : Colors.white12,
-                    width: tekushchiy ? 2 : 1,
-                  ),
-                ),
-                clipBehavior: Clip.antiAlias,
-                child: tovar.image == null
-                    ? const Icon(Icons.image_outlined,
-                        color: Colors.white24, size: 22)
-                    : Image.network(
-                        tovar.image!,
-                        fit: BoxFit.cover,
-                        errorBuilder: (_, __, ___) => const Icon(
-                          Icons.image_outlined,
-                          color: Colors.white24,
-                          size: 22,
-                        ),
-                      ),
+        child: vRyad
+            ? Row(
+                mainAxisAlignment: MainAxisAlignment.spaceBetween,
+                children: tovary.map(_plitkaKlastera).toList(),
+              )
+            : ListView.separated(
+                scrollDirection: Axis.horizontal,
+                itemCount: tovary.length,
+                separatorBuilder: (_, __) => const SizedBox(width: 8),
+                itemBuilder: (context, index) =>
+                    _plitkaKlastera(tovary[index]),
               ),
-            );
-          },
+      ),
+    );
+  }
+
+  /// Одна плитка ленты: фотография товара, у открытого рамка.
+  Widget _plitkaKlastera(ClusterProduct tovar) {
+    final tekushchiy = tovar.id == _otkrytyiId;
+
+    return GestureDetector(
+      onTap: tekushchiy || _peregruzhaem
+          ? null
+          : () => _otkrytTovarKlastera(tovar.id),
+      child: Container(
+        width: 64,
+        height: 64,
+        decoration: BoxDecoration(
+          color: const Color(0xFF243241),
+          borderRadius: BorderRadius.circular(8),
+          border: Border.all(
+            color: tekushchiy ? activeIconColor : Colors.white12,
+            width: tekushchiy ? 2 : 1,
+          ),
         ),
+        clipBehavior: Clip.antiAlias,
+        child: tovar.image == null
+            ? const Icon(Icons.image_outlined, color: Colors.white24, size: 22)
+            : Image.network(
+                tovar.image!,
+                fit: BoxFit.cover,
+                errorBuilder: (_, __, ___) => const Icon(
+                  Icons.image_outlined,
+                  color: Colors.white24,
+                  size: 22,
+                ),
+              ),
       ),
     );
   }
@@ -2204,18 +2229,51 @@ class _ProductDetailsScreenState extends State<ProductDetailsScreen> {
   /// её содержимое перечитывается по выбранному товару. Поэтому сбрасываем
   /// и выбранный вариант, и поправку избранного: они были про прошлый товар.
   Future<void> _otkrytTovarKlastera(int id) async {
+    /*
+     * ПЕРЕКЛЮЧАЕМ БЕЗ МИГАНИЯ (15.12.2026, просьба заказчика).
+     *
+     * Так было: карточка обнулялась и показывала крутилку на весь экран,
+     * то есть человек на секунду терял всё, что видел. Теперь прежний товар
+     * остаётся на экране, пока грузится новый, и в нужный момент данные
+     * просто подменяются. Рамка в ленте переезжает сразу, чтобы нажатие
+     * чувствовалось.
+     */
     setState(() {
       _otkrytyiId = id;
-      _isLoading = true;
-      _product = null;
-      _variantId = null;
-      _favoritesDelta = 0;
-      _responded = false;
+      _peregruzhaem = true;
     });
 
-    await _load();
+    final product = await ProductsService.details(id);
 
     if (!mounted) return;
+
+    // Человек успел нажать на соседний товар: этот ответ уже не нужен,
+    // иначе на экране окажется не то, что он выбрал последним.
+    if (_otkrytyiId != id) return;
+
+    setState(() {
+      _peregruzhaem = false;
+      _favoritesDelta = 0;
+      _responded = false;
+
+      if (product == null) return;
+
+      _product = product;
+      _variantId = null;
+
+      // Как и при обычном открытии: сразу выбираем первый доступный
+      // вариант, иначе цена показывается «от», а кнопка гаснет.
+      final variants = product.variants;
+
+      if (variants.isNotEmpty) {
+        final first = variants.firstWhere(
+          (variant) => variant.isAvailable && variant.inStock,
+          orElse: () => variants.first,
+        );
+
+        _variantId = first.id;
+      }
+    });
 
     // Переход по товару считается так же, как при обычном открытии карточки.
     ApiService.saveProductClick(id, token: TokenService.currentToken);
@@ -2284,7 +2342,7 @@ class _ProductDetailsScreenState extends State<ProductDetailsScreen> {
         ],
 
         if (sizes.isNotEmpty) ...[
-          const SizedBox(height: 8),
+          const SizedBox(height: 4),
           Text(
             _variant?.dimensionName == null
                 ? 'Размер'
