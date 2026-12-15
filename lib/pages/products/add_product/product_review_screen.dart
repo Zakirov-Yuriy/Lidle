@@ -375,22 +375,22 @@ class _ProductReviewScreenState extends State<ProductReviewScreen> {
 
   /// «Добавить товар»: сразу к заведению позиции.
   ///
-  /// Позиция всегда лежит в группе, поэтому группу надо знать. Одна — берём
-  /// молча, несколько — спрашиваем, ни одной — отправляем заводить.
+  /// Группа, она же кластер, НЕОБЯЗАТЕЛЬНА (15.12.2026, решение заказчика):
+  /// человек с одним товаром обходится без неё, а разложить позиции по
+  /// кластерам можно потом. Одна группа — берём молча, несколько —
+  /// спрашиваем, ни одной — заводим позицию прямо в витрину.
   Future<void> _addPosition() async {
     final groups = _publication.groups;
 
-    if (groups.isEmpty) {
-      _say('Сначала добавьте группу: позиция кладётся в неё.');
+    final group = groups.isEmpty
+        ? null
+        : (groups.length == 1 ? groups.first : await _chooseGroup());
 
-      await _openGroups();
+    if (!mounted) return;
 
-      return;
-    }
-
-    final group = groups.length == 1 ? groups.first : await _chooseGroup();
-
-    if (group == null || !mounted) return;
+    // Человек открыл выбор группы и закрыл его: это отказ, а не «без
+    // группы». Заводить позицию в таком случае не надо.
+    if (groups.length > 1 && group == null) return;
 
     await Navigator.push<bool>(
       context,
@@ -398,7 +398,9 @@ class _ProductReviewScreenState extends State<ProductReviewScreen> {
         builder: (_) => ProductPositionScreen(
           publication: _publication,
           group: group,
-          nextPosition: group.productsCount + 1,
+          nextPosition: group == null
+              ? _publication.ungrouped.length + 1
+              : group.productsCount + 1,
         ),
       ),
     );
@@ -1603,20 +1605,108 @@ class _ProductReviewScreenState extends State<ProductReviewScreen> {
   }
 
   /// Заведённые группы с позициями.
+  /// Строка позиции, лежащей в витрине без кластера.
+  Widget _strokaBezKlastera(ProductPosition position) {
+    return Padding(
+      padding: const EdgeInsets.only(top: 10),
+      child: Row(
+        children: [
+          if (_swatch(position) != null) ...[
+            Container(
+              width: 16,
+              height: 16,
+              decoration: BoxDecoration(
+                color: _swatch(position),
+                borderRadius: BorderRadius.circular(4),
+                border: Border.all(color: Colors.white24),
+              ),
+            ),
+            const SizedBox(width: 8),
+          ],
+          Expanded(
+            child: Column(
+              crossAxisAlignment: CrossAxisAlignment.start,
+              children: [
+                Text(
+                  position.name,
+                  maxLines: 1,
+                  overflow: TextOverflow.ellipsis,
+                  style: TextStyle(
+                    color: !position.isPublished ? draftAccent : textSecondary,
+                    fontSize: 14,
+                  ),
+                ),
+                if (_positionDetails(position) != null) ...[
+                  const SizedBox(height: 2),
+                  Text(
+                    _positionDetails(position)!,
+                    maxLines: 1,
+                    overflow: TextOverflow.ellipsis,
+                    style: const TextStyle(color: textMuted, fontSize: 12),
+                  ),
+                ],
+              ],
+            ),
+          ),
+          const SizedBox(width: 12),
+          Text(
+            '${position.stockQuantity} шт',
+            style: const TextStyle(color: textMuted, fontSize: 13),
+          ),
+        ],
+      ),
+    );
+  }
+
   List<Widget> _groups() {
-    if (_publication.groups.isEmpty) {
-      return [
+    final widgets = <Widget>[];
+
+    /*
+     * ПОЗИЦИИ БЕЗ КЛАСТЕРА (15.12.2026).
+     *
+     * Кластер необязателен, и такие позиции лежат в витрине сами по себе.
+     * Без этого блока человек, заведший один товар без группы, не видел его
+     * в сводке вовсе и считал, что товар пропал.
+     *
+     * Отметок и долгого нажатия здесь нет: перенос и удаление живут на
+     * экране позиций и на экране кластеров, где у позиции есть её группа.
+     */
+    if (_publication.ungrouped.isNotEmpty) {
+      widgets.add(
         const Padding(
-          padding: EdgeInsets.only(top: 12),
+          padding: EdgeInsets.only(top: 16),
           child: Text(
-            'Групп пока нет. Добавьте первую — в неё лягут позиции.',
-            style: TextStyle(color: textMuted, fontSize: 13),
+            'Без кластера',
+            style: TextStyle(
+              color: textPrimary,
+              fontSize: 15,
+              fontWeight: FontWeight.w600,
+            ),
           ),
         ),
-      ];
+      );
+
+      for (final position in _publication.ungrouped) {
+        widgets.add(_strokaBezKlastera(position));
+      }
     }
 
-    final widgets = <Widget>[];
+    if (_publication.groups.isEmpty) {
+      if (_publication.ungrouped.isEmpty) {
+        widgets.add(
+          const Padding(
+            padding: EdgeInsets.only(top: 12),
+            child: Text(
+              'Товаров пока нет. Добавьте первый, кластер при этом '
+              'необязателен.',
+              style: TextStyle(color: textMuted, fontSize: 13),
+            ),
+          ),
+        );
+      }
+
+      return widgets;
+    }
 
     for (final group in _publication.groups) {
       final isOpen = _open.contains(group.id);

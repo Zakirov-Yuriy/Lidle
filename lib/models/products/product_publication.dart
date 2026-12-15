@@ -345,6 +345,7 @@ class ProductPublication {
     this.paymentMethods = const [],
     this.paymentSettings = const {},
     this.groups = const [],
+    this.ungrouped = const [],
     this.needsShop = false,
   });
 
@@ -388,6 +389,13 @@ class ProductPublication {
 
   final List<ProductGroup> groups;
 
+  /// Позиции витрины БЕЗ ГРУППЫ (15.12.2026).
+  ///
+  /// Кластер нужен не всем: человек с одним товаром заводит его и на этом
+  /// заканчивает. Внутри групп таких позиций нет по определению, поэтому
+  /// сервер отдаёт их отдельным списком.
+  final List<ProductPosition> ungrouped;
+
   /// Сервер не смог выбрать точку сам: у продавца их несколько.
   final bool needsShop;
 
@@ -419,6 +427,12 @@ class ProductPublication {
                 .toList()
           : const [],
       paymentSettings: paymentSettingsFromJson(data['payment_settings']),
+      ungrouped: data['ungrouped'] is List
+          ? (data['ungrouped'] as List)
+                .whereType<Map<String, dynamic>>()
+                .map(ProductPosition.fromJson)
+                .toList()
+          : const [],
       groups: groups is List
           ? groups
                 .whereType<Map<String, dynamic>>()
@@ -436,6 +450,7 @@ class ProductPublication {
     List<String>? paymentMethods,
     Map<String, PaymentSetting>? paymentSettings,
     List<ProductGroup>? groups,
+    List<ProductPosition>? ungrouped,
   }) {
     return ProductPublication(
       id: id,
@@ -452,6 +467,7 @@ class ProductPublication {
       paymentMethods: paymentMethods ?? this.paymentMethods,
       paymentSettings: paymentSettings ?? this.paymentSettings,
       groups: groups ?? this.groups,
+      ungrouped: ungrouped ?? this.ungrouped,
       needsShop: needsShop,
     );
   }

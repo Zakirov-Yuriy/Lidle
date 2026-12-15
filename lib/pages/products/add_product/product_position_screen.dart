@@ -36,13 +36,18 @@ class ProductPositionScreen extends StatefulWidget {
   const ProductPositionScreen({
     super.key,
     required this.publication,
-    required this.group,
+    this.group,
     this.nextPosition = 1,
     this.existing,
   });
 
   final ProductPublication publication;
-  final ProductGroup group;
+  /// Группа, она же кластер, в которую кладём позицию.
+  ///
+  /// Пусто значит, что позиция заводится БЕЗ ГРУППЫ (15.12.2026): кластер
+  /// нужен не всем, человек с одним товаром обходится без него, а отнести
+  /// позицию в группу можно потом, на экране кластеров.
+  final ProductGroup? group;
 
   /// Номер позиции по умолчанию: следующий по счёту в группе.
   final int nextPosition;
@@ -665,7 +670,7 @@ class _ProductPositionScreenState extends State<ProductPositionScreen> {
       final productId = existing?.id ??
           await ProductsCabinetApi.createPosition(
             publicationId: widget.publication.id,
-            groupId: widget.group.id,
+            groupId: widget.group?.id,
             position: int.tryParse(_position.text.trim()),
             categoryId: widget.publication.categoryId,
             name: _name.text.trim(),
@@ -842,7 +847,7 @@ class _ProductPositionScreenState extends State<ProductPositionScreen> {
               const Text('Выбор группы',
                   style: TextStyle(color: textPrimary, fontSize: 15)),
               const SizedBox(height: 8),
-              _readonly(widget.group.name),
+              _readonly(widget.group?.name ?? 'Без кластера'),
 
               const SizedBox(height: 20),
               _text('Номер позиции', _position,
@@ -1319,7 +1324,9 @@ class _ProductPositionScreenState extends State<ProductPositionScreen> {
               // Показываем, В КАКОМ кластере позиция лежит сейчас. Слово
               // «Перейти» ничего не сообщало: человек открывал экран, чтобы
               // узнать то, что можно было написать здесь.
-              widget.group.name.isEmpty ? 'Перейти' : widget.group.name,
+              (widget.group?.name ?? '').isEmpty
+                  ? 'Перейти'
+                  : widget.group!.name,
               maxLines: 1,
               overflow: TextOverflow.ellipsis,
               style: const TextStyle(color: textPrimary, fontSize: 15),

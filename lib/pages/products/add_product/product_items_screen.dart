@@ -251,9 +251,10 @@ class _ProductItemsScreenState extends State<ProductItemsScreen> {
 
   /// Правка позиции: тот же экран, что и заведение, но с заполненной формой.
   Future<void> _editPosition(ProductPosition position) async {
+    // Группы может не быть вовсе: позиция лежит в витрине без кластера
+    // (15.12.2026). Раньше тут стоял выход, и такую позицию нельзя было
+    // даже открыть на правку.
     final group = _openGroup;
-
-    if (group == null) return;
 
     final saved = await Navigator.push<bool>(
       context,
@@ -271,13 +272,22 @@ class _ProductItemsScreenState extends State<ProductItemsScreen> {
   }
 
   Future<void> _addPosition() async {
+    /*
+     * ГРУППА НЕОБЯЗАТЕЛЬНА (15.12.2026, решение заказчика).
+     *
+     * Так было: без группы экран отказывался заводить позицию и просил
+     * сначала создать кластер. Но кластер нужен не всем: человек, продающий
+     * одни серьги, заводит товар и на этом заканчивает. Появится второй и
+     * третий — разложит их по кластерам на экране кластеров.
+     *
+     * Группы нет — позиция ложится прямо в витрину, и сервер её принимает:
+     * `group_id` у него необязательный.
+     */
     final group = _openGroup;
 
-    if (group == null) {
-      _say('Сначала добавьте группу: позиция кладётся в неё.');
-
-      return;
-    }
+    final nomer = group == null
+        ? _publication.ungrouped.length + 1
+        : group.productsCount + 1;
 
     final saved = await Navigator.push<bool>(
       context,
@@ -285,7 +295,7 @@ class _ProductItemsScreenState extends State<ProductItemsScreen> {
         builder: (_) => ProductPositionScreen(
           publication: _publication,
           group: group,
-          nextPosition: group.productsCount + 1,
+          nextPosition: nomer,
         ),
       ),
     );
@@ -492,7 +502,9 @@ class _ProductItemsScreenState extends State<ProductItemsScreen> {
               const SizedBox(height: 7),
               Text(
                 group == null
-                    ? 'Содержимое группы'
+                    ? (_publication.groups.isEmpty
+                        ? 'Товары витрины'
+                        : 'Товары без кластера')
                     : 'Содержимое группы: ${group.name}',
                 style: const TextStyle(
                   color: textPrimary,
@@ -726,7 +738,10 @@ class _ProductItemsScreenState extends State<ProductItemsScreen> {
   }
 
   Widget _positionsGrid(ProductGroup? group) {
-    final positions = group?.products ?? const <ProductPosition>[];
+    // Группа не выбрана — показываем позиции, лежащие в витрине без
+    // кластера (15.12.2026). Раньше тут всегда было пусто, и заведённый без
+    // группы товар человек больше не видел.
+    final positions = group?.products ?? _publication.ungrouped;
 
     return TileGrid(
       children: [
