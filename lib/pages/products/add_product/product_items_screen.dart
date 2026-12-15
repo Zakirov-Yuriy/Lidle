@@ -437,7 +437,7 @@ class _ProductItemsScreenState extends State<ProductItemsScreen> {
               // позиция всё ещё ждать кнопки. Поймали 14.09.2026.
               if (_publication.hasUnpublished) _draftNotice(),
 
-              const SizedBox(height: 6),
+              const SizedBox(height: 3),
               const Text('Категория',
                   style: TextStyle(color: textPrimary, fontSize: 15)),
               const SizedBox(height: 8),
@@ -476,7 +476,7 @@ class _ProductItemsScreenState extends State<ProductItemsScreen> {
                 ),
               ),
 
-              const SizedBox(height: 16),
+              const SizedBox(height: 8),
               const Text('Название группы',
                   style: TextStyle(color: textPrimary, fontSize: 15)),
               const SizedBox(height: 8),
