@@ -446,9 +446,9 @@ class _ProductDetailsScreenState extends State<ProductDetailsScreen> {
         // Показатели под фотографией (задача 94, 25.11.2026): тот же ряд,
         // что у объявления, по середине ширины. Значки стоят всегда, число
         // появляется рядом с тем, где событие было.
-        // Плотнее прежнего (правка заказчика 26.11.2026), как и на
-        // карточке объявления.
-        const SizedBox(height: 6),
+        // Плотнее прежнего (правка заказчика 26.11.2026), ещё плотнее
+        // 15.12.2026: карточка была слишком разреженной сверху.
+        const SizedBox(height: 2),
 
         // Три значка из пяти нажимаются (правка заказчика 26.11.2026), как
         // и на карточке объявления: сердце сохраняет, пузырёк ведёт на
@@ -503,7 +503,7 @@ class _ProductDetailsScreenState extends State<ProductDetailsScreen> {
         // Отступы ниже поджаты по просьбе заказчика (15.12.2026): карточка
         // была слишком разреженной, цена, название, цвет и размер стояли
         // далеко друг от друга.
-        const SizedBox(height: 2),
+        const SizedBox(height: 1),
         Text(
           product.name,
           style: const TextStyle(color: Colors.white, fontSize: 17),
@@ -2032,7 +2032,10 @@ class _ProductDetailsScreenState extends State<ProductDetailsScreen> {
      * этом словами. Двух счётчиков, отвечающих за одно число, на экране
      * больше нет, и вопроса «какой из них настоящий» не возникает.
      */
+    // У блока остатка поля меньше, чем у остальных карточек (15.12.2026):
+    // он состоял почти целиком из воздуха вокруг строки и счётчика.
     return _card(
+      padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 6),
       child: ValueListenableBuilder<Map<int, int>>(
         valueListenable: CartService.quantities,
         builder: (context, quantities, _) {
@@ -2082,7 +2085,7 @@ class _ProductDetailsScreenState extends State<ProductDetailsScreen> {
       children: [
         _stepButton(Icons.remove, !_isAdding, () => _setCartQuantity(inCart - 1)),
         Padding(
-          padding: const EdgeInsets.symmetric(horizontal: 14),
+          padding: const EdgeInsets.symmetric(horizontal: 10),
           child: Text(
             '$inCart',
             style: const TextStyle(
@@ -2113,8 +2116,10 @@ class _ProductDetailsScreenState extends State<ProductDetailsScreen> {
     return GestureDetector(
       onTap: _isAdding ? null : (inCartNow ? _openCart : _addToCart),
       child: Container(
-        width: 40,
-        height: 40,
+        // Высоту блока остатка задаёт именно эта кнопка, поэтому её
+        // уменьшили вместе с полями карточки (15.12.2026).
+        width: 36,
+        height: 36,
         decoration: BoxDecoration(
           color: inCartNow ? inCartGreen : activeIconColor,
           borderRadius: BorderRadius.circular(8),
@@ -2169,7 +2174,7 @@ class _ProductDetailsScreenState extends State<ProductDetailsScreen> {
     final vRyad = tovary.length <= 5;
 
     return Padding(
-      padding: const EdgeInsets.only(top: 6),
+      padding: const EdgeInsets.only(top: 3),
       child: SizedBox(
         height: 64,
         child: vRyad
@@ -2413,7 +2418,9 @@ class _ProductDetailsScreenState extends State<ProductDetailsScreen> {
     return GestureDetector(
       onTap: () => _pickSize(sizeId),
       child: Container(
-        padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 10),
+        // Уже и ниже прежнего (15.12.2026): размеры занимали полэкрана и
+        // не помещались в одну строку.
+        padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 6),
         decoration: BoxDecoration(
           color: selected ? activeIconColor : formBackground,
           borderRadius: BorderRadius.circular(8),
@@ -2460,7 +2467,7 @@ class _ProductDetailsScreenState extends State<ProductDetailsScreen> {
           setState(() => _quantity--);
         }),
         Padding(
-          padding: const EdgeInsets.symmetric(horizontal: 14),
+          padding: const EdgeInsets.symmetric(horizontal: 10),
           child: Text(
             '$_quantity',
             style: const TextStyle(
@@ -2481,8 +2488,8 @@ class _ProductDetailsScreenState extends State<ProductDetailsScreen> {
     return GestureDetector(
       onTap: enabled ? onTap : null,
       child: Container(
-        width: 30,
-        height: 30,
+        width: 28,
+        height: 28,
         decoration: BoxDecoration(
           color: secondaryBackground,
           borderRadius: BorderRadius.circular(6),
@@ -3076,9 +3083,9 @@ class _ProductDetailsScreenState extends State<ProductDetailsScreen> {
     await CartService.sync();
   }
 
-  Widget _card({required Widget child}) {
+  Widget _card({required Widget child, EdgeInsetsGeometry? padding}) {
     return Container(
-      padding: const EdgeInsets.all(14),
+      padding: padding ?? const EdgeInsets.all(14),
       decoration: BoxDecoration(
         color: formBackground,
         borderRadius: BorderRadius.circular(8),
