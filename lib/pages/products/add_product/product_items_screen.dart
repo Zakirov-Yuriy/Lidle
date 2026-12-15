@@ -413,9 +413,11 @@ class _ProductItemsScreenState extends State<ProductItemsScreen> {
 
         Expanded(
           child: ListView(
+            // Отступ сверху поджат (15.12.2026): между шапкой и подсказками
+            // было слишком много воздуха.
             padding: const EdgeInsets.fromLTRB(
               defaultPadding,
-              16,
+              6,
               defaultPadding,
               24,
             ),
@@ -435,7 +437,7 @@ class _ProductItemsScreenState extends State<ProductItemsScreen> {
               // позиция всё ещё ждать кнопки. Поймали 14.09.2026.
               if (_publication.hasUnpublished) _draftNotice(),
 
-              const SizedBox(height: 12),
+              const SizedBox(height: 6),
               const Text('Категория',
                   style: TextStyle(color: textPrimary, fontSize: 15)),
               const SizedBox(height: 8),
@@ -563,7 +565,9 @@ class _ProductItemsScreenState extends State<ProductItemsScreen> {
   }
 
   Widget _hintLink(String text) => Padding(
-        padding: const EdgeInsets.only(bottom: 6),
+        // Строки подсказок стоят вплотную (15.12.2026): это две соседние
+        // ссылки, а не два блока.
+        padding: const EdgeInsets.only(bottom: 3),
         child: Text(
           text,
           style: const TextStyle(color: activeIconColor, fontSize: 14),
