@@ -382,7 +382,7 @@ class _ProductReviewScreenState extends State<ProductReviewScreen> {
   Future<void> _addPosition() async {
     final groups = _publication.groups;
 
-    final group = groups.isEmpty
+    var group = groups.isEmpty
         ? null
         : (groups.length == 1 ? groups.first : await _chooseGroup());
 
@@ -391,6 +391,9 @@ class _ProductReviewScreenState extends State<ProductReviewScreen> {
     // Человек открыл выбор группы и закрыл его: это отказ, а не «без
     // группы». Заводить позицию в таком случае не надо.
     if (groups.length > 1 && group == null) return;
+
+    // Выбрал «Без кластера»: позиция ляжет прямо в витрину.
+    if (group != null && group.id == _bezKlastera.id) group = null;
 
     await Navigator.push<bool>(
       context,
@@ -407,6 +410,12 @@ class _ProductReviewScreenState extends State<ProductReviewScreen> {
 
     await _reload();
   }
+
+  /// Особое значение для пункта «Без кластера» в выборе группы.
+  ///
+  /// Окно возвращает группу или null, а null здесь уже занят отказом
+  /// человека, поэтому «без кластера» это отдельный объект-метка.
+  static const ProductGroup _bezKlastera = ProductGroup(id: -1, name: '');
 
   Future<ProductGroup?> _chooseGroup() {
     return showModalBottomSheet<ProductGroup>(
@@ -431,6 +440,22 @@ class _ProductReviewScreenState extends State<ProductReviewScreen> {
                 ),
               ),
             ),
+
+            // «Без кластера» (15.12.2026): кластеры есть, но этот товар
+            // человек класть в них не хочет. Возвращаем пустой группой,
+            // отличая её от закрытого окна по значению `_bezKlastera`.
+            ListTile(
+              title: const Text(
+                'Без кластера',
+                style: TextStyle(color: textPrimary, fontSize: 15),
+              ),
+              subtitle: const Text(
+                'Товар ляжет прямо в витрину',
+                style: TextStyle(color: textMuted, fontSize: 12),
+              ),
+              onTap: () => Navigator.pop(context, _bezKlastera),
+            ),
+            const Divider(color: Colors.white12, height: 1),
             Flexible(
               child: ListView.builder(
                 shrinkWrap: true,

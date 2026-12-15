@@ -45,6 +45,15 @@ class _ProductItemsScreenState extends State<ProductItemsScreen> {
   /// объекты новые, а выбор человека должен остаться прежним.
   int? _openGroupId;
 
+  /*
+   * ВЫБРАН ПУНКТ «БЕЗ КЛАСТЕРА» (15.12.2026).
+   *
+   * Отдельный признак, а не просто пустой `_openGroupId`: пустым он бывает
+   * и когда группы ещё не загрузились, и тогда экран раскрывает первую. А
+   * здесь человек выбрал это сам, и перебивать его выбор нельзя.
+   */
+  bool _bezKlastera = false;
+
   bool _isLoading = true;
 
   final TextEditingController _groupName = TextEditingController();
@@ -75,7 +84,7 @@ class _ProductItemsScreenState extends State<ProductItemsScreen> {
         // объяснения выглядит поломкой.
         final ids = fresh.groups.map((g) => g.id).toSet();
 
-        if (_openGroupId == null || !ids.contains(_openGroupId)) {
+        if (!_bezKlastera && (_openGroupId == null || !ids.contains(_openGroupId))) {
           _openGroupId = fresh.groups.isEmpty ? null : fresh.groups.first.id;
         }
 
@@ -89,6 +98,10 @@ class _ProductItemsScreenState extends State<ProductItemsScreen> {
   }
 
   ProductGroup? get _openGroup {
+    // Человек выбрал «Без кластера»: группы нет, и позиция ляжет прямо в
+    // витрину.
+    if (_bezKlastera) return null;
+
     for (final group in _publication.groups) {
       if (group.id == _openGroupId) return group;
     }
@@ -607,6 +620,61 @@ class _ProductItemsScreenState extends State<ProductItemsScreen> {
   Widget _groupsStrip() {
     // Лента по высоте содержимого, а не числом: при коротких названиях
     // фиксированная высота оставляла пустую полосу снизу (23.09.2026).
+    /*
+     * ПЛИТКА «БЕЗ КЛАСТЕРА» (15.12.2026).
+     *
+     * Нужна, когда кластеры у человека уже есть, а новый товар он класть в
+     * них не хочет. Без неё экран всегда открывал первый кластер, и завести
+     * позицию мимо кластеров было нечем.
+     *
+     * Стоит ПЕРВОЙ в ленте: это «никуда», и искать её в конце, за десятком
+     * кластеров, человек не станет.
+     */
+    Widget plitkaBezKlastera() {
+      return GestureDetector(
+        onTap: () => setState(() {
+          _bezKlastera = true;
+          _openGroupId = null;
+        }),
+        child: SizedBox(
+          width: 116,
+          child: Column(
+            mainAxisSize: MainAxisSize.min,
+            crossAxisAlignment: CrossAxisAlignment.start,
+            children: [
+              Container(
+                width: double.infinity,
+                height: 88,
+                decoration: BoxDecoration(
+                  color: formBackground,
+                  borderRadius: BorderRadius.circular(8),
+                  border: Border.all(
+                    color: _bezKlastera ? activeIconColor : Colors.transparent,
+                    width: 2,
+                  ),
+                ),
+                child: const Icon(Icons.inventory_2_outlined,
+                    color: textSecondary, size: 24),
+              ),
+              const SizedBox(height: 4),
+              Flexible(
+                child: Text(
+                  'Без кластера',
+                  maxLines: 2,
+                  overflow: TextOverflow.ellipsis,
+                  style: TextStyle(
+                    color: _bezKlastera ? textPrimary : textSecondary,
+                    fontSize: 11,
+                    height: 1.2,
+                  ),
+                ),
+              ),
+            ],
+          ),
+        ),
+      );
+    }
+
     Widget tile(BuildContext context, int index) {
           if (index == _publication.groups.length) {
             // Плитка «плюс» той же формы и того же размера, что обложка
@@ -640,7 +708,10 @@ class _ProductItemsScreenState extends State<ProductItemsScreen> {
           final isOpen = group.id == _openGroupId;
 
           return GestureDetector(
-            onTap: () => setState(() => _openGroupId = group.id),
+            onTap: () => setState(() {
+              _openGroupId = group.id;
+              _bezKlastera = false;
+            }),
             onLongPress: () => _deleteGroup(group),
             child: SizedBox(
               width: 116,
@@ -727,8 +798,9 @@ class _ProductItemsScreenState extends State<ProductItemsScreen> {
         child: Row(
           crossAxisAlignment: CrossAxisAlignment.start,
           children: [
+            plitkaBezKlastera(),
             for (var index = 0; index < _publication.groups.length + 1; index++) ...[
-              if (index > 0) const SizedBox(width: 12),
+              const SizedBox(width: 12),
               tile(context, index),
             ],
           ],
