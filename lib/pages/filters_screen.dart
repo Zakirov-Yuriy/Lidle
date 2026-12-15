@@ -362,22 +362,34 @@ class _FiltersScreenState extends State<FiltersScreen> {
                   ),
                 ),
               ),
-              const SizedBox(height: 8),
-              Padding(
-                padding: const EdgeInsets.only(left: 25.0, right: 25.0),
-                child: Wrap(
-                  spacing: 10,
-                  runSpacing: 10,
-                  children: _selectedCategories
-                      .map((category) => _GreyTag(text: category))
-                      .toList(),
+              /*
+               * ЧЕТЫРЕ ТОЧКИ ДО ПОЛОСЫ И ЧЕТЫРЕ ПОСЛЕ (15.12.2026, просьба
+               * заказчика). Пустой блок тегов не должен добавлять отступ:
+               * когда категория не выбрана, рисовать его незачем, иначе
+               * между словом и полосой набегает вдвое больше.
+               *
+               * У самой полосы высота задана: у Divider она по умолчанию
+               * шестнадцать точек, и линия висит посреди этой пустоты. Без
+               * height: 1 никакие отступы рядом не помогут.
+               */
+              const SizedBox(height: 4),
+              if (_selectedCategories.isNotEmpty) ...[
+                Padding(
+                  padding: const EdgeInsets.only(left: 25.0, right: 25.0),
+                  child: Wrap(
+                    spacing: 10,
+                    runSpacing: 10,
+                    children: _selectedCategories
+                        .map((category) => _GreyTag(text: category))
+                        .toList(),
+                  ),
                 ),
-              ),
-              const SizedBox(height: 8),
-              const Divider(color: Color(0xFF474747)),
+                const SizedBox(height: 4),
+              ],
+              const Divider(color: Color(0xFF474747), height: 1),
 
               // Выбор города
-              const SizedBox(height: 6),
+              const SizedBox(height: 4),
               Padding(
                 padding: const EdgeInsets.only(left: 25.0, right: 25.0),
                 child: _buildDropdown(
