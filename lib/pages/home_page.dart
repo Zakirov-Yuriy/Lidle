@@ -4,6 +4,7 @@ import 'dart:async';
 // ============================================================
 
 import 'package:flutter/material.dart';
+import 'package:flutter/rendering.dart' show ScrollDirection;
 import 'package:flutter_bloc/flutter_bloc.dart';
 import 'package:flutter_svg/flutter_svg.dart';
 import 'package:share_plus/share_plus.dart';
@@ -277,6 +278,30 @@ class _HomePageState extends State<HomePage>
 
       if (!mounted || !_scrollController.hasClients) return;
 
+      /*
+       * ЧЕЛОВЕК УЖЕ ЛИСТАЕТ САМ: ОТСТУПАЕМ (15.12.2026).
+       *
+       * Нашёл Саша: он возвращался на главную системной кнопкой «назад» и
+       * сразу тянул ленту, а она «застревала», и приходилось дёргать её
+       * несколько раз.
+       *
+       * Причина была здесь. Три секунды после возврата мы возвращали
+       * прокрутку на запомненное место, если она ушла больше чем на
+       * полсотни точек. Палец у экрана уже был, человек тянул, уходил
+       * дальше полусотни, и мы честно дёргали ленту обратно под его
+       * пальцем.
+       *
+       * Поэтому как только список двигает человек, а не мы, подгонку
+       * прекращаем совсем: своё место он уже нашёл сам.
+       */
+      final napravlenie = _scrollController.position.userScrollDirection;
+
+      if (napravlenie != ScrollDirection.idle) {
+        _vozvratProkrutki?.cancel();
+
+        return;
+      }
+
       final predel = _scrollController.position.maxScrollExtent;
       final seychas = _scrollController.position.pixels;
       final kuda = cel > predel ? predel : cel;
@@ -305,7 +330,10 @@ class _HomePageState extends State<HomePage>
     _vozvratProkrutki = Timer.periodic(
       const Duration(milliseconds: 120),
       (t) {
-        if (!mounted || popytok > 24) {
+        // Окно подгонки сокращено с трёх секунд примерно до полутора
+        // (15.12.2026): дольше держать ленту незачем, а мешать человеку
+        // тем дольше, чем дольше окно.
+        if (!mounted || popytok > 12) {
           t.cancel();
 
           return;
@@ -319,8 +347,9 @@ class _HomePageState extends State<HomePage>
          * момент честно встаёт на место, а вставать уже некуда, и человека
          * выносит наверх.
          *
-         * Поэтому три секунды после возврата держим свою ленту: пришло
-         * что-то короче, ставим обратно.
+         * Поэтому полторы секунды после возврата держим свою ленту: пришло
+         * что-то короче, ставим обратно. Окно общее с подгонкой прокрутки:
+         * как только человек тронул ленту сам, оба перестают работать.
          */
         final svoya = _lentaPriUhode;
 
