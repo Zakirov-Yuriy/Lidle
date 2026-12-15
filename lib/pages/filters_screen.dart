@@ -348,7 +348,7 @@ class _FiltersScreenState extends State<FiltersScreen> {
                   ],
                 ),
               ),
-              const SizedBox(height: 10),
+              const SizedBox(height: 6),
 
               // Категории + тег "Недвижимость"
               Padding(
@@ -362,7 +362,7 @@ class _FiltersScreenState extends State<FiltersScreen> {
                   ),
                 ),
               ),
-              const SizedBox(height: 12),
+              const SizedBox(height: 8),
               Padding(
                 padding: const EdgeInsets.only(left: 25.0, right: 25.0),
                 child: Wrap(
@@ -373,11 +373,11 @@ class _FiltersScreenState extends State<FiltersScreen> {
                       .toList(),
                 ),
               ),
-              const SizedBox(height: 16),
+              const SizedBox(height: 8),
               const Divider(color: Color(0xFF474747)),
 
               // Выбор города
-              const SizedBox(height: 9),
+              const SizedBox(height: 6),
               Padding(
                 padding: const EdgeInsets.only(left: 25.0, right: 25.0),
                 child: _buildDropdown(
@@ -410,7 +410,7 @@ class _FiltersScreenState extends State<FiltersScreen> {
                   },
                 ),
               ),
-              const SizedBox(height: 14),
+              const SizedBox(height: 8),
 
               // Выбор категории
               Padding(
@@ -487,7 +487,7 @@ class _FiltersScreenState extends State<FiltersScreen> {
                   ],
                 ),
               ),
-              const SizedBox(height: 12),
+              const SizedBox(height: 8),
 
               // Сортировка
               Padding(
@@ -497,7 +497,7 @@ class _FiltersScreenState extends State<FiltersScreen> {
                   style: TextStyle(color: Colors.white, fontSize: 15),
                 ),
               ),
-              const SizedBox(height: 12),
+              const SizedBox(height: 8),
               Padding(
                 padding: const EdgeInsets.only(left: 25.0, right: 25.0),
                 child: Column(
@@ -549,7 +549,7 @@ class _FiltersScreenState extends State<FiltersScreen> {
                   ],
                 ),
               ),
-              const SizedBox(height: 20),
+              const SizedBox(height: 10),
               const Divider(color: Color(0xFF474747)),
               // const SizedBox(height: 14),
 
@@ -561,7 +561,7 @@ class _FiltersScreenState extends State<FiltersScreen> {
                   style: TextStyle(color: Colors.white, fontSize: 15),
                 ),
               ),
-              const SizedBox(height: 12),
+              const SizedBox(height: 8),
               Padding(
                 padding: const EdgeInsets.only(left: 25.0, right: 25.0),
                 child: Row(
@@ -598,9 +598,9 @@ class _FiltersScreenState extends State<FiltersScreen> {
                 ),
               ),
 
-              const SizedBox(height: 20),
-              const Divider(color: Color(0xFF474747)),
-              const SizedBox(height: 14),
+              const SizedBox(height: 12),
+              // Полоса между блоком «Частное лицо / Бизнес» и ценой убрана
+              // по просьбе заказчика (15.12.2026): экран стал плотнее.
 
               // Цена, от и до (задача 109, 14.12.2026)
               Padding(
@@ -610,7 +610,7 @@ class _FiltersScreenState extends State<FiltersScreen> {
                   style: TextStyle(color: Colors.white, fontSize: 15),
                 ),
               ),
-              const SizedBox(height: 12),
+              const SizedBox(height: 8),
               Padding(
                 padding: const EdgeInsets.only(left: 25.0, right: 25.0),
                 child: Row(
@@ -631,7 +631,7 @@ class _FiltersScreenState extends State<FiltersScreen> {
                   ],
                 ),
               ),
-              const SizedBox(height: 10),
+              const SizedBox(height: 8),
             ],
           ),
         ),
