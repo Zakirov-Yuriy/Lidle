@@ -798,7 +798,13 @@ class _ProductItemsScreenState extends State<ProductItemsScreen> {
         child: Row(
           crossAxisAlignment: CrossAxisAlignment.start,
           children: [
-            plitkaBezKlastera(),
+            // Плитку показываем ТОЛЬКО когда товары без кластера уже есть
+            // (15.12.2026): пустой пункт в ленте сбивал с толку, а завести
+            // позицию мимо кластеров можно прямо в её форме.
+            if (_publication.ungrouped.isNotEmpty) ...[
+              plitkaBezKlastera(),
+              const SizedBox(width: 0),
+            ],
             for (var index = 0; index < _publication.groups.length + 1; index++) ...[
               const SizedBox(width: 12),
               tile(context, index),

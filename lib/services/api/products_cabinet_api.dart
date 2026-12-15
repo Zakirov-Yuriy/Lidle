@@ -294,8 +294,12 @@ class ProductsCabinetApi {
   /// Можно одну, можно несколько, можно весь кластер разом: сервер принимает
   /// список. Вместе с группой позиция меняет и витрину, которой принадлежит
   /// кластер.
+  /// Перенести позиции в кластер.
+  ///
+  /// Пустой `groupId` означает «вынуть из кластера» (15.12.2026): позиция
+  /// остаётся в своей витрине сама по себе.
   static Future<void> moveToCluster({
-    required int groupId,
+    required int? groupId,
     required List<int> productIds,
   }) async {
     final response = await ApiService.post(
@@ -501,13 +505,22 @@ class ProductsCabinetApi {
     /// Службы доставки позиции (задача 119, 14.12.2026). null значит «не
     /// трогать», пустой список — «службами не возим».
     List<String>? deliveryProviders,
+
+    /// Вынуть позицию из кластера (15.12.2026).
+    ///
+    /// Отдельным признаком, потому что «не трогать группу» и «убрать из
+    /// группы» это разные вещи, а пустой `groupId` означает первое.
+    bool sbrositGruppu = false,
   }) async {
     await ApiService.put('/me/products/$productId', {
       if (name != null) 'name': name,
       if (description != null) 'description': description,
       if (price != null) 'price': price,
       if (stockQuantity != null) 'stock_quantity': stockQuantity,
-      if (groupId != null) 'group_id': groupId,
+      if (groupId != null)
+        'group_id': groupId
+      else if (sbrositGruppu)
+        'group_id': null,
       if (position != null) 'position': position,
       if (brandId != null) 'brand_id': brandId,
       if (colorId != null) 'color_id': colorId,

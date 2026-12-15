@@ -136,14 +136,18 @@ class _ProductClustersScreenState extends State<ProductClustersScreen> {
     });
   }
 
-  Future<void> _moveTo(ProductCluster target) async {
+  /// Перенести отмеченные позиции.
+  ///
+  /// Пустая цель означает «вынуть из кластера» (15.12.2026): позиции
+  /// останутся в своей витрине, но ни в какой папке лежать не будут.
+  Future<void> _moveTo(ProductCluster? target) async {
     if (_picked.isEmpty || _isMoving) return;
 
     setState(() => _isMoving = true);
 
     try {
       await ProductsCabinetApi.moveToCluster(
-        groupId: target.id,
+        groupId: target?.id,
         productIds: _picked.toList(),
       );
 
@@ -157,7 +161,9 @@ class _ProductClustersScreenState extends State<ProductClustersScreen> {
         _isMoving = false;
       });
 
-      _say('Перенесено: $moved ${_positions(moved)}');
+      _say(target == null
+          ? 'Вынуто из кластера: $moved ${_positions(moved)}'
+          : 'Перенесено: $moved ${_positions(moved)}');
 
       await _load();
     } catch (e) {
@@ -468,6 +474,16 @@ class _ProductClustersScreenState extends State<ProductClustersScreen> {
                 style: const TextStyle(color: Colors.white, fontSize: 15),
               ),
             ),
+            // Вынуть из кластера (15.12.2026): кластер нужен не всем, и
+            // выход из папки должен быть там же, где вход в неё.
+            GestureDetector(
+              onTap: _isMoving ? null : () => _moveTo(null),
+              child: const Text(
+                'Вынуть из кластера',
+                style: TextStyle(color: activeIconColor, fontSize: 14),
+              ),
+            ),
+            const SizedBox(width: 16),
             GestureDetector(
               onTap: () => setState(() {
                 _picked.clear();

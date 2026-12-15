@@ -137,6 +137,20 @@ class _ProductPositionScreenState extends State<ProductPositionScreen> {
    * места сознательно: там удобно разметить сразу всё, здесь — заполнить
    * одну вещь, не выходя из её формы.
    */
+  /*
+   * КЛАСТЕР ВЫБИРАЕТСЯ ПРЯМО ЗДЕСЬ (15.12.2026, просьба заказчика).
+   *
+   * По умолчанию стоит тот, из которого человек пришёл. Нажатием он
+   * выбирает любой свой кластер этой витрины или пункт «Без кластера», и
+   * тогда позиция ляжет прямо в витрину.
+   *
+   * null означает «без кластера», и это осознанный выбор, а не «не знаю»:
+   * поэтому при сохранении мы шлём group_id всегда, когда человек его
+   * трогал.
+   */
+  ProductGroup? _gruppa;
+  bool _gruppaVybrana = false;
+
   List<DeliveryProviderChoice> _sluzhby = const [];
   final Set<String> _vybranyeSluzhby = <String>{};
 
@@ -169,6 +183,8 @@ class _ProductPositionScreenState extends State<ProductPositionScreen> {
       _saved.addAll(existing.images);
       _vybranyeSluzhby.addAll(existing.deliveryProviders);
     }
+
+    _gruppa = widget.group;
 
     _loadFields();
     _zagruzitSluzhby();
@@ -652,7 +668,12 @@ class _ProductPositionScreenState extends State<ProductPositionScreen> {
           // распоряжается экран кластеров, форма правит поля товара.
           //
           // При заведении новой позиции группа шлётся: там её ещё нет.
-          groupId: null,
+          //
+          // А вот если человек ЯВНО выбрал кластер в этой форме, шлём и при
+          // правке: это его решение, в том числе «Без кластера»
+          // (15.12.2026).
+          groupId: _gruppaVybrana ? _gruppa?.id : null,
+          sbrositGruppu: _gruppaVybrana && _gruppa == null,
           position: int.tryParse(_position.text.trim()),
           name: _name.text.trim(),
           description: _description.text.trim(),
@@ -670,7 +691,7 @@ class _ProductPositionScreenState extends State<ProductPositionScreen> {
       final productId = existing?.id ??
           await ProductsCabinetApi.createPosition(
             publicationId: widget.publication.id,
-            groupId: widget.group?.id,
+            groupId: _gruppa?.id,
             position: int.tryParse(_position.text.trim()),
             categoryId: widget.publication.categoryId,
             name: _name.text.trim(),
@@ -1308,11 +1329,95 @@ class _ProductPositionScreenState extends State<ProductPositionScreen> {
     );
   }
 
+  /// Выбор кластера для этой позиции: свои группы витрины и «Без кластера».
+  ///
+  /// Группы берём у публикации, с которой открыли форму: перенос в другую
+  /// витрину это не правка карточки, для него есть экран кластеров.
+  Future<void> _vybratKlaster() async {
+    final gruppy = widget.publication.groups;
+
+    final vybor = await showModalBottomSheet<Object>(
+      context: context,
+      backgroundColor: primaryBackground,
+      shape: const RoundedRectangleBorder(
+        borderRadius: BorderRadius.vertical(top: Radius.circular(16)),
+      ),
+      builder: (context) => SafeArea(
+        child: Column(
+          mainAxisSize: MainAxisSize.min,
+          crossAxisAlignment: CrossAxisAlignment.start,
+          children: [
+            const Padding(
+              padding: EdgeInsets.fromLTRB(16, 20, 16, 12),
+              child: Text(
+                'Кластер позиции',
+                style: TextStyle(
+                  color: textPrimary,
+                  fontSize: 18,
+                  fontWeight: FontWeight.w600,
+                ),
+              ),
+            ),
+            ListTile(
+              title: const Text(
+                'Без кластера',
+                style: TextStyle(color: textPrimary, fontSize: 15),
+              ),
+              subtitle: const Text(
+                'Товар лежит прямо в витрине',
+                style: TextStyle(color: textMuted, fontSize: 12),
+              ),
+              trailing: _gruppa == null
+                  ? const Icon(Icons.check, color: activeIconColor)
+                  : null,
+              onTap: () => Navigator.pop(context, 'bez'),
+            ),
+            if (gruppy.isNotEmpty) const Divider(color: Colors.white12, height: 1),
+            Flexible(
+              child: ListView.builder(
+                shrinkWrap: true,
+                itemCount: gruppy.length,
+                itemBuilder: (context, index) {
+                  final gruppa = gruppy[index];
+
+                  return ListTile(
+                    title: Text(
+                      gruppa.name,
+                      style: const TextStyle(color: textPrimary, fontSize: 15),
+                    ),
+                    subtitle: Text(
+                      'Позиций: ${gruppa.productsCount}',
+                      style: const TextStyle(color: textMuted, fontSize: 12),
+                    ),
+                    trailing: gruppa.id == _gruppa?.id
+                        ? const Icon(Icons.check, color: activeIconColor)
+                        : null,
+                    onTap: () => Navigator.pop(context, gruppa),
+                  );
+                },
+              ),
+            ),
+            const SizedBox(height: 8),
+          ],
+        ),
+      ),
+    );
+
+    if (vybor == null || !mounted) return;
+
+    setState(() {
+      _gruppaVybrana = true;
+      _gruppa = vybor is ProductGroup ? vybor : null;
+    });
+  }
+
   Widget _clusterRow() {
     return Row(
       children: [
         Expanded(
-          child: Container(
+          child: GestureDetector(
+            onTap: _vybratKlaster,
+            child: Container(
             height: 48,
             padding: const EdgeInsets.symmetric(horizontal: 16),
             alignment: Alignment.centerLeft,
@@ -1324,13 +1429,12 @@ class _ProductPositionScreenState extends State<ProductPositionScreen> {
               // Показываем, В КАКОМ кластере позиция лежит сейчас. Слово
               // «Перейти» ничего не сообщало: человек открывал экран, чтобы
               // узнать то, что можно было написать здесь.
-              (widget.group?.name ?? '').isEmpty
-                  ? 'Перейти'
-                  : widget.group!.name,
+              (_gruppa?.name ?? '').isEmpty ? 'Без кластера' : _gruppa!.name,
               maxLines: 1,
               overflow: TextOverflow.ellipsis,
               style: const TextStyle(color: textPrimary, fontSize: 15),
             ),
+          ),
           ),
         ),
         const SizedBox(width: 12),
