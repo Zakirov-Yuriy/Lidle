@@ -147,9 +147,27 @@ class NotificationService {
         enableVibration: true,
       );
 
+      // Отклики и предложения цены (задача 107, 15.12.2026). Раньше шли
+      // общим каналом и ложились в шторку беззвучно: человек предложил свою
+      // цену и ждёт ответа, а продавец узнавал об этом через час.
+      //
+      // Отдельным каналом, а не вместе с заказами, намеренно: в настройках
+      // уведомлений телефона это отдельный переключатель, и отклики можно
+      // выключить, не трогая заказы.
+      const AndroidNotificationChannel dealsChannel =
+          AndroidNotificationChannel(
+        'deals_channel',
+        'Отклики и предложения',
+        description: 'Отклики на объявления и предложения цены',
+        importance: Importance.max,
+        playSound: true,
+        enableVibration: true,
+      );
+
       await android.createNotificationChannel(chatChannel);
       await android.createNotificationChannel(generalChannel);
       await android.createNotificationChannel(ordersChannel);
+      await android.createNotificationChannel(dealsChannel);
 
       _logger.i('✅ Каналы уведомлений созданы');
     } catch (e) {
@@ -293,12 +311,29 @@ class NotificationService {
     }
 
     try {
+      // Громкие каналы перечислены поимённо (15.12.2026). Раньше тут стояло
+      // «всё, что не общий канал, громкое», и название канала подписывалось
+      // как «Заказы» независимо от того, какой канал на самом деле.
+      // Название видно в настройках уведомлений телефона, и отклик,
+      // подписанный заказом, сбивает с толку.
+      //
+      // Важность и звук у уже созданного канала система менять не даёт, это
+      // решение человека. Здесь мы лишь не противоречим каналу: указать
+      // обычную важность для громкого канала значит получить тихое
+      // уведомление.
+      const Map<String, String> nazvaniyaKanalov = {
+        'chat_messages_channel': 'Сообщения в чатах',
+        'orders_channel': 'Заказы',
+        'deals_channel': 'Отклики и предложения',
+        'general_channel': 'Общие уведомления',
+      };
+
       final bool isLoud = channelId != 'general_channel';
 
       final AndroidNotificationDetails androidDetails =
           AndroidNotificationDetails(
         channelId,
-        isLoud ? 'Заказы' : 'General Notifications',
+        nazvaniyaKanalov[channelId] ?? 'Общие уведомления',
         importance: isLoud ? Importance.max : Importance.defaultImportance,
         priority: isLoud ? Priority.high : Priority.defaultPriority,
       );

@@ -219,10 +219,47 @@ class PushService {
       }
     }
 
-    // Заказ показываем в своём канале: он всплывает и звучит. Продавец
-    // может держать приложение открытым весь день, и тихое уведомление в
-    // шторке он попросту не заметит.
-    final isOrder = type == 'order';
+    /*
+     * КАНАЛ БЕРЁМ ИЗ САМОГО УВЕДОМЛЕНИЯ (задача 107, 15.12.2026).
+     *
+     * Так было: `isOrder ? 'orders_channel' : 'general_channel'`. То есть
+     * при открытом приложении громким считался только заказ, а канал,
+     * которым уведомление пометил сервер, не читался вовсе.
+     *
+     * Ломалось это так. Пока приложение закрыто или свёрнуто, уведомление
+     * показывает система и берёт канал с сервера: отклик звучит. Человек
+     * открывает приложение, и тот же отклик приходит уже беззвучно, потому
+     * что рисует его этот код. Одно и то же событие ведёт себя по-разному в
+     * зависимости от того, смотрит человек на экран или нет, причём тихо
+     * оно именно тогда, когда человек за телефоном.
+     *
+     * Теперь канал решает сервер, а приложение его исполняет. Запасной
+     * разбор по виду события оставлен на случай старого сервера, который
+     * канал ещё не присылает.
+     */
+    const Set<String> izvestnyeKanaly = {
+      'chat_messages_channel',
+      'orders_channel',
+      'deals_channel',
+      'general_channel',
+    };
+
+    final izPusha = '${notification.android?.channelId ?? ''}';
+    final izData = '${data['channel'] ?? ''}';
+
+    String kanal;
+
+    if (izvestnyeKanaly.contains(izPusha)) {
+      kanal = izPusha;
+    } else if (izvestnyeKanaly.contains(izData)) {
+      kanal = izData;
+    } else if (type == 'order' || type == 'booking') {
+      kanal = 'orders_channel';
+    } else if (type == 'response' || type == 'price_offer') {
+      kanal = 'deals_channel';
+    } else {
+      kanal = 'general_channel';
+    }
 
     await NotificationService().showNotification(
       title: notification.title ?? 'ЛИДЛЕ',
@@ -232,7 +269,7 @@ class PushService {
       // `PushRouter` откроет тот же экран, что и при нажатии на системное
       // уведомление. Раньше сюда клали адрес, и нажатие не делало ничего.
       payload: PushRouter.encode(Map<String, dynamic>.from(data)),
-      channelId: isOrder ? 'orders_channel' : 'general_channel',
+      channelId: kanal,
     );
   }
 }
