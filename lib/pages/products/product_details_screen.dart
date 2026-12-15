@@ -57,6 +57,15 @@ class _ProductDetailsScreenState extends State<ProductDetailsScreen> {
   final PageController _pageController = PageController();
 
   ProductItem? _product;
+
+  /*
+   * КАКОЙ ТОВАР СЕЙЧАС ОТКРЫТ (15.12.2026).
+   *
+   * Начинаем с того, с которым экран открыли, но лента кластера переключает
+   * карточку на соседний товар прямо здесь, не открывая новый экран. Поэтому
+   * номер живёт в состоянии, а не берётся из widget.
+   */
+  late int _otkrytyiId = widget.productId;
   bool _isLoading = true;
   bool _isAdding = false;
 
@@ -173,7 +182,7 @@ class _ProductDetailsScreenState extends State<ProductDetailsScreen> {
   }
 
   Future<void> _load() async {
-    final product = await ProductsService.details(widget.productId);
+    final product = await ProductsService.details(_otkrytyiId);
 
     if (!mounted) return;
 
@@ -204,7 +213,7 @@ class _ProductDetailsScreenState extends State<ProductDetailsScreen> {
   Future<void> _loadSimilar() async {
     setState(() => _similarLoading = true);
 
-    final items = await ProductsService.similar(widget.productId);
+    final items = await ProductsService.similar(_otkrytyiId);
 
     if (!mounted) return;
 
@@ -470,6 +479,10 @@ class _ProductDetailsScreenState extends State<ProductDetailsScreen> {
           },
         ),
 
+        // Лента кластера: другие товары той же группы продавца
+        // (15.12.2026). Подробности в _lentaKlastera.
+        _lentaKlastera(product),
+
         const SizedBox(height: 8),
         Text(
           // Цена ВЫБРАННОГО варианта: у 46-го и 54-го она бывает разной, и
@@ -482,14 +495,18 @@ class _ProductDetailsScreenState extends State<ProductDetailsScreen> {
             fontWeight: FontWeight.w700,
           ),
         ),
-        const SizedBox(height: 6),
+
+        // Отступы ниже поджаты по просьбе заказчика (15.12.2026): карточка
+        // была слишком разреженной, цена, название, цвет и размер стояли
+        // далеко друг от друга.
+        const SizedBox(height: 4),
         Text(
           product.name,
           style: const TextStyle(color: Colors.white, fontSize: 17),
         ),
 
         if (product.hasVariants) ...[
-          const SizedBox(height: 14),
+          const SizedBox(height: 8),
           _buildVariants(product),
         ],
 
@@ -1528,7 +1545,7 @@ class _ProductDetailsScreenState extends State<ProductDetailsScreen> {
             userId: '${shop.userId}',
           ),
           sourceType: 'product',
-          sourceId: widget.productId,
+          sourceId: _otkrytyiId,
         ),
       ),
     );
@@ -1565,7 +1582,7 @@ class _ProductDetailsScreenState extends State<ProductDetailsScreen> {
         // Номер товара, чтобы звонок засчитался (задача 94, 25.11.2026).
         // Раньше окно открывалось без него, и нажатие «Позвонить» на
         // товаре не считалось нигде.
-        productId: widget.productId,
+        productId: _otkrytyiId,
         authToken: TokenService.currentToken,
       ),
     );
@@ -2115,6 +2132,95 @@ class _ProductDetailsScreenState extends State<ProductDetailsScreen> {
   /// Показываем ВСЕ цвета и размеры модели, а не только те, что есть в
   /// наличии: покупатель должен видеть, что 46-й бывает, просто кончился.
   /// Недоступное гасим и перечёркиваем.
+  /*
+   * ЛЕНТА КЛАСТЕРА (15.12.2026, просьба заказчика).
+   *
+   * Кластер это группа позиций продавца, «Куртки зима». Если в ней есть
+   * другие товары, под строкой со счётчиками идёт ряд их фотографий, и
+   * нажатие переключает карточку на выбранный товар, не открывая новый
+   * экран.
+   *
+   * Ленты НЕТ вовсе, когда товар один или кластера у него нет: пустой ряд
+   * занимал бы место ни за чем. Поэтому проверяем длину, а не только
+   * пустоту.
+   *
+   * Подписей под фотографиями нет сознательно, так просил заказчик. Текущий
+   * товар обведён рамкой, иначе человек теряет, где он сейчас.
+   */
+  Widget _lentaKlastera(ProductItem product) {
+    final tovary = product.clusterProducts;
+
+    if (tovary.length < 2) return const SizedBox.shrink();
+
+    return Padding(
+      padding: const EdgeInsets.only(top: 10),
+      child: SizedBox(
+        height: 64,
+        child: ListView.separated(
+          scrollDirection: Axis.horizontal,
+          itemCount: tovary.length,
+          separatorBuilder: (_, __) => const SizedBox(width: 8),
+          itemBuilder: (context, index) {
+            final tovar = tovary[index];
+            final tekushchiy = tovar.id == _otkrytyiId;
+
+            return GestureDetector(
+              onTap: tekushchiy ? null : () => _otkrytTovarKlastera(tovar.id),
+              child: Container(
+                width: 64,
+                height: 64,
+                decoration: BoxDecoration(
+                  color: const Color(0xFF243241),
+                  borderRadius: BorderRadius.circular(8),
+                  border: Border.all(
+                    color: tekushchiy ? activeIconColor : Colors.white12,
+                    width: tekushchiy ? 2 : 1,
+                  ),
+                ),
+                clipBehavior: Clip.antiAlias,
+                child: tovar.image == null
+                    ? const Icon(Icons.image_outlined,
+                        color: Colors.white24, size: 22)
+                    : Image.network(
+                        tovar.image!,
+                        fit: BoxFit.cover,
+                        errorBuilder: (_, __, ___) => const Icon(
+                          Icons.image_outlined,
+                          color: Colors.white24,
+                          size: 22,
+                        ),
+                      ),
+              ),
+            );
+          },
+        ),
+      ),
+    );
+  }
+
+  /// Переключить карточку на другой товар кластера.
+  ///
+  /// Экран не открываем заново: человек остаётся на той же странице, просто
+  /// её содержимое перечитывается по выбранному товару. Поэтому сбрасываем
+  /// и выбранный вариант, и поправку избранного: они были про прошлый товар.
+  Future<void> _otkrytTovarKlastera(int id) async {
+    setState(() {
+      _otkrytyiId = id;
+      _isLoading = true;
+      _product = null;
+      _variantId = null;
+      _favoritesDelta = 0;
+      _responded = false;
+    });
+
+    await _load();
+
+    if (!mounted) return;
+
+    // Переход по товару считается так же, как при обычном открытии карточки.
+    ApiService.saveProductClick(id, token: TokenService.currentToken);
+  }
+
   Widget _buildVariants(ProductItem product) {
     final colors = <int, ProductVariant>{};
     final sizes = <int, ProductVariant>{};
@@ -2178,7 +2284,7 @@ class _ProductDetailsScreenState extends State<ProductDetailsScreen> {
         ],
 
         if (sizes.isNotEmpty) ...[
-          const SizedBox(height: 14),
+          const SizedBox(height: 8),
           Text(
             _variant?.dimensionName == null
                 ? 'Размер'

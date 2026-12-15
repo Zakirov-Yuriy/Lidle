@@ -19,6 +19,13 @@ class ProductItem {
   final String? image;
   final List<String> images;
 
+  /// Товары того же кластера, он же группа позиций продавца (15.12.2026).
+  ///
+  /// Карточка показывает их лентой фотографий под строкой со счётчиками.
+  /// Текущий товар в списке есть и обводится рамкой. У товара без кластера
+  /// список пустой, и ленты на карточке нет вовсе.
+  final List<ClusterProduct> clusterProducts;
+
   final int stockQuantity;
   final bool inStock;
 
@@ -151,6 +158,7 @@ class ProductItem {
 
   const ProductItem({
     this.video,
+    this.clusterProducts = const [],
     required this.id,
     required this.name,
     required this.price,
@@ -202,6 +210,12 @@ class ProductItem {
       image: data['image']?.toString(),
       images: data['images'] is List
           ? (data['images'] as List).map((e) => '$e').toList()
+          : const [],
+      clusterProducts: data['cluster_products'] is List
+          ? (data['cluster_products'] as List)
+                .whereType<Map>()
+                .map((e) => ClusterProduct.fromJson(Map<String, dynamic>.from(e)))
+                .toList()
           : const [],
       stockQuantity: _int(data['stock_quantity']) ?? 0,
       inStock: data['in_stock'] == true || (_int(data['stock_quantity']) ?? 0) > 0,
@@ -734,4 +748,26 @@ class ProductReview {
 
     return '${two(parsed.day)}.${two(parsed.month)}.${parsed.year}';
   }
+}
+
+/// Товар в ленте кластера: только номер и картинка (15.12.2026).
+///
+/// Больше карточке не нужно: по нажатию она перечитывает выбранный товар
+/// целиком, своей обычной ручкой.
+class ClusterProduct {
+  const ClusterProduct({required this.id, this.image});
+
+  factory ClusterProduct.fromJson(Map<String, dynamic> data) {
+    final id = data['id'];
+
+    return ClusterProduct(
+      id: id is int ? id : int.tryParse('$id') ?? 0,
+      image: data['image']?.toString().isNotEmpty == true
+          ? data['image'].toString()
+          : null,
+    );
+  }
+
+  final int id;
+  final String? image;
 }
