@@ -477,8 +477,20 @@ class _HomePageState extends State<HomePage>
         // Если пользователь не авторизован, показываем экран входа
         return BlocListener<NavigationBloc, NavigationState>(
           listener: (context, state) {
+            /*
+             * «НА ГЛАВНУЮ» ОТСЮДА НЕ ВЫПОЛНЯЕМ (16.12.2026).
+             *
+             * Мы и так на главной. Старый обработчик делал
+             * `pushReplacementNamed('/')`, то есть создавал ЕЩЁ ОДНУ
+             * главную поверх прежней. Прежняя при этом оставалась жить, со
+             * своей лентой, своими подписками и своей нативной картой.
+             *
+             * В журнале это видно как три подряд «Блок карты создан» без
+             * единого «уничтожен». Отсюда и замирания, и вылеты.
+             */
+            if (state is NavigationToHome) return;
+
             if (state is NavigationToProfile ||
-                state is NavigationToHome ||
                 state is NavigationToFavorites ||
                 state is NavigationToAddListing ||
                 state is NavigationToMyPurchases ||
