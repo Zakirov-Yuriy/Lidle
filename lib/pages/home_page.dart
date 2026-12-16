@@ -105,11 +105,6 @@ class _HomePageState extends State<HomePage>
   void initState() {
     super.initState();
 
-    // Временная метка (16.12.2026): главных оказалось две одновременно.
-    // Кто их открывает, печатает наблюдатель переходов (метки 🧭).
-    // После починки уберу.
-    log.i('🏠 Главная создана, номер: $hashCode');
-
     WidgetsBinding.instance.addObserver(this);
     
     // Инициализируем ScrollController
@@ -414,8 +409,6 @@ class _HomePageState extends State<HomePage>
 
   @override
   void dispose() {
-    log.i('🏠 Главная уничтожена, номер: $hashCode');
-
     _vozvratProkrutki?.cancel();
     WidgetsBinding.instance.removeObserver(this);
     

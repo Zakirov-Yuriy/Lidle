@@ -152,11 +152,6 @@ class _MapPreviewCardState extends State<MapPreviewCard>
   void initState() {
     super.initState();
 
-    // Парная метка с той, что в dispose: по ним видно, кто и когда
-    // уничтожает блок карты. Уничтожение означает повторный подъём
-    // нативной карты, а это сотни миллисекунд в главном потоке.
-    log.i('🗺 Блок карты создан, экран: ${widget.otkuda}, номер: $hashCode');
-
     WidgetsBinding.instance.addPostFrameCallback((_) {
       _podpisatsya();
 
@@ -236,11 +231,6 @@ class _MapPreviewCardState extends State<MapPreviewCard>
     _lenta?.removeListener(_proverit);
     _lenta = null;
 
-    // Метка в журнал: по ней видно, сколько раз за сеанс поднималась
-    // нативная карта и кто её поднимал. Подъём дорогой, и лишние должны
-    // быть заметны сразу.
-    log.i('🗺 Поднимаю карту, экран: ${widget.otkuda}, номер: $hashCode');
-
     setState(() {
       _kartaSozdana = true;
       MapService.mapShown();
@@ -271,8 +261,6 @@ class _MapPreviewCardState extends State<MapPreviewCard>
 
   @override
   void dispose() {
-    log.i('🗺 Блок карты уничтожен, экран: ${widget.otkuda}, номер: $hashCode');
-
     _debounce?.cancel();
     _pervayaProverka?.cancel();
     _lenta?.removeListener(_proverit);
