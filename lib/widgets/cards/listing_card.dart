@@ -12,7 +12,6 @@ import 'package:lidle/hive_service.dart';
 import 'package:lidle/pages/bookings/hall_pick_screen.dart';
 import 'package:lidle/pages/full_category_screen/mini_property_details_screen.dart';
 import 'package:cached_network_image/cached_network_image.dart';
-import 'package:lidle/services/kesh_kartinok.dart';
 import 'package:lidle/blocs/wishlist/wishlist_bloc.dart';
 import 'package:lidle/services/api_service.dart';
 import 'package:lidle/services/cart_service.dart';
@@ -683,10 +682,6 @@ class _ListingCardState extends State<ListingCard> {
         imageUrl: path,
         fit: BoxFit.cover,
 
-        // Свой кэш: указатель файлом, а не базой sqlite, иначе лента
-        // запирает базу на десять секунд (16.12.2026).
-        cacheManager: KeshKartinok.instance,
-
         /*
          * РАЗМЕР КАРТИНКИ В ПАМЯТИ ОГРАНИЧЕН (16.12.2026).
          *
@@ -701,7 +696,6 @@ class _ListingCardState extends State<ListingCard> {
          * разница в памяти десятикратная.
          */
         memCacheWidth: 600,
-        maxWidthDiskCache: 1200,
         placeholder: (context, url) => Container(color: const Color(0xFF374B5C)),
         errorWidget: (context, url, error) => Container(
           color: const Color(0xFF374B5C),
@@ -755,9 +749,7 @@ class _ListingCardState extends State<ListingCard> {
     return CachedNetworkImage(
       imageUrl: url,
       fit: BoxFit.cover,
-      cacheManager: KeshKartinok.instance,
       memCacheWidth: 600,
-      maxWidthDiskCache: 1200,
       placeholder: (_, __) => Container(color: formBackground),
       errorWidget: (_, __, ___) => Container(
         color: formBackground,

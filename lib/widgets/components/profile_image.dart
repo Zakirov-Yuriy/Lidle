@@ -8,7 +8,6 @@
 
 import 'dart:io';
 import 'package:cached_network_image/cached_network_image.dart';
-import 'package:lidle/services/kesh_kartinok.dart';
 import 'package:flutter/material.dart';
 
 /// Возвращает виджет изображения профиля.
@@ -48,10 +47,6 @@ Widget buildProfileImage(
       width: width,
       height: height,
       fit: fit,
-
-      // Тот же кэш, что у картинок объявлений (16.12.2026): один указатель
-      // на всё приложение, файлом, без базы sqlite и её замков.
-      cacheManager: KeshKartinok.instance,
 
       // Аватарка маленькая, держать её в памяти в полном размере незачем.
       memCacheWidth: 300,
