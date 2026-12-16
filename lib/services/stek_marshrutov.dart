@@ -24,6 +24,7 @@
 // где-то в стопке экран сообщений» он не решает.
 
 import 'package:flutter/widgets.dart';
+import 'package:lidle/core/logger.dart';
 
 /// Наблюдатель, который помнит имена открытых экранов по порядку.
 class StekMarshrutov extends NavigatorObserver {
@@ -46,21 +47,52 @@ class StekMarshrutov extends NavigatorObserver {
   /// Снимок стопки, для журнала.
   static List<String> get snimok => List<String>.unmodifiable(_imena);
 
+  /*
+   * ВРЕМЕННАЯ МЕТКА (16.12.2026): кто открывает экраны.
+   *
+   * Главная создаётся дважды, и по коду виновник не ищется. Здесь виден и
+   * сам переход, и вся цепочка вызовов, которая его сделала. Стек печатаем
+   * кусками по четыре строки: длинную запись Android обрезает.
+   *
+   * Уберу сразу после починки.
+   */
+  static void _otkuda(String zagolovok) {
+    log.i('🧭 $zagolovok');
+
+    final stroki = StackTrace.current.toString().split('\n');
+
+    for (var i = 1; i < stroki.length && i < 25; i += 4) {
+      log.i('🧭 ${stroki.skip(i).take(4).join('\n🧭 ')}');
+    }
+  }
+
   @override
   void didPush(Route<dynamic> route, Route<dynamic>? previousRoute) {
     _imena.add(_imya(route));
+    _otkuda(
+      'Открыт: "${_imya(route)}", было "${_imya(previousRoute)}", '
+      'в стопке ${_imena.length}: ${_imena.join(" | ")}',
+    );
     super.didPush(route, previousRoute);
   }
 
   @override
   void didPop(Route<dynamic> route, Route<dynamic>? previousRoute) {
     _ubrat(_imya(route));
+    log.i(
+      '🧭 Закрыт: "${_imya(route)}", в стопке ${_imena.length}: '
+      '${_imena.join(" | ")}',
+    );
     super.didPop(route, previousRoute);
   }
 
   @override
   void didRemove(Route<dynamic> route, Route<dynamic>? previousRoute) {
     _ubrat(_imya(route));
+    log.i(
+      '🧭 Убран: "${_imya(route)}", в стопке ${_imena.length}: '
+      '${_imena.join(" | ")}',
+    );
     super.didRemove(route, previousRoute);
   }
 
@@ -74,6 +106,11 @@ class StekMarshrutov extends NavigatorObserver {
     } else {
       _imena.add(_imya(newRoute));
     }
+
+    _otkuda(
+      'Подменён: "$staroe" на "${_imya(newRoute)}", '
+      'в стопке ${_imena.length}: ${_imena.join(" | ")}',
+    );
 
     super.didReplace(newRoute: newRoute, oldRoute: oldRoute);
   }
