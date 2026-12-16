@@ -681,6 +681,22 @@ class _ListingCardState extends State<ListingCard> {
       return CachedNetworkImage(
         imageUrl: path,
         fit: BoxFit.cover,
+
+        /*
+         * РАЗМЕР КАРТИНКИ В ПАМЯТИ ОГРАНИЧЕН (16.12.2026).
+         *
+         * Было: снимок разворачивался в памяти целиком, как его прислал
+         * продавец. Фотография с телефона это три-четыре тысячи точек по
+         * ширине, то есть несколько десятков мегабайт в распакованном виде,
+         * а карточек в ленте сотни. Отсюда и «Приложение не отвечает», и
+         * вылеты без следа в журнале: памяти просто не остаётся.
+         *
+         * Карточка в ленте занимает половину ширины телефона, то есть от
+         * силы шестьсот точек. Больше в неё всё равно не поместится, а
+         * разница в памяти десятикратная.
+         */
+        memCacheWidth: 600,
+        maxWidthDiskCache: 1200,
         placeholder: (context, url) => Container(color: const Color(0xFF374B5C)),
         errorWidget: (context, url, error) => Container(
           color: const Color(0xFF374B5C),
@@ -727,6 +743,9 @@ class _ListingCardState extends State<ListingCard> {
     return Image.network(
       url,
       fit: BoxFit.cover,
+      // Та же причина, что у картинок объявлений: не держим в памяти
+      // снимок в полном разрешении ради карточки шириной в пол-экрана.
+      cacheWidth: 600,
       errorBuilder: (_, __, ___) => Container(
         color: formBackground,
         child: const Icon(Icons.photo_outlined, color: textMuted, size: 28),
