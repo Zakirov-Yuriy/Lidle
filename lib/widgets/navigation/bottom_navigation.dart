@@ -88,7 +88,9 @@ class BottomNavigation extends StatelessWidget {
               return 4;
             case ProfileDashboard.routeName:
               return 5;
-            case SellerProfileScreen.routeName:
+            // Своя витрина и чужая различаются именем (16.12.2026): значок
+            // магазина горит только на своей.
+            case SellerProfileScreen.myRouteName:
               return 6;
             default:
               return -1; // На дочерних экранах все иконки белые

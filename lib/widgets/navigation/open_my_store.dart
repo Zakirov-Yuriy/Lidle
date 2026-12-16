@@ -15,6 +15,7 @@
 import 'package:flutter/material.dart';
 
 import 'package:lidle/pages/full_category_screen/seller_profile_screen.dart';
+import 'package:lidle/services/stek_marshrutov.dart';
 import 'package:lidle/services/user_service.dart';
 
 /// Открыть витрину текущего пользователя.
@@ -37,11 +38,27 @@ void openMyStore(BuildContext context) {
           ? NetworkImage(avatar)
           : const AssetImage('assets/profile_dashboard/default-photo.svg');
 
+  /*
+   * ВОЗВРАЩАЕМСЯ НА СВОЮ ВИТРИНУ, А НЕ ОТКРЫВАЕМ ВТОРУЮ (16.12.2026).
+   *
+   * Иначе каждый заход по значку магазина создавал новую витрину: список
+   * товаров грузился заново и прыгал в начало, хотя человек только что его
+   * листал, а в памяти копились живые копии экрана.
+   */
+  if (StekMarshrutov.soderzhit(SellerProfileScreen.myRouteName)) {
+    Navigator.of(context).popUntil(
+      (route) => route.settings.name == SellerProfileScreen.myRouteName,
+    );
+
+    return;
+  }
+
   Navigator.of(context).push(
     MaterialPageRoute(
       // Имя маршрута нужно нижнему меню: по нему подсвечивается пункт
-      // магазина, когда человек уже стоит на своей витрине.
-      settings: const RouteSettings(name: SellerProfileScreen.routeName),
+      // магазина, когда человек уже стоит на своей витрине, и по нему же
+      // меню возвращается на неё вместо открытия копии.
+      settings: const RouteSettings(name: SellerProfileScreen.myRouteName),
       builder: (_) => SellerProfileScreen(
         sellerName: displayName,
         sellerAvatar: avatarProvider,

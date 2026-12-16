@@ -63,6 +63,13 @@ const String shoppingCartAsset = 'assets/BottomNavigation/shopping-cart-01.png';
 class SellerProfileScreen extends StatefulWidget {
   static const String routeName = "/seller-profile";
 
+  /// СВОЯ витрина открывается под отдельным именем (16.12.2026).
+  ///
+  /// Имя у маршрута одно на всех продавцов, и по нему нельзя отличить свою
+  /// витрину от чужой. Нижнему меню это нужно: вернуться по значку магазина
+  /// оно должно на СВОЮ витрину, а попав на чужую, увело бы человека не туда.
+  static const String myRouteName = "/my-store";
+
   final String sellerName;
   final ImageProvider sellerAvatar;
 
