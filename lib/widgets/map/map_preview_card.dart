@@ -58,7 +58,26 @@ class MapPreviewCard extends StatefulWidget {
   State<MapPreviewCard> createState() => _MapPreviewCardState();
 }
 
-class _MapPreviewCardState extends State<MapPreviewCard> {
+class _MapPreviewCardState extends State<MapPreviewCard>
+    with AutomaticKeepAliveClientMixin {
+  /*
+   * БЛОК КАРТЫ НЕ ВЫГРУЖАЕТСЯ ИЗ ЛЕНТЫ (16.12.2026).
+   *
+   * Лента выбрасывает из дерева всё, что уехало достаточно далеко за край
+   * экрана, и строит заново, когда человек возвращается. Для карточки
+   * объявления это правильно и дёшево. Для нативной карты это беда: вместе
+   * с блоком уничтожается и поднимается заново сама карта, а её подъём
+   * занимает сотни миллисекунд в главном потоке.
+   *
+   * Так и получалось в журнале: «Поднимаю карту в ленте» появлялось второй
+   * раз ровно после того, как человек пролистал ленту вниз и вернулся.
+   *
+   * Здесь мы просим ленту оставить блок в живых. Он один на экран, и его
+   * вес несравним с ценой повторного подъёма карты.
+   */
+  @override
+  bool get wantKeepAlive => true;
+
   /*
    * ВЫСОТА КАРТЫ В ЛЕНТЕ (правка 08.12.2026, задача 105).
    *
@@ -262,6 +281,9 @@ class _MapPreviewCardState extends State<MapPreviewCard> {
 
   @override
   Widget build(BuildContext context) {
+    // Обязателен для сохранения блока в ленте, см. wantKeepAlive выше.
+    super.build(context);
+
     // Ключа карт в сборке нет: блок просто не показываем, как и везде.
     if (!MapService.ready) return const SizedBox.shrink();
 
