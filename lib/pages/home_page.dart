@@ -724,6 +724,7 @@ class _HomePageState extends State<HomePage>
                                       MapPreviewCard(
                                         key: _klyuchKarty,
                                         query: _searchQuery,
+                                        otkuda: 'главная',
                                       ),
 
                                       _buildLatestSection(

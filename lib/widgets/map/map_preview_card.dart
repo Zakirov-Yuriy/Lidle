@@ -38,7 +38,11 @@ class MapPreviewCard extends StatefulWidget {
     this.query,
     this.categoryId,
     this.catalogId,
+    this.otkuda = 'неизвестно',
   });
+
+  /// Откуда блок: нужен только для журнала, чтобы различать экраны.
+  final String otkuda;
 
   /// Поисковый запрос с главного экрана. Пусто значит вся площадка.
   final String? query;
@@ -151,7 +155,7 @@ class _MapPreviewCardState extends State<MapPreviewCard>
     // Парная метка с той, что в dispose: по ним видно, кто и когда
     // уничтожает блок карты. Уничтожение означает повторный подъём
     // нативной карты, а это сотни миллисекунд в главном потоке.
-    log.i('🗺 Блок карты создан');
+    log.i('🗺 Блок карты создан, экран: ${widget.otkuda}, номер: $hashCode');
 
     WidgetsBinding.instance.addPostFrameCallback((_) {
       _podpisatsya();
@@ -235,7 +239,7 @@ class _MapPreviewCardState extends State<MapPreviewCard>
     // Метка в журнал: по ней видно, сколько раз за сеанс поднималась
     // нативная карта и кто её поднимал. Подъём дорогой, и лишние должны
     // быть заметны сразу.
-    log.i('🗺 Поднимаю карту в ленте (отбор: $_otbor)');
+    log.i('🗺 Поднимаю карту, экран: ${widget.otkuda}, номер: $hashCode');
 
     setState(() {
       _kartaSozdana = true;
@@ -267,7 +271,7 @@ class _MapPreviewCardState extends State<MapPreviewCard>
 
   @override
   void dispose() {
-    log.i('🗺 Блок карты уничтожен (карта была поднята: $_kartaSozdana)');
+    log.i('🗺 Блок карты уничтожен, экран: ${widget.otkuda}, номер: $hashCode');
 
     _debounce?.cancel();
     _pervayaProverka?.cancel();

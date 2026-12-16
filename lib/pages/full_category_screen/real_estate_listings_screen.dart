@@ -1176,6 +1176,7 @@ class _RealEstateListingsScreenState extends State<RealEstateListingsScreen> {
                     // (16.12.2026): та же причина, что на главной.
                     child: MapPreviewCard(
                       key: _klyuchKarty,
+                      otkuda: 'выдача',
                       query: _serverSearch.isEmpty ? null : _serverSearch,
                       categoryId: widget.categoryId,
                       catalogId: widget.catalogId,
