@@ -148,6 +148,11 @@ class _MapPreviewCardState extends State<MapPreviewCard>
   void initState() {
     super.initState();
 
+    // Парная метка с той, что в dispose: по ним видно, кто и когда
+    // уничтожает блок карты. Уничтожение означает повторный подъём
+    // нативной карты, а это сотни миллисекунд в главном потоке.
+    log.i('🗺 Блок карты создан');
+
     WidgetsBinding.instance.addPostFrameCallback((_) {
       _podpisatsya();
 
@@ -262,6 +267,8 @@ class _MapPreviewCardState extends State<MapPreviewCard>
 
   @override
   void dispose() {
+    log.i('🗺 Блок карты уничтожен (карта была поднята: $_kartaSozdana)');
+
     _debounce?.cancel();
     _pervayaProverka?.cancel();
     _lenta?.removeListener(_proverit);
