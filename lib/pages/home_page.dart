@@ -98,6 +98,9 @@ class _HomePageState extends State<HomePage>
   @override
   bool get wantKeepAlive => true;
 
+  /// Ключ блока карты: живёт столько же, сколько экран.
+  final GlobalKey _klyuchKarty = GlobalKey();
+
   @override
   void initState() {
     super.initState();
@@ -700,7 +703,16 @@ class _HomePageState extends State<HomePage>
                                        * сужает карту, пустой показывает
                                        * всю площадку.
                                        */
-                                      MapPreviewCard(query: _searchQuery),
+                                      // Ключ закрепляет блок карты за своим
+                                      // состоянием (16.12.2026): без него
+                                      // перестройка главной могла создать его
+                                      // заново, а вместе с ним и нативную
+                                      // карту, самый дорогой объект в
+                                      // приложении.
+                                      MapPreviewCard(
+                                        key: _klyuchKarty,
+                                        query: _searchQuery,
+                                      ),
 
                                       _buildLatestSection(
                                         listingsState,

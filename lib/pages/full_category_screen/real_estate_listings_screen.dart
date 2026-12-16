@@ -197,6 +197,9 @@ class _RealEstateListingsScreenState extends State<RealEstateListingsScreen> {
 
   late final ScrollController _scrollController;
 
+  /// Ключ блока карты: живёт столько же, сколько экран.
+  final GlobalKey _klyuchKarty = GlobalKey();
+
   @override
   void initState() {
     super.initState();
@@ -1169,7 +1172,10 @@ class _RealEstateListingsScreenState extends State<RealEstateListingsScreen> {
                    * же раздел.
                    */
                   SliverToBoxAdapter(
+                    // Ключ закрепляет блок карты за своим состоянием
+                    // (16.12.2026): та же причина, что на главной.
                     child: MapPreviewCard(
+                      key: _klyuchKarty,
                       query: _serverSearch.isEmpty ? null : _serverSearch,
                       categoryId: widget.categoryId,
                       catalogId: widget.catalogId,

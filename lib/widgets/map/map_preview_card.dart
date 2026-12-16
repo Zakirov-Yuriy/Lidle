@@ -208,6 +208,11 @@ class _MapPreviewCardState extends State<MapPreviewCard> {
     _lenta?.removeListener(_proverit);
     _lenta = null;
 
+    // Метка в журнал: по ней видно, сколько раз за сеанс поднималась
+    // нативная карта и кто её поднимал. Подъём дорогой, и лишние должны
+    // быть заметны сразу.
+    log.i('🗺 Поднимаю карту в ленте (отбор: $_otbor)');
+
     setState(() {
       _kartaSozdana = true;
       MapService.mapShown();
