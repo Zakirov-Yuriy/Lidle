@@ -98,39 +98,59 @@ class _MapPreviewCardState extends State<MapPreviewCard> {
   Widget? _mapView;
 
   /*
-   * КАРТА РОЖДАЕТСЯ, ТОЛЬКО КОГДА БЛОК ПОКАЗАЛСЯ НА ЭКРАНЕ
-   * (16.12.2026).
+   * КАРТА РОЖДАЕТСЯ ОДИН РАЗ, И ТОЛЬКО КОГДА БЛОК ПОКАЗАЛСЯ НА ЭКРАНЕ
+   * (16.12.2026, уточнено после проверки).
    *
    * ЧТО БЫЛО. Нативная карта создавалась вместе с лентой, даже если блок
    * лежал далеко внизу и человек до него не долистал. В журнале это видно
    * как «Hosting view in view hierarchy for platform view» и разбор стилей
-   * карты по триста-семьсот миллисекунд В ГЛАВНОМ ПОТОКЕ, рядом с
-   * «Skipped 172 frames». А таких лент у нас две, главная и выдача, и
-   * каждая держала свою карту всё время, пока экран жив.
+   * карты по триста-семьсот миллисекунд В ГЛАВНОМ ПОТОКЕ, рядом со
+   * «Skipped 172 frames». Лент у нас две, главная и выдача, и каждая
+   * держала свою карту всё время жизни экрана.
    *
-   * Из этого и складывались замирания на десяток секунд и «Приложение не
-   * отвечает»: нативная карта самый тяжёлый объект в приложении, и
-   * держать их несколько без нужды нельзя.
+   * ПЕРВАЯ ПОПЫТКА БЫЛА НЕВЕРНОЙ. Я не только откладывал создание, но и
+   * УБИРАЛ карту, когда блок уезжал далеко. Выглядело это плохо: человек
+   * возвращался к блоку и снова видел серый прямоугольник, пока карта
+   * поднимается заново. Пересоздание нативной карты и есть самое дорогое
+   * действие, ради избавления от которого всё затевалось.
    *
-   * ЧТО СТАЛО. Пока блок не виден, на его месте стоит та же серая
-   * подложка, что и во время загрузки. Блок подъехал к экрану, карта
-   * создаётся. Человек ушёл далеко вверх, карта убирается и отдаёт
-   * память.
-   *
-   * ЗАПАС НЕСИММЕТРИЧНЫЙ НАРОЧНО: создаём чуть раньше появления, чтобы
-   * человек не увидел пустоту, а убираем только когда блок ушёл заметно
-   * далеко. Иначе лёгкое покачивание ленты у границы пересоздавало бы
-   * карту снова и снова, а это ровно то, от чего уходим.
+   * КАК СЕЙЧАС. Карта создаётся при первом появлении блока на экране и
+   * дальше живёт, пока жив экран. Старт приложения её больше не ждёт, а
+   * повторных подъёмов не происходит вовсе.
    */
-  bool _kartaNuzhna = false;
+  bool _kartaSozdana = false;
 
   ScrollPosition? _lenta;
+
+  /// Страховка на случай, если к первому кадру размеры ещё не устоялись.
+  Timer? _pervayaProverka;
 
   @override
   void initState() {
     super.initState();
 
-    WidgetsBinding.instance.addPostFrameCallback((_) => _podpisatsya());
+    WidgetsBinding.instance.addPostFrameCallback((_) {
+      _podpisatsya();
+
+      // Блок может оказаться видимым сразу, без единой прокрутки: тогда
+      // слушателя никто не дёрнет, и проверить надо самим. Повторяем
+      // несколько раз, пока лента раскладывается.
+      _pervayaProverka = Timer.periodic(
+        const Duration(milliseconds: 300),
+        (t) {
+          if (!mounted || _kartaSozdana) {
+            t.cancel();
+
+            return;
+          }
+
+          if (t.tick > 20) t.cancel();
+
+          _podpisatsya();
+          _proverit();
+        },
+      );
+    });
   }
 
   @override
@@ -141,13 +161,19 @@ class _MapPreviewCardState extends State<MapPreviewCard> {
 
   /// Подписаться на прокрутку той ленты, внутри которой стоит блок.
   void _podpisatsya() {
-    if (!mounted) return;
+    if (!mounted || _kartaSozdana) return;
 
     final position = Scrollable.maybeOf(context)?.position;
 
-    if (position == null || identical(position, _lenta)) {
-      // Ленты нет вовсе (блок стоит сам по себе) — показываем карту сразу.
-      if (position == null && !_kartaNuzhna) _vklyuchitKartu(true);
+    if (position == null) {
+      // Ленты нет вовсе: блок стоит сам по себе, показываем карту сразу.
+      _sozdatKartu();
+
+      return;
+    }
+
+    if (identical(position, _lenta)) {
+      _proverit();
 
       return;
     }
@@ -159,9 +185,9 @@ class _MapPreviewCardState extends State<MapPreviewCard> {
     _proverit();
   }
 
-  /// Видно ли блок сейчас, с запасом в пол-экрана.
+  /// Виден ли блок сейчас, с запасом в пол-экрана снизу.
   void _proverit() {
-    if (!mounted) return;
+    if (!mounted || _kartaSozdana) return;
 
     final box = context.findRenderObject() as RenderBox?;
 
@@ -171,39 +197,21 @@ class _MapPreviewCardState extends State<MapPreviewCard> {
     final niz = verh + box.size.height;
     final ekran = MediaQuery.of(context).size.height;
 
-    // Создаём, когда блок подошёл на пол-экрана.
-    final blizko = niz > -ekran * 0.5 && verh < ekran * 1.5;
-
-    // Убираем, только когда ушёл на полтора экрана.
-    final daleko = niz < -ekran * 1.5 || verh > ekran * 2.5;
-
-    if (blizko && !_kartaNuzhna) {
-      _vklyuchitKartu(true);
-    } else if (daleko && _kartaNuzhna) {
-      _vklyuchitKartu(false);
-    }
+    // Создаём, когда блок подошёл на пол-экрана снизу или уже виден.
+    if (niz > -ekran * 0.5 && verh < ekran * 1.5) _sozdatKartu();
   }
 
-  void _vklyuchitKartu(bool nuzhna) {
-    if (nuzhna == _kartaNuzhna) return;
+  void _sozdatKartu() {
+    if (_kartaSozdana || !mounted) return;
+
+    _pervayaProverka?.cancel();
+    _lenta?.removeListener(_proverit);
+    _lenta = null;
 
     setState(() {
-      _kartaNuzhna = nuzhna;
-
-      if (nuzhna) {
-        MapService.mapShown();
-        _mapView = YandexMap(onMapCreated: _onMapCreated);
-      } else {
-        MapService.mapHidden();
-        _mapView = null;
-
-        // Ссылки на нативные объекты тоже отпускаем: иначе карта уйдёт, а
-        // её внутренности останутся висеть в памяти.
-        _map = null;
-        _points = null;
-        _drawnFor = '';
-        _pervayaZagruzka = true;
-      }
+      _kartaSozdana = true;
+      MapService.mapShown();
+      _mapView = YandexMap(onMapCreated: _onMapCreated);
     });
   }
 
@@ -231,11 +239,12 @@ class _MapPreviewCardState extends State<MapPreviewCard> {
   @override
   void dispose() {
     _debounce?.cancel();
+    _pervayaProverka?.cancel();
     _lenta?.removeListener(_proverit);
 
     // Говорим «карта ушла» только если она действительно была создана:
     // счётчик карт в службе иначе уйдёт в минус.
-    if (_kartaNuzhna) MapService.mapHidden();
+    if (_kartaSozdana) MapService.mapHidden();
 
     super.dispose();
   }
