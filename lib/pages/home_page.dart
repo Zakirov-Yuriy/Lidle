@@ -105,6 +105,11 @@ class _HomePageState extends State<HomePage>
   void initState() {
     super.initState();
 
+    // Временная метка со стеком вызовов (16.12.2026): по ней видно, КТО
+    // создаёт главную. Их оказалось две одновременно, и по коду виновник
+    // не ищется. После починки метку уберу.
+    log.i('🏠 Главная создана, номер: $hashCode\nКто создал:\n${StackTrace.current}');
+
     WidgetsBinding.instance.addObserver(this);
     
     // Инициализируем ScrollController
@@ -409,6 +414,8 @@ class _HomePageState extends State<HomePage>
 
   @override
   void dispose() {
+    log.i('🏠 Главная уничтожена, номер: $hashCode');
+
     _vozvratProkrutki?.cancel();
     WidgetsBinding.instance.removeObserver(this);
     
