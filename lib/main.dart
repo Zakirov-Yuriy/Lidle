@@ -25,6 +25,7 @@ import 'package:lidle/blocs/auth/auth_bloc.dart';
 import 'package:lidle/blocs/auth/auth_state.dart';
 import 'package:lidle/blocs/auth/auth_event.dart';
 import 'package:lidle/services/push_router.dart';
+import 'package:lidle/services/stek_marshrutov.dart';
 import 'package:lidle/services/token_service.dart';
 import 'package:lidle/pages/auth/sign_in_screen.dart';
 import 'package:lidle/pages/home_page.dart';
@@ -571,7 +572,10 @@ class LidleApp extends StatelessWidget {
           ),
           localizationsDelegates: GlobalMaterialLocalizations.delegates,
           supportedLocales: const [Locale('en', ''), Locale('ru', '')],
-          navigatorObservers: [routeObserver],
+          // Второй наблюдатель ведёт список открытых экранов (16.12.2026):
+          // по нему нижнее меню возвращается к уже открытому экрану вместо
+          // того, чтобы плодить копии.
+          navigatorObservers: [routeObserver, StekMarshrutov.instance],
           // Обработка ошибок при построении
           builder: (context, home) {
             return home ?? ErrorWidget(Exception('Unknown error'));

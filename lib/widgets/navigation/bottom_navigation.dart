@@ -17,6 +17,7 @@ import 'package:lidle/pages/profile_menu/settings/contact_data/contact_data_scre
 import 'package:lidle/pages/profile_menu/settings/contact_data/company_contact_data_screen.dart';
 import 'package:lidle/pages/auth/social_email_screen.dart';
 import 'package:lidle/services/api_service.dart';
+import 'package:lidle/services/stek_marshrutov.dart';
 import 'package:lidle/services/store_menu_service.dart';
 import 'package:lidle/services/token_service.dart';
 import 'package:lidle/pages/full_category_screen/seller_profile_screen.dart';
@@ -454,10 +455,45 @@ class BottomNavigation extends StatelessWidget {
         return false;
     }
 
-    // Используем pushNamed для всех экранов, чтобы сохранить стек навигации
-    // Это позволяет пользователю вернуться на предыдущий экран по кнопке back
-    Navigator.of(context).pushNamed(routeName);
-    
+    /*
+     * ВОЗВРАЩАЕМСЯ К ОТКРЫТОМУ ЭКРАНУ, А НЕ ОТКРЫВАЕМ КОПИЮ
+     * (16.12.2026).
+     *
+     * Так было: `pushNamed` на каждое нажатие. Человек идёт с главной в
+     * сообщения и обратно на главную, и в стопке уже три экрана, причём
+     * вторая главная создана заново. Лента грузится с нуля и прыгает наверх,
+     * хотя человек листал её пять минут, а механизм возврата на место в
+     * `home_page.dart` не срабатывает: он рассчитан на возврат назад, а не на
+     * появление новой копии.
+     *
+     * Дальше росло и ломалось: за несколько минут в стопке набиралось два
+     * десятка живых экранов со своими подписками, таймерами и картинками.
+     * Отсюда замирания на десяток секунд и «Приложение не отвечает».
+     *
+     * Стало: если такой экран уже открыт, возвращаемся к нему. Главная при
+     * этом остаётся той же самой, со своей лентой и своим местом прокрутки,
+     * а стопка перестаёт расти.
+     */
+    final navigator = Navigator.of(context);
+
+    // ГЛАВНАЯ ОСОБАЯ. Она лежит в самом низу стопки и имени `/home` не имеет:
+    // приложение открывает её как стартовый экран, а не по маршруту.
+    if (index == 0) {
+      if (StekMarshrutov.soderzhit(routeName)) {
+        navigator.popUntil((route) => route.settings.name == routeName);
+      } else {
+        navigator.popUntil((route) => route.isFirst);
+      }
+
+      return true;
+    }
+
+    if (StekMarshrutov.soderzhit(routeName)) {
+      navigator.popUntil((route) => route.settings.name == routeName);
+    } else {
+      navigator.pushNamed(routeName);
+    }
+
     return true; // Навигация успешна
   }
 }
