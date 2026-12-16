@@ -48,22 +48,14 @@ class StekMarshrutov extends NavigatorObserver {
   static List<String> get snimok => List<String>.unmodifiable(_imena);
 
   /*
-   * ВРЕМЕННАЯ МЕТКА (16.12.2026): кто открывает экраны.
+   * ВРЕМЕННАЯ МЕТКА (16.12.2026): что сейчас в стопке экранов.
    *
-   * Главная создаётся дважды, и по коду виновник не ищется. Здесь виден и
-   * сам переход, и вся цепочка вызовов, которая его сделала. Стек печатаем
-   * кусками по четыре строки: длинную запись Android обрезает.
-   *
-   * Уберу сразу после починки.
+   * Цепочку вызовов печатать больше не нужно, виновников мы нашли. Осталась
+   * одна строка на переход, по ней видно, растёт стопка или нет. Уберу,
+   * когда убедимся, что всё держится.
    */
   static void _otkuda(String zagolovok) {
     log.i('🧭 $zagolovok');
-
-    final stroki = StackTrace.current.toString().split('\n');
-
-    for (var i = 1; i < stroki.length && i < 25; i += 4) {
-      log.i('🧭 ${stroki.skip(i).take(4).join('\n🧭 ')}');
-    }
   }
 
   @override

@@ -11,6 +11,8 @@ import '../../pages/add_listing/category_selection_screen.dart';
 import '../../pages/my_purchases_screen.dart'; // Import MyPurchasesScreen
 import '../../pages/products/cart_screen.dart';
 import '../../pages/messages/messages_page.dart'; // Import MessagesPage
+import '../../pages/home_page.dart';
+import '../../widgets/navigation/perehod_po_menyu.dart';
 
 /// Bloc для управления состоянием навигации.
 /// Обрабатывает события навигации и управляет переходами между страницами.
@@ -254,9 +256,32 @@ class NavigationBloc extends Bloc<NavigationEvent, NavigationState> {
     // Навигация будет выполнена в UI через BlocListener
   }
 
+  /*
+   * ОДИН ПЕРЕХОД НА ОДНО НАЖАТИЕ (16.12.2026).
+   *
+   * Так было: одно нажатие на «Профиль» открывало ТРИ экрана профиля подряд.
+   * В журнале это видно дословно: в стопке лежит
+   * `/profile-dashboard | /profile-dashboard | /profile-dashboard`.
+   *
+   * Почему так выходило. Нижняя панель открывает экран сама, а кроме того
+   * блок навигации рассылает состояние «иду в профиль» ВСЕМ открытым
+   * экранам, и каждый из них просит выполнить переход ещё раз. Экранов в
+   * стопке два или три, вот и переходов столько же.
+   *
+   * Стало: помним, по какому состоянию переход уже выполнен, и повтор
+   * пропускаем. Первый, кто откликнулся, делает дело, остальные молчат.
+   * Поведение кнопок при этом прежнее: человек по-прежнему попадает туда же,
+   * куда попадал, просто одним экраном, а не стопкой одинаковых.
+   */
+  NavigationState? _perehodVypolnen;
+
   /// Метод для выполнения навигации с учетом контекста.
   /// [context] - BuildContext для выполнения навигации.
   void executeNavigation(BuildContext context) {
+    if (identical(_perehodVypolnen, state)) return;
+
+    _perehodVypolnen = state;
+
     if (state is NavigationToProfile) {
       _executeProfileNavigation(context);
     } else if (state is NavigationToHome) {
@@ -283,7 +308,7 @@ class NavigationBloc extends Bloc<NavigationEvent, NavigationState> {
     if (!context.mounted) return;
 
     if (token != null && token.isNotEmpty) {
-      Navigator.of(context).pushNamed(ProfileDashboard.routeName);
+      perejtiPoMenyu(context, ProfileDashboard.routeName);
     } else {
       Navigator.of(context).pushNamedAndRemoveUntil(
         SignInScreen.routeName,
@@ -294,12 +319,12 @@ class NavigationBloc extends Bloc<NavigationEvent, NavigationState> {
 
   /// Выполняет навигацию к домашней странице.
   void _executeHomeNavigation(BuildContext context) {
-    Navigator.of(context).pushReplacementNamed('/');
+    perejtiPoMenyu(context, HomePage.routeName, glavnaya: true);
   }
 
   /// Выполняет навигацию к избранному.
   void _executeFavoritesNavigation(BuildContext context) {
-    Navigator.of(context).pushNamed(FavoritesScreen.routeName);
+    perejtiPoMenyu(context, FavoritesScreen.routeName);
   }
 
   /// Выполняет навигацию к экрану входа.
@@ -312,17 +337,17 @@ class NavigationBloc extends Bloc<NavigationEvent, NavigationState> {
 
   /// Выполняет навигацию к добавлению объявления.
   void _executeAddListingNavigation(BuildContext context) {
-    Navigator.of(context).pushNamed(AddListingScreen.routeName);
+    perejtiPoMenyu(context, AddListingScreen.routeName);
   }
 
   /// Выполняет навигацию к выбору категории объявления.
   void _executeCategorySelectionNavigation(BuildContext context) {
-    Navigator.of(context).pushNamed(CategorySelectionScreen.routeName);
+    perejtiPoMenyu(context, CategorySelectionScreen.routeName);
   }
 
   /// Выполняет навигацию к Моим покупкам.
   void _executeMyPurchasesNavigation(BuildContext context) {
-    Navigator.of(context).pushNamed(MyPurchasesScreen.routeName);
+    perejtiPoMenyu(context, MyPurchasesScreen.routeName);
   }
 
   /// Выполняет навигацию к корзине.
@@ -340,6 +365,6 @@ class NavigationBloc extends Bloc<NavigationEvent, NavigationState> {
 
   /// Выполняет навигацию к сообщениям.
   void _executeMessagesNavigation(BuildContext context) {
-    Navigator.of(context).pushNamed(MessagesPage.routeName);
+    perejtiPoMenyu(context, MessagesPage.routeName);
   }
 }

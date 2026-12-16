@@ -53,6 +53,7 @@ import 'package:lidle/core/logger.dart';
 import 'package:lidle/widgets/dialogs/phone_dialog.dart';
 import 'package:lidle/pages/messages/chat_page.dart';
 import 'package:lidle/models/message_model.dart';
+import 'package:lidle/widgets/navigation/perehod_po_menyu.dart';
 
 // ============================================================
 // "Экран профиля продавца"
@@ -3115,15 +3116,17 @@ class _SellerProfileScreenState extends State<SellerProfileScreen> {
     switch (index) {
       case 0:
         routeName = HomePage.routeName;
-        Navigator.of(context).pushReplacementNamed(routeName);
+        // Домик: возвращаемся к уже открытой главной, а не
+        // подменяем этот экран второй её копией (16.12.2026).
+        perejtiPoMenyu(context, routeName, glavnaya: true);
         break;
       case 1:
         routeName = FullCategoryScreen.routeName;
-        Navigator.of(context).pushReplacementNamed(routeName);
+        perejtiPoMenyu(context, routeName, podmenoy: true);
         break;
       case 2:
         routeName = CategorySelectionScreen.routeName;
-        Navigator.of(context).pushReplacementNamed(routeName);
+        perejtiPoMenyu(context, routeName, podmenoy: true);
         break;
       case 3:
         // Гостю — корзина, вошедшему — покупки (17.09.2026). У этого экрана
@@ -3141,15 +3144,15 @@ class _SellerProfileScreenState extends State<SellerProfileScreen> {
         }
 
         routeName = MyPurchasesScreen.routeName;
-        Navigator.of(context).pushReplacementNamed(routeName);
+        perejtiPoMenyu(context, routeName, podmenoy: true);
         break;
       case 4:
         routeName = MessagesPage.routeName;
-        Navigator.of(context).pushReplacementNamed(routeName);
+        perejtiPoMenyu(context, routeName, podmenoy: true);
         break;
       case 5:
         routeName = ProfileDashboard.routeName;
-        Navigator.of(context).pushReplacementNamed(routeName);
+        perejtiPoMenyu(context, routeName, podmenoy: true);
         break;
       case 6:
         // Свой магазин. Экрану нужны имя, аватарка и id продавца, поэтому

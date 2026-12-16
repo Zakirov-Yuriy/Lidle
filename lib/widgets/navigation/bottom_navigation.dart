@@ -17,11 +17,11 @@ import 'package:lidle/pages/profile_menu/settings/contact_data/contact_data_scre
 import 'package:lidle/pages/profile_menu/settings/contact_data/company_contact_data_screen.dart';
 import 'package:lidle/pages/auth/social_email_screen.dart';
 import 'package:lidle/services/api_service.dart';
-import 'package:lidle/services/stek_marshrutov.dart';
 import 'package:lidle/services/store_menu_service.dart';
 import 'package:lidle/services/token_service.dart';
 import 'package:lidle/pages/full_category_screen/seller_profile_screen.dart';
 import 'package:lidle/widgets/navigation/open_my_store.dart';
+import 'package:lidle/widgets/navigation/perehod_po_menyu.dart';
 import 'package:lidle/widgets/navigation/nav_metrics.dart';
 import 'package:lidle/widgets/components/custom_error_snackbar.dart';
 import 'package:lidle/widgets/dialogs/fill_contacts_dialog.dart';
@@ -488,25 +488,12 @@ class BottomNavigation extends StatelessWidget {
      * этом остаётся той же самой, со своей лентой и своим местом прокрутки,
      * а стопка перестаёт расти.
      */
-    final navigator = Navigator.of(context);
-
+    // Само правило живёт в `perehod_po_menyu.dart`: нижнее меню нарисовано в
+    // приложении пять раз, и одинаковое поведение держим в одном месте.
+    //
     // ГЛАВНАЯ ОСОБАЯ. Она лежит в самом низу стопки и имени `/home` не имеет:
     // приложение открывает её как стартовый экран, а не по маршруту.
-    if (index == 0) {
-      if (StekMarshrutov.soderzhit(routeName)) {
-        navigator.popUntil((route) => route.settings.name == routeName);
-      } else {
-        navigator.popUntil((route) => route.isFirst);
-      }
-
-      return true;
-    }
-
-    if (StekMarshrutov.soderzhit(routeName)) {
-      navigator.popUntil((route) => route.settings.name == routeName);
-    } else {
-      navigator.pushNamed(routeName);
-    }
+    perejtiPoMenyu(context, routeName, glavnaya: index == 0);
 
     return true; // Навигация успешна
   }
