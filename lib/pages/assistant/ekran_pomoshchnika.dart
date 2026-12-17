@@ -53,19 +53,6 @@ Future<void> pokazatPomoshchnika() async {
   }
 }
 
-/// Одна реплика в ленте разговора.
-class _Replika {
-  final String tekst;
-  final bool moya;
-  final List<KnopkaPomoshchnika> knopki;
-
-  const _Replika({
-    required this.tekst,
-    required this.moya,
-    this.knopki = const [],
-  });
-}
-
 class EkranPomoshchnika extends StatefulWidget {
   const EkranPomoshchnika({super.key});
 
@@ -77,11 +64,13 @@ class _EkranPomoshchnikaState extends State<EkranPomoshchnika> {
   final TextEditingController _pole = TextEditingController();
   final ScrollController _lenta = ScrollController();
 
-  final List<_Replika> _repliki = [];
-
-  /// Память разговора. Сервер возвращает её с каждой репликой, и её надо
-  /// отдавать обратно: без неё помощник забывает, о чём шла речь.
-  Map<String, dynamic> _pamyat = const {};
+  /*
+   * ЛЕНТА И ПАМЯТЬ ЛЕЖАТ НЕ ЗДЕСЬ, а в `RazgovorPomoshchnika`.
+   *
+   * Иначе они умирают вместе с экраном, и человек, закрывший шторку на
+   * минуту, возвращается к чистому листу посреди записи на бронь.
+   */
+  List<ReplikaPomoshchnika> get _repliki => RazgovorPomoshchnika.repliki;
 
   bool _zhdem = false;
 
@@ -95,9 +84,13 @@ class _EkranPomoshchnikaState extends State<EkranPomoshchnika> {
   void initState() {
     super.initState();
 
-    // Первая реплика наша: помощник здоровается и сам предлагает, с чего
-    // начать. Пустой экран с мигающим курсором отпугивает.
-    _otpravit(novyy: true);
+    // Здороваемся только в пустом разговоре. Если человек закрыл шторку и
+    // вернулся, он попадает туда же, где был, а не к новому приветствию.
+    if (RazgovorPomoshchnika.pustoy) {
+      _otpravit(novyy: true);
+    } else {
+      _vniz();
+    }
 
     // Разрешение на микрофон спрашиваем ЗДЕСЬ, а не при запуске приложения:
     // человек уже открыл разговор, и просьба ему понятна.
@@ -158,7 +151,7 @@ class _EkranPomoshchnikaState extends State<EkranPomoshchnika> {
 
     setState(() {
       if (tekst.trim().isNotEmpty) {
-        _repliki.add(_Replika(tekst: tekst.trim(), moya: true));
+        _repliki.add(ReplikaPomoshchnika(tekst: tekst.trim(), moya: true));
       }
 
       _zhdem = true;
@@ -168,7 +161,7 @@ class _EkranPomoshchnikaState extends State<EkranPomoshchnika> {
 
     final otvet = await PomoshchnikService.otpravit(
       tekst: tekst,
-      pamyat: _pamyat,
+      pamyat: RazgovorPomoshchnika.pamyat,
       payload: payload,
       novyy: novyy,
     );
@@ -177,8 +170,8 @@ class _EkranPomoshchnikaState extends State<EkranPomoshchnika> {
 
     setState(() {
       _zhdem = false;
-      _pamyat = otvet.pamyat;
-      _repliki.add(_Replika(
+      RazgovorPomoshchnika.pamyat = otvet.pamyat;
+      _repliki.add(ReplikaPomoshchnika(
         tekst: otvet.tekst,
         moya: false,
         knopki: otvet.knopki,
@@ -186,6 +179,13 @@ class _EkranPomoshchnikaState extends State<EkranPomoshchnika> {
     });
 
     _vniz();
+  }
+
+  /// Начать разговор заново.
+  void _zanovo() {
+    setState(RazgovorPomoshchnika.sbros);
+
+    _otpravit(novyy: true);
   }
 
   /// Прокрутить ленту к последней реплике.
@@ -370,6 +370,13 @@ class _EkranPomoshchnikaState extends State<EkranPomoshchnika> {
               ),
             ),
           ),
+          // Начать заново. Нужна, потому что разговор теперь живёт и после
+          // закрытия шторки: без неё из недоделанного сценария не выйти.
+          IconButton(
+            onPressed: _zhdem ? null : _zanovo,
+            tooltip: 'Начать заново',
+            icon: const Icon(Icons.refresh, color: Colors.white54),
+          ),
           IconButton(
             onPressed: () => Navigator.of(context).pop(),
             icon: const Icon(Icons.close, color: Colors.white70),
@@ -388,7 +395,7 @@ class _EkranPomoshchnikaState extends State<EkranPomoshchnika> {
     );
   }
 
-  Widget _puzyr(_Replika replika) {
+  Widget _puzyr(ReplikaPomoshchnika replika) {
     final moya = replika.moya;
 
     return Column(

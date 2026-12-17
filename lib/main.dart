@@ -26,6 +26,7 @@ import 'package:lidle/blocs/auth/auth_state.dart';
 import 'package:lidle/blocs/auth/auth_event.dart';
 import 'package:lidle/services/push_router.dart';
 import 'package:lidle/services/podpis_avtora.dart';
+import 'package:lidle/services/pomoshchnik_service.dart';
 import 'package:lidle/services/stek_marshrutov.dart';
 import 'package:lidle/widgets/assistant/sloy_pomoshchnika.dart';
 import 'package:lidle/services/token_service.dart';
@@ -500,6 +501,10 @@ class LidleApp extends StatelessWidget {
 
             // Чужая компания следующему человеку на этом телефоне не нужна.
             PodpisAvtora.sbros();
+
+            // Разговор с помощником тоже чужой: там могли быть свои брони,
+            // объявления и переписка с продавцом.
+            RazgovorPomoshchnika.sbros();
 
             // 🤖 Останавливаем наблюдатель за ИИ-обработкой.
             AiCompletionService.instance.stop();

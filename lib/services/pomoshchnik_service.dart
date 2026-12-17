@@ -71,6 +71,47 @@ class OtvetPomoshchnika {
   });
 }
 
+/// Одна реплика разговора.
+class ReplikaPomoshchnika {
+  final String tekst;
+  final bool moya;
+  final List<KnopkaPomoshchnika> knopki;
+
+  const ReplikaPomoshchnika({
+    required this.tekst,
+    required this.moya,
+    this.knopki = const [],
+  });
+}
+
+/*
+ * РАЗГОВОР ЖИВЁТ ДО ЗАКРЫТИЯ ПРИЛОЖЕНИЯ (17.12.2026, решение Анны).
+ *
+ * Человек закрыл шторку, открыл снова и видел чистый лист: и переписка, и
+ * память сценария терялись вместе с экраном. Для брони это особенно обидно,
+ * там разговор идёт в несколько шагов.
+ *
+ * Поэтому держим разговор ЗДЕСЬ, рядом со службой, а не в состоянии экрана.
+ * На диск не пишем намеренно: перезапуск приложения начинает разговор
+ * заново, и человек не возвращается в недоделанную вчерашнюю запись.
+ */
+class RazgovorPomoshchnika {
+  RazgovorPomoshchnika._();
+
+  static final List<ReplikaPomoshchnika> repliki = [];
+
+  /// Память сценария, та самая, которую возвращаем серверу.
+  static Map<String, dynamic> pamyat = const {};
+
+  static bool get pustoy => repliki.isEmpty;
+
+  /// Начать заново: и лента, и память сценария.
+  static void sbros() {
+    repliki.clear();
+    pamyat = const {};
+  }
+}
+
 class PomoshchnikService {
   PomoshchnikService._();
 
