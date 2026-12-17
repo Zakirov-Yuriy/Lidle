@@ -22,16 +22,17 @@ import 'dart:async';
 
 import 'package:flutter/material.dart';
 
+import 'package:lidle/constants.dart';
 import 'package:lidle/hive_service.dart';
 import 'package:lidle/pages/assistant/ekran_pomoshchnika.dart';
 
-/// Цвет кнопки помощника.
+/// Цвет помощника: и кнопки, и его экрана.
 ///
 /// НЕ наш синий `activeIconColor`. Синим у нас покрашено полприложения, и
 /// на главном кнопка сливалась с корзинами на карточках товаров (Анна,
 /// 17.12.2026). Фиолетовый нигде больше не используется, поэтому кнопку
 /// видно сразу и ни с чем не спутать.
-const Color _tsvetPomoshchnika = Color(0xFF7C3AED);
+const Color tsvetPomoshchnika = Color(0xFF7C3AED);
 
 class SloyPomoshchnika extends StatefulWidget {
   final Widget child;
@@ -351,7 +352,7 @@ class _RisovalshchikPuzyrya extends CustomPainter {
 
       // Прозрачность падает к концу: волна не обрывается, а растворяется.
       final kraska = Paint()
-        ..color = _tsvetPomoshchnika.withValues(alpha: (1 - t) * 0.45)
+        ..color = tsvetPomoshchnika.withValues(alpha: (1 - t) * 0.45)
         ..style = PaintingStyle.stroke
         ..strokeWidth = 2;
 
@@ -369,7 +370,7 @@ class _RisovalshchikPuzyrya extends CustomPainter {
 
   /// Сам пузырь: круг с хвостиком слева снизу, как значок чатов в меню.
   void _puzyr(Canvas canvas, Offset centr, double radius) {
-    final kraska = Paint()..color = _tsvetPomoshchnika;
+    final kraska = Paint()..color = tsvetPomoshchnika;
 
     final put = Path()
       ..addOval(Rect.fromCircle(center: centr, radius: radius));

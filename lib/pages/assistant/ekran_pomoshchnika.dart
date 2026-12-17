@@ -420,7 +420,7 @@ class _EkranPomoshchnikaState extends State<EkranPomoshchnika> {
             width: 32,
             height: 32,
             decoration: const BoxDecoration(
-              color: activeIconColor,
+              color: tsvetPomoshchnika,
               shape: BoxShape.circle,
             ),
             child: const Icon(Icons.auto_awesome, color: Colors.white, size: 18),
@@ -487,7 +487,7 @@ class _EkranPomoshchnikaState extends State<EkranPomoshchnika> {
             maxWidth: MediaQuery.sizeOf(context).width * 0.78,
           ),
           decoration: BoxDecoration(
-            color: moya ? activeIconColor : secondaryBackground,
+            color: moya ? tsvetPomoshchnika : secondaryBackground,
             borderRadius: BorderRadius.circular(14),
           ),
           child: Text(
@@ -548,7 +548,7 @@ class _EkranPomoshchnikaState extends State<EkranPomoshchnika> {
         decoration: BoxDecoration(
           color: formBackground,
           borderRadius: BorderRadius.circular(14),
-          border: Border.all(color: activeIconColor.withValues(alpha: .35)),
+          border: Border.all(color: tsvetPomoshchnika.withValues(alpha: .35)),
         ),
         child: Row(
           children: [
@@ -556,12 +556,12 @@ class _EkranPomoshchnikaState extends State<EkranPomoshchnika> {
               width: 30,
               height: 30,
               decoration: BoxDecoration(
-                color: activeIconColor.withValues(alpha: .15),
+                color: tsvetPomoshchnika.withValues(alpha: .15),
                 borderRadius: BorderRadius.circular(9),
               ),
               child: const Icon(
                 Icons.description_outlined,
-                color: activeIconColor,
+                color: tsvetPomoshchnika,
                 size: 17,
               ),
             ),
@@ -597,7 +597,7 @@ class _EkranPomoshchnikaState extends State<EkranPomoshchnika> {
         decoration: BoxDecoration(
           color: secondaryBackground,
           borderRadius: BorderRadius.circular(12),
-          border: Border.all(color: activeIconColor.withValues(alpha: .4)),
+          border: Border.all(color: tsvetPomoshchnika.withValues(alpha: .4)),
         ),
         child: Text(
           knopka.nazvanie,
@@ -621,7 +621,7 @@ class _EkranPomoshchnikaState extends State<EkranPomoshchnika> {
         width: 18,
         child: CircularProgressIndicator(
           strokeWidth: 2,
-          color: activeIconColor,
+          color: tsvetPomoshchnika,
         ),
       ),
     );
