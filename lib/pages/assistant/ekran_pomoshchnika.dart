@@ -132,12 +132,17 @@ class _EkranPomoshchnikaState extends State<EkranPomoshchnika> {
 
     await GolosService.nachat(
       naTekst: (tekst, okonchatelno) {
-        if (!mounted) return;
+        // Запись уже выключили: поздний ответ службы в поле не пускаем.
+        // Иначе он возвращал туда фразу, которую человек только что
+        // отправил, и в поле снова оказывалось сказанное (17.12.2026).
+        if (!mounted || !_slushaem) return;
 
         setState(() {
           _pole.text = tekst;
           _pole.selection = TextSelection.collapsed(offset: tekst.length);
 
+          // Человек договорил и выдержал паузу: микрофон выключается сам,
+          // текст остаётся в поле, отправляет человек сам.
           if (okonchatelno) _slushaem = false;
         });
       },
@@ -276,13 +281,29 @@ class _EkranPomoshchnikaState extends State<EkranPomoshchnika> {
     await launchUrl(adres, mode: LaunchMode.externalApplication);
   }
 
-  void _poslat() {
+  Future<void> _poslat() async {
+    /*
+     * ОТПРАВКА ВЫКЛЮЧАЕТ МИКРОФОН (17.12.2026).
+     *
+     * Человек наговорил и, не дожидаясь паузы, нажал отправку. Запись при
+     * этом продолжалась, и служба дописывала распознанное обратно в поле:
+     * запрос ушёл, а в строке снова лежало то же самое.
+     *
+     * Бросаем запись совсем, а не останавливаем: остановка досылает
+     * последний результат, и он опять оказался бы в поле.
+     */
+    if (_slushaem) {
+      setState(() => _slushaem = false);
+      await GolosService.otmenit();
+    }
+
     final tekst = _pole.text.trim();
 
     if (tekst.isEmpty) return;
 
     _pole.clear();
-    _otpravit(tekst: tekst);
+
+    await _otpravit(tekst: tekst);
   }
 
   @override
