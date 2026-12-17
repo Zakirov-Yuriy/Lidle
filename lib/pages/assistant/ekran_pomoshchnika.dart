@@ -298,13 +298,27 @@ class _EkranPomoshchnikaState extends State<EkranPomoshchnika> {
           color: primaryBackground,
           borderRadius: BorderRadius.vertical(top: Radius.circular(16)),
         ),
-        child: Column(
-          children: [
-            _shapka(),
-            Expanded(child: _lentaReplik()),
-            if (_zhdem) _ozhidanie(),
-            _vvod(),
-          ],
+        /*
+         * ПОЛОСКА ЖЕСТОВ ВНИЗУ ЭКРАНА (17.12.2026).
+         *
+         * Шторка доходит до самого низа телефона, и поле ввода оказывалось
+         * прижатым к системной полоске. В переписке такого нет, потому что
+         * там экран обычный и отступ снизу учитывается сам.
+         *
+         * `SafeArea` снизу добавляет ровно столько, сколько занимает
+         * полоска на этом телефоне. Сверху он не нужен: шторка и так
+         * начинается ниже строки состояния.
+         */
+        child: SafeArea(
+          top: false,
+          child: Column(
+            children: [
+              _shapka(),
+              Expanded(child: _lentaReplik()),
+              if (_zhdem) _ozhidanie(),
+              _vvod(),
+            ],
+          ),
         ),
       ),
     );
