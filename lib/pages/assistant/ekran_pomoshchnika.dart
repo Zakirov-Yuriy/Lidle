@@ -14,6 +14,7 @@
 // навыка, см. `PomoshchnikService`.
 
 import 'package:flutter/material.dart';
+import 'package:flutter_svg/flutter_svg.dart';
 import 'package:url_launcher/url_launcher.dart';
 
 import 'package:lidle/constants.dart';
@@ -435,79 +436,87 @@ class _EkranPomoshchnikaState extends State<EkranPomoshchnika> {
     );
   }
 
+  /*
+   * ПОЛЕ ВВОДА КАК В ПЕРЕПИСКЕ (17.12.2026, просьба Анны).
+   *
+   * Было три отдельных кругляша в ряд: поле, микрофон, отправка. Выглядело
+   * чужеродно, потому что во всём остальном приложении ввод устроен иначе:
+   * одна прямоугольная плашка, а значки лежат ВНУТРИ неё.
+   *
+   * Теперь так же: микрофон слева, отправка справа, между ними текст.
+   * Значок отправки взят тот же, что в чатах, чтобы человек не гадал, одно
+   * это действие или разные.
+   */
   Widget _vvod() {
     return Padding(
-      padding: const EdgeInsets.fromLTRB(12, 0, 12, 12),
-      child: Row(
-        children: [
-          Expanded(
-            child: TextField(
-              controller: _pole,
-              enabled: !_zhdem,
-              minLines: 1,
-              maxLines: 4,
-              textInputAction: TextInputAction.send,
-              onSubmitted: (_) => _poslat(),
-              style: const TextStyle(color: Colors.white),
-              decoration: InputDecoration(
-                hintText: _slushaem ? 'Говорите…' : 'Спросите о чём-нибудь',
-                hintStyle: const TextStyle(color: Colors.white38),
-                filled: true,
-                fillColor: formBackground,
-                contentPadding:
-                    const EdgeInsets.symmetric(horizontal: 14, vertical: 12),
-                border: OutlineInputBorder(
-                  borderRadius: BorderRadius.circular(24),
-                  borderSide: BorderSide.none,
+      padding: const EdgeInsets.only(left: 16, right: 16, bottom: 16),
+      child: Container(
+        decoration: BoxDecoration(
+          color: formBackground,
+          borderRadius: BorderRadius.circular(10),
+        ),
+        padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 12),
+        child: Row(
+          crossAxisAlignment: CrossAxisAlignment.end,
+          children: [
+            // Микрофона нет вовсе, если распознавания на телефоне нет:
+            // значок, который ничего не делает, хуже его отсутствия.
+            if (_golosEst) ...[
+              GestureDetector(
+                onTap: _zhdem ? null : _golos,
+                behavior: HitTestBehavior.opaque,
+                child: SizedBox(
+                  width: 24,
+                  height: 24,
+                  child: Icon(
+                    _slushaem ? Icons.stop_circle : Icons.mic_none,
+                    size: 22,
+                    color: _slushaem ? Colors.redAccent : Colors.white54,
+                  ),
+                ),
+              ),
+              const SizedBox(width: 10),
+            ],
+
+            Expanded(
+              child: TextField(
+                controller: _pole,
+                enabled: !_zhdem,
+                keyboardType: TextInputType.multiline,
+                minLines: 1,
+                maxLines: 6,
+                textInputAction: TextInputAction.send,
+                onSubmitted: (_) => _poslat(),
+                style: const TextStyle(color: Colors.white, fontSize: 16),
+                decoration: InputDecoration(
+                  hintText: _slushaem ? 'Говорите…' : 'Спросите о чём-нибудь',
+                  hintStyle: const TextStyle(
+                    color: Colors.white38,
+                    fontSize: 16,
+                  ),
+                  border: InputBorder.none,
+                  isDense: true,
+                  contentPadding: EdgeInsets.zero,
                 ),
               ),
             ),
-          ),
-          /*
-           * МИКРОФОН СТОИТ РЯДОМ С ОТПРАВКОЙ, А НЕ ВМЕСТО НЕЁ.
-           *
-           * Подменять одну кнопку другой по тому, пустое поле или нет,
-           * значит заставить человека гадать, что он нажмёт. Места на две
-           * кнопки хватает.
-           *
-           * Если распознавания на телефоне нет вовсе, микрофона просто нет:
-           * кнопка, которая ничего не делает, хуже её отсутствия.
-           */
-          if (_golosEst) ...[
-            const SizedBox(width: 8),
-            Material(
-              color: _slushaem ? Colors.redAccent : formBackground,
-              shape: const CircleBorder(),
-              child: InkWell(
-                customBorder: const CircleBorder(),
-                onTap: _zhdem ? null : _golos,
+
+            const SizedBox(width: 10),
+
+            GestureDetector(
+              onTap: _zhdem ? null : _poslat,
+              behavior: HitTestBehavior.opaque,
+              child: Opacity(
+                opacity: _zhdem ? .4 : 1,
                 child: SizedBox(
-                  width: 44,
-                  height: 44,
-                  child: Icon(
-                    _slushaem ? Icons.stop : Icons.mic_none,
-                    color: _slushaem ? Colors.white : Colors.white70,
-                    size: 20,
-                  ),
+                  width: 24,
+                  height: 24,
+                  child: SvgPicture.asset('assets/chat_page/send-03.svg'),
                 ),
               ),
             ),
           ],
-          const SizedBox(width: 8),
-          Material(
-            color: activeIconColor,
-            shape: const CircleBorder(),
-            child: InkWell(
-              customBorder: const CircleBorder(),
-              onTap: _zhdem ? null : _poslat,
-              child: const SizedBox(
-                width: 44,
-                height: 44,
-                child: Icon(Icons.send, color: Colors.white, size: 20),
-              ),
-            ),
-          ),
-        ],
+        ),
       ),
     );
   }
