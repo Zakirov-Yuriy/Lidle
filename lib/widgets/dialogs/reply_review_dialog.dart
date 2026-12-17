@@ -12,6 +12,8 @@ import 'package:lidle/constants.dart';
 import 'package:lidle/models/review_model.dart';
 import 'package:lidle/services/api_service.dart';
 import 'package:lidle/services/products_service.dart';
+import 'package:lidle/services/podpis_avtora.dart';
+import 'package:lidle/widgets/common/vybor_podpisi.dart';
 
 /// Показать диалог ответа на отзыв.
 /// Возвращает тело ответа сервера (`{ reply, replied_at, ... }`) при успехе,
@@ -66,6 +68,11 @@ class _ReplyReviewDialogState extends State<ReplyReviewDialog> {
   bool _submitting = false;
   String? _error;
 
+  /// Чем подписать: собой или компанией. Начинаем с прошлого выбора
+  /// (17.12.2026).
+  bool _otKompanii = PodpisAvtora.vybor;
+
+
   @override
   void dispose() {
     _controller.dispose();
@@ -89,11 +96,23 @@ class _ReplyReviewDialogState extends State<ReplyReviewDialog> {
     final Map<String, dynamic>? res;
 
     if (widget.isProductReview) {
-      res = await ProductsService.replyReview(widget.reviewId, comment: text);
+      res = await ProductsService.replyReview(
+        widget.reviewId,
+        comment: text,
+        otKompanii: _otKompanii,
+      );
     } else if (widget.kind == ReviewKind.company) {
-      res = await ApiService.replyCompanyReview(widget.reviewId, comment: text);
+      res = await ApiService.replyCompanyReview(
+        widget.reviewId,
+        comment: text,
+        otKompanii: _otKompanii,
+      );
     } else {
-      res = await ApiService.replyAdvertReview(widget.reviewId, comment: text);
+      res = await ApiService.replyAdvertReview(
+        widget.reviewId,
+        comment: text,
+        otKompanii: _otKompanii,
+      );
     }
 
     if (!mounted) return;
@@ -170,6 +189,15 @@ class _ReplyReviewDialogState extends State<ReplyReviewDialog> {
               ),
             ],
             const SizedBox(height: 12),
+            VyborPodpisi(
+              otKompanii: _otKompanii,
+              onChanged: _submitting
+                  ? null
+                  : (znachenie) {
+                      setState(() => _otKompanii = znachenie);
+                      PodpisAvtora.zapomnitVybor(znachenie);
+                    },
+            ),
             Row(
               mainAxisAlignment: MainAxisAlignment.end,
               children: [

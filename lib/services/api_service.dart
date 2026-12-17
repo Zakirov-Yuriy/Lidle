@@ -2324,9 +2324,12 @@ class ApiService {
     required int rating,
     String? comment,
     String? token,
+    bool otKompanii = false,
   }) async {
     try {
-      final body = <String, dynamic>{'rating': rating};
+      // Чем подписан отзыв: собой или своей компанией (17.12.2026). Право
+      // подписаться компанией проверяет сервер, см. `PodpisAvtora`.
+      final body = <String, dynamic>{'rating': rating, 'as_company': otKompanii};
       if (comment != null && comment.trim().isNotEmpty) {
         body['comment'] = comment.trim();
       }
@@ -2348,11 +2351,12 @@ class ApiService {
     int reviewId, {
     required String comment,
     String? token,
+    bool otKompanii = false,
   }) async {
     try {
       final res = await post(
         '/company/reviews/$reviewId/reply',
-        {'comment': comment.trim()},
+        {'comment': comment.trim(), 'as_company': otKompanii},
         token: token,
       );
       return res;
@@ -2370,9 +2374,11 @@ class ApiService {
     required int rating,
     String? comment,
     String? token,
+    bool otKompanii = false,
   }) async {
     try {
-      final body = <String, dynamic>{'rating': rating};
+      // Чем подписан отзыв: собой или своей компанией (17.12.2026).
+      final body = <String, dynamic>{'rating': rating, 'as_company': otKompanii};
       if (comment != null && comment.trim().isNotEmpty) {
         body['comment'] = comment.trim();
       }
@@ -2511,11 +2517,12 @@ class ApiService {
     int reviewId, {
     required String comment,
     String? token,
+    bool otKompanii = false,
   }) async {
     try {
       final res = await post(
         '/reviews/$reviewId/reply',
-        {'comment': comment.trim()},
+        {'comment': comment.trim(), 'as_company': otKompanii},
         token: token,
       );
       return res;

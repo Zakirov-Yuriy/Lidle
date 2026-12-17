@@ -8,12 +8,24 @@ import 'package:lidle/services/token_secure_storage.dart';
 import 'package:lidle/core/cache/cache_service.dart';
 import 'package:lidle/core/cache/cache_keys.dart';
 import 'package:lidle/core/logger.dart';
+import 'package:lidle/services/podpis_avtora.dart';
 
 class UserService {
   /// Получить профиль текущего пользователя
   static Future<UserProfile> getProfile({required String token}) async {
     try {
       final response = await ApiService.get('/me', token: token);
+
+      // Можно ли подписывать комментарии компанией (17.12.2026). Признак
+      // приходит здесь же, вместе с названием компании и её логотипом,
+      // чтобы приложению не ходить за ними отдельно.
+      final spisok = response['data'];
+
+      if (spisok is List && spisok.isNotEmpty && spisok.first is Map) {
+        await PodpisAvtora.prinyat(
+          Map<String, dynamic>.from(spisok.first as Map),
+        );
+      }
 
       final profileResponse = UserProfileResponse.fromJson(response);
       // log.d('✅ UserService: Профиль распарсен');

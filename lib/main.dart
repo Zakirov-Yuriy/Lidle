@@ -25,6 +25,7 @@ import 'package:lidle/blocs/auth/auth_bloc.dart';
 import 'package:lidle/blocs/auth/auth_state.dart';
 import 'package:lidle/blocs/auth/auth_event.dart';
 import 'package:lidle/services/push_router.dart';
+import 'package:lidle/services/podpis_avtora.dart';
 import 'package:lidle/services/stek_marshrutov.dart';
 import 'package:lidle/services/token_service.dart';
 import 'package:lidle/pages/auth/sign_in_screen.dart';
@@ -183,6 +184,11 @@ void main() async {
       await Hive.initFlutter(appDocumentDir.path);
     }
     await HiveService.init();
+
+    // Чем человек подписывал комментарии в прошлый раз и есть ли у него
+    // компания (17.12.2026). Поднимаем из памяти сразу, чтобы переключатель
+    // в диалоге отзыва не появлялся с задержкой на ответ сервера.
+    PodpisAvtora.podnyat();
 
     // 🔒 SECURITY МИГРАЦИЯ: Переносим старые токены из Hive в secure storage
     // Это критическая операция - должна выполниться ДО первого использования токенов
@@ -490,6 +496,9 @@ class LidleApp extends StatelessWidget {
             // Отложенный переход больше не его: следующий вход начнётся с
             // чистого листа.
             PushRouter.reset();
+
+            // Чужая компания следующему человеку на этом телефоне не нужна.
+            PodpisAvtora.sbros();
 
             // 🤖 Останавливаем наблюдатель за ИИ-обработкой.
             AiCompletionService.instance.stop();

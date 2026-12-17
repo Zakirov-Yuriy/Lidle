@@ -14,6 +14,8 @@ import 'package:flutter/material.dart';
 import 'package:lidle/constants.dart';
 import 'package:lidle/models/products/product_item.dart';
 import 'package:lidle/services/products_service.dart';
+import 'package:lidle/services/podpis_avtora.dart';
+import 'package:lidle/widgets/common/vybor_podpisi.dart';
 
 /// Показать диалог отзыва о товаре. Возвращает true, если отзыв сохранён.
 Future<bool?> showProductReviewDialog({
@@ -68,6 +70,11 @@ class _ProductReviewDialogState extends State<ProductReviewDialog> {
 
   bool _submitting = false;
 
+  /// Чем подписать: собой или компанией. Начинаем с прошлого выбора
+  /// (17.12.2026).
+  bool _otKompanii = PodpisAvtora.vybor;
+
+
   static const _star = Color(0xFFF5B301);
 
   @override
@@ -91,6 +98,7 @@ class _ProductReviewDialogState extends State<ProductReviewDialog> {
       widget.productId,
       rating: _rating,
       comment: _controller.text,
+      otKompanii: _otKompanii,
     );
 
     if (!mounted) return;
@@ -213,7 +221,15 @@ class _ProductReviewDialogState extends State<ProductReviewDialog> {
               style: TextStyle(color: Colors.white38, fontSize: 12),
             ),
 
-            const SizedBox(height: 16),
+            VyborPodpisi(
+              otKompanii: _otKompanii,
+              onChanged: _submitting
+                  ? null
+                  : (znachenie) {
+                      setState(() => _otKompanii = znachenie);
+                      PodpisAvtora.zapomnitVybor(znachenie);
+                    },
+            ),
 
             Row(
               mainAxisAlignment: MainAxisAlignment.end,

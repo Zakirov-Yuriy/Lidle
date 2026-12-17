@@ -17,6 +17,8 @@ import 'package:flutter/material.dart';
 import 'package:lidle/constants.dart';
 import 'package:lidle/models/orders/order_item.dart';
 import 'package:lidle/services/orders_service.dart';
+import 'package:lidle/services/podpis_avtora.dart';
+import 'package:lidle/widgets/common/vybor_podpisi.dart';
 
 /// Показать диалог оценки курьера. Возвращает true, если оценка сохранена.
 Future<bool?> showCourierReviewDialog({
@@ -53,6 +55,10 @@ class _CourierReviewDialogState extends State<CourierReviewDialog> {
   late final TextEditingController _text;
   late int _rating;
   bool _saving = false;
+
+  /// Чем подписать: собой или компанией. Начинаем с прошлого выбора
+  /// (17.12.2026).
+  bool _otKompanii = PodpisAvtora.vybor;
   String? _error;
 
   @override
@@ -90,6 +96,7 @@ class _CourierReviewDialogState extends State<CourierReviewDialog> {
       widget.order.id,
       rating: _rating,
       text: _text.text,
+      otKompanii: _otKompanii,
     );
 
     if (!mounted) return;
@@ -209,6 +216,16 @@ class _CourierReviewDialogState extends State<CourierReviewDialog> {
                   ),
                 ),
               ),
+            VyborPodpisi(
+              otKompanii: _otKompanii,
+              onChanged: _saving
+                  ? null
+                  : (znachenie) {
+                      setState(() => _otKompanii = znachenie);
+                      PodpisAvtora.zapomnitVybor(znachenie);
+                    },
+            ),
+
             Row(
               mainAxisAlignment: MainAxisAlignment.center,
               children: [

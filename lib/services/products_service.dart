@@ -188,10 +188,13 @@ class ProductsService {
     int productId, {
     required int rating,
     String? comment,
+    bool otKompanii = false,
   }) async {
     try {
       final response = await ApiService.post('/products/$productId/reviews', {
         'reaction': rating,
+        // Чем подписан отзыв: собой или своей компанией (17.12.2026).
+        'as_company': otKompanii,
         if (comment != null && comment.trim().isNotEmpty)
           'text': comment.trim(),
       });
@@ -241,11 +244,12 @@ class ProductsService {
   static Future<Map<String, dynamic>?> replyReview(
     int reviewId, {
     required String comment,
+    bool otKompanii = false,
   }) async {
     try {
       final response = await ApiService.post(
         '/product-reviews/$reviewId/reply',
-        {'comment': comment.trim()},
+        {'comment': comment.trim(), 'as_company': otKompanii},
       );
 
       if (response['success'] == true) return response;

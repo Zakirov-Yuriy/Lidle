@@ -8,6 +8,8 @@
 import 'package:flutter/material.dart';
 import 'package:lidle/constants.dart';
 import 'package:lidle/services/api_service.dart';
+import 'package:lidle/services/podpis_avtora.dart';
+import 'package:lidle/widgets/common/vybor_podpisi.dart';
 
 /// Показать диалог ответа на отзыв о компании.
 /// Возвращает тело ответа сервера (`{ reply, replied_at, ... }`) при успехе,
@@ -55,6 +57,11 @@ class _CompanyReplyDialogState extends State<CompanyReplyDialog> {
       TextEditingController(text: widget.initialText ?? '');
   bool _submitting = false;
 
+  /// Чем подписать: собой или компанией. Начинаем с прошлого выбора
+  /// (17.12.2026).
+  bool _otKompanii = PodpisAvtora.vybor;
+
+
   static const _accent = Color(0xFF19D849);
 
   @override
@@ -78,6 +85,7 @@ class _CompanyReplyDialogState extends State<CompanyReplyDialog> {
       widget.reviewId,
       comment: text,
       token: widget.token,
+      otKompanii: _otKompanii,
     );
 
     if (!mounted) return;
@@ -149,6 +157,17 @@ class _CompanyReplyDialogState extends State<CompanyReplyDialog> {
               ),
             ),
             const SizedBox(height: 16),
+
+            VyborPodpisi(
+              otKompanii: _otKompanii,
+              onChanged: _submitting
+                  ? null
+                  : (znachenie) {
+                      setState(() => _otKompanii = znachenie);
+                      PodpisAvtora.zapomnitVybor(znachenie);
+                    },
+            ),
+
             Row(
               mainAxisAlignment: MainAxisAlignment.end,
               children: [

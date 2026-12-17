@@ -436,12 +436,15 @@ class OrdersService {
     int orderId, {
     required int rating,
     String? text,
+    bool otKompanii = false,
   }) async {
     try {
       final response = await ApiService.post(
         '/me/orders/$orderId/courier/review',
         {
           'rating': rating,
+          // Чем подписана оценка: собой или своей компанией (17.12.2026).
+          'as_company': otKompanii,
           if (text != null && text.trim().isNotEmpty) 'text': text.trim(),
         },
       );

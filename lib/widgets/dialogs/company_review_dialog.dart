@@ -7,6 +7,8 @@
 import 'package:flutter/material.dart';
 import 'package:lidle/constants.dart';
 import 'package:lidle/services/api_service.dart';
+import 'package:lidle/services/podpis_avtora.dart';
+import 'package:lidle/widgets/common/vybor_podpisi.dart';
 
 /// Показать диалог отзыва на компанию. Возвращает true, если отзыв отправлен.
 /// [initialRating] — звезда, на которую нажал пользователь (1..5).
@@ -59,6 +61,11 @@ class _CompanyReviewDialogState extends State<CompanyReviewDialog> {
   final TextEditingController _controller = TextEditingController();
   bool _submitting = false;
 
+  /// Чем подписать: собой или компанией. Начинаем с прошлого выбора
+  /// (17.12.2026).
+  bool _otKompanii = PodpisAvtora.vybor;
+
+
   static const _accent = Color(0xFF19D849);
   static const _star = Color(0xFFF5B301);
 
@@ -83,6 +90,7 @@ class _CompanyReviewDialogState extends State<CompanyReviewDialog> {
       rating: _rating,
       comment: _controller.text,
       token: widget.token,
+      otKompanii: _otKompanii,
     );
 
     if (!mounted) return;
@@ -188,6 +196,16 @@ class _CompanyReviewDialogState extends State<CompanyReviewDialog> {
               ),
             ),
             const SizedBox(height: 16),
+
+            VyborPodpisi(
+              otKompanii: _otKompanii,
+              onChanged: _submitting
+                  ? null
+                  : (znachenie) {
+                      setState(() => _otKompanii = znachenie);
+                      PodpisAvtora.zapomnitVybor(znachenie);
+                    },
+            ),
 
             // Кнопки
             Row(
