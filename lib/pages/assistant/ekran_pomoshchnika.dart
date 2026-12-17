@@ -18,6 +18,7 @@ import 'package:url_launcher/url_launcher.dart';
 
 import 'package:lidle/constants.dart';
 import 'package:lidle/main.dart' show navigatorKey;
+import 'package:lidle/services/golos_service.dart';
 import 'package:lidle/models/home_models.dart' as home;
 import 'package:lidle/pages/full_category_screen/mini_property_details_screen.dart';
 import 'package:lidle/pages/products/product_details_screen.dart';
@@ -83,6 +84,12 @@ class _EkranPomoshchnikaState extends State<EkranPomoshchnika> {
 
   bool _zhdem = false;
 
+  /// Слушаем ли сейчас голос.
+  bool _slushaem = false;
+
+  /// Есть ли на телефоне распознавание речи.
+  bool _golosEst = false;
+
   @override
   void initState() {
     super.initState();
@@ -90,13 +97,50 @@ class _EkranPomoshchnikaState extends State<EkranPomoshchnika> {
     // Первая реплика наша: помощник здоровается и сам предлагает, с чего
     // начать. Пустой экран с мигающим курсором отпугивает.
     _otpravit(novyy: true);
+
+    // Разрешение на микрофон спрашиваем ЗДЕСЬ, а не при запуске приложения:
+    // человек уже открыл разговор, и просьба ему понятна.
+    _gotovimGolos();
+  }
+
+  Future<void> _gotovimGolos() async {
+    final est = await GolosService.podgotovit();
+
+    if (mounted) setState(() => _golosEst = est);
   }
 
   @override
   void dispose() {
+    GolosService.otmenit();
     _pole.dispose();
     _lenta.dispose();
     super.dispose();
+  }
+
+  /// Нажали на микрофон.
+  Future<void> _golos() async {
+    if (_slushaem) {
+      await GolosService.ostanovit();
+
+      if (mounted) setState(() => _slushaem = false);
+
+      return;
+    }
+
+    setState(() => _slushaem = true);
+
+    await GolosService.nachat(
+      naTekst: (tekst, okonchatelno) {
+        if (!mounted) return;
+
+        setState(() {
+          _pole.text = tekst;
+          _pole.selection = TextSelection.collapsed(offset: tekst.length);
+
+          if (okonchatelno) _slushaem = false;
+        });
+      },
+    );
   }
 
   Future<void> _otpravit({
@@ -406,7 +450,7 @@ class _EkranPomoshchnikaState extends State<EkranPomoshchnika> {
               onSubmitted: (_) => _poslat(),
               style: const TextStyle(color: Colors.white),
               decoration: InputDecoration(
-                hintText: 'Спросите о чём-нибудь',
+                hintText: _slushaem ? 'Говорите…' : 'Спросите о чём-нибудь',
                 hintStyle: const TextStyle(color: Colors.white38),
                 filled: true,
                 fillColor: formBackground,
@@ -419,6 +463,36 @@ class _EkranPomoshchnikaState extends State<EkranPomoshchnika> {
               ),
             ),
           ),
+          /*
+           * МИКРОФОН СТОИТ РЯДОМ С ОТПРАВКОЙ, А НЕ ВМЕСТО НЕЁ.
+           *
+           * Подменять одну кнопку другой по тому, пустое поле или нет,
+           * значит заставить человека гадать, что он нажмёт. Места на две
+           * кнопки хватает.
+           *
+           * Если распознавания на телефоне нет вовсе, микрофона просто нет:
+           * кнопка, которая ничего не делает, хуже её отсутствия.
+           */
+          if (_golosEst) ...[
+            const SizedBox(width: 8),
+            Material(
+              color: _slushaem ? Colors.redAccent : formBackground,
+              shape: const CircleBorder(),
+              child: InkWell(
+                customBorder: const CircleBorder(),
+                onTap: _zhdem ? null : _golos,
+                child: SizedBox(
+                  width: 44,
+                  height: 44,
+                  child: Icon(
+                    _slushaem ? Icons.stop : Icons.mic_none,
+                    color: _slushaem ? Colors.white : Colors.white70,
+                    size: 20,
+                  ),
+                ),
+              ),
+            ),
+          ],
           const SizedBox(width: 8),
           Material(
             color: activeIconColor,

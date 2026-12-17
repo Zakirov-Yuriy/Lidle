@@ -51,5 +51,9 @@
 		<false/>
 		<key>NSUserNotificationUsageDescription</key>
 		<string>Приложение использует уведомления для оповещения о новых сообщениях в чатах</string>
+	<key>NSMicrophoneUsageDescription</key>
+	<string>Микрофон нужен, чтобы продиктовать запрос помощнику ЛИДЛЕ вместо набора текста</string>
+	<key>NSSpeechRecognitionUsageDescription</key>
+	<string>Распознавание речи нужно, чтобы превратить сказанное вами в текст запроса помощнику ЛИДЛЕ</string>
 	<key>NSContactsUsageDescription</key>
 	<string>Приложение использует доступ к контактам для приглашения друзей в LIDLE</string>

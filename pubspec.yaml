@@ -67,6 +67,7 @@ dependencies:
 
   flutter_local_notifications: ^17.2.0 # Для локальных пуш-уведомлений
   permission_handler: ^11.4.0 # Для запроса разрешений (Android 13+ для уведомлений)
+  speech_to_text: ^7.5.0 # Распознавание речи встроенными средствами телефона (задача 122)
   web_socket_channel: ^3.0.3 # WebSocket-клиент для Reverb (протокол Pusher, вручную)
   workmanager: ^0.9.0
   # flutter_foreground_task убран: пакет тянул за собой разрешения

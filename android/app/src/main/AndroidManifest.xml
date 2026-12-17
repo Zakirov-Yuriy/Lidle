@@ -12,6 +12,11 @@
     <!-- Разрешение для пуш-уведомлений (Android 13+) -->
     <uses-permission android:name="android.permission.POST_NOTIFICATIONS"/>
 
+    <!-- Микрофон: человек диктует запрос помощнику (задача 122, 17.12.2026).
+         Распознаёт встроенная служба Android, запись никуда не уходит с
+         телефона, кроме самой службы. -->
+    <uses-permission android:name="android.permission.RECORD_AUDIO"/>
+
     <!-- Разрешения для сохранения файлов в галерею.
          Ограничены по версии Android: начиная с Android 13 доступ к
          картинкам даёт READ_MEDIA_IMAGES, а с Android 10 запись в свою
@@ -195,6 +200,14 @@
         <intent>
             <action android:name="android.intent.action.VIEW"/>
             <data android:scheme="https"/>
+        </intent>
+
+        <!-- Служба распознавания речи (задача 122, 17.12.2026).
+             С Android 11 приложение не видит чужие службы, если не
+             объявило их здесь. Без этого блока распознавание молча не
+             запускается: микрофон есть, текста нет. -->
+        <intent>
+            <action android:name="android.speech.RecognitionService"/>
         </intent>
 
         <package android:name="com.vkontakte.android" />
