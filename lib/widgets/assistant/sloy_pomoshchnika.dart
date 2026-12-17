@@ -43,7 +43,10 @@ class SloyPomoshchnika extends StatefulWidget {
 
 class _SloyPomoshchnikaState extends State<SloyPomoshchnika> {
   /// Сторона кнопки и отступ от края.
-  static const double _razmer = 56;
+  ///
+  /// Внутри квадрата помещаются и сам пузырь, и волны вокруг него, поэтому
+  /// пузырь заметно меньше: 40 против 52 у всей кнопки.
+  static const double _razmer = 52;
   static const double _otstup = 12;
 
   /// Сколько ждать после остановки прокрутки, прежде чем вернуть кнопку.
@@ -198,7 +201,13 @@ class _SloyPomoshchnikaState extends State<SloyPomoshchnika> {
                 onPanUpdate: (d) => _tyanem(d, ekran),
                 onPanEnd: (_) => _otpustili(ekran),
                 onTap: pokazatPomoshchnika,
-                child: _kruzhok(),
+                child: PuzyrPomoshchnika(
+                  storona: _razmer,
+                  // Волны идут, только пока кнопку видно. Прятать её и
+                  // продолжать крутить анимацию значит жечь батарею и
+                  // кадры впустую на каждом экране приложения.
+                  zhivaya: pokazat,
+                ),
               ),
             ),
           ),
@@ -207,26 +216,165 @@ class _SloyPomoshchnikaState extends State<SloyPomoshchnika> {
     );
   }
 
-  Widget _kruzhok() {
-    return Container(
-      width: _razmer,
-      height: _razmer,
-      decoration: BoxDecoration(
-        color: activeIconColor,
-        shape: BoxShape.circle,
-        boxShadow: [
-          BoxShadow(
-            color: Colors.black.withValues(alpha: .35),
-            blurRadius: 12,
-            offset: const Offset(0, 4),
-          ),
-        ],
-      ),
-      child: const Icon(
-        Icons.auto_awesome,
-        color: Colors.white,
-        size: 26,
+}
+
+/*
+ * ПУЗЫРЬ С ВОЛНАМИ (17.12.2026, просьба Анны).
+ *
+ * Сначала кнопка была обычным кружком. Анна попросила три вещи: сделать
+ * поменьше, придать форму пузыря сообщения, как у значка чатов в нижнем
+ * меню, и чтобы от неё расходились волны. Волны нужны, чтобы человек
+ * заметил кнопку и понял, что она живая, а не часть вёрстки.
+ *
+ * Волны именно расходятся и гаснут, а не увеличивают сам пузырь: прыгающая
+ * кнопка раздражает через минуту, а тихие круги в стороне нет.
+ */
+class PuzyrPomoshchnika extends StatefulWidget {
+  /// Сторона квадрата, в который всё помещается.
+  final double storona;
+
+  /// Крутить ли волны. Спрятанная кнопка их не крутит.
+  final bool zhivaya;
+
+  const PuzyrPomoshchnika({
+    super.key,
+    required this.storona,
+    this.zhivaya = true,
+  });
+
+  @override
+  State<PuzyrPomoshchnika> createState() => _PuzyrPomoshchnikaState();
+}
+
+class _PuzyrPomoshchnikaState extends State<PuzyrPomoshchnika>
+    with SingleTickerProviderStateMixin {
+  late final AnimationController _volny = AnimationController(
+    vsync: this,
+    duration: const Duration(milliseconds: 2400),
+  );
+
+  @override
+  void initState() {
+    super.initState();
+
+    if (widget.zhivaya) _volny.repeat();
+  }
+
+  @override
+  void didUpdateWidget(PuzyrPomoshchnika staraya) {
+    super.didUpdateWidget(staraya);
+
+    if (widget.zhivaya && !_volny.isAnimating) {
+      _volny.repeat();
+    }
+
+    if (!widget.zhivaya && _volny.isAnimating) {
+      _volny.stop();
+    }
+  }
+
+  @override
+  void dispose() {
+    _volny.dispose();
+    super.dispose();
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    return SizedBox(
+      width: widget.storona,
+      height: widget.storona,
+      child: AnimatedBuilder(
+        animation: _volny,
+        builder: (context, _) {
+          return CustomPaint(
+            painter: _RisovalshchikPuzyrya(_volny.value),
+            child: const Center(
+              child: Icon(
+                Icons.auto_awesome,
+                color: Colors.white,
+                size: 20,
+              ),
+            ),
+          );
+        },
       ),
     );
   }
+}
+
+class _RisovalshchikPuzyrya extends CustomPainter {
+  /// Текущий шаг круга анимации, от нуля до единицы.
+  final double shag;
+
+  const _RisovalshchikPuzyrya(this.shag);
+
+  /// Доля стороны, которую занимает сам пузырь.
+  static const double _dolyaPuzyrya = 0.77;
+
+  @override
+  void paint(Canvas canvas, Size size) {
+    final centr = Offset(size.width / 2, size.height / 2);
+    final radius = size.width * _dolyaPuzyrya / 2;
+
+    _volny(canvas, centr, radius);
+    _ten(canvas, centr, radius);
+    _puzyr(canvas, centr, radius);
+  }
+
+  /*
+   * Две волны, вторая отстаёт от первой на половину круга.
+   *
+   * ОБВОДКОЙ, А НЕ ЗАЛИВКОЙ. Залитые круги на тёмном фоне сливаются в одно
+   * мутное пятно вокруг кнопки, и волны не читаются вовсе. Тонкое кольцо
+   * видно сразу, и оно не спорит с самим пузырём.
+   *
+   * Уходят ЗА пределы своего квадрата, до двух радиусов: иначе волне негде
+   * разойтись, и выходит не волна, а ободок. Рисовать за краем можно,
+   * CustomPaint ничего не обрезает.
+   */
+  void _volny(Canvas canvas, Offset centr, double radius) {
+    final predel = radius * 1.95;
+
+    for (final sdvig in [0.0, 0.5]) {
+      final t = (shag + sdvig) % 1.0;
+
+      // Прозрачность падает к концу: волна не обрывается, а растворяется.
+      final kraska = Paint()
+        ..color = activeIconColor.withValues(alpha: (1 - t) * 0.45)
+        ..style = PaintingStyle.stroke
+        ..strokeWidth = 2;
+
+      canvas.drawCircle(centr, radius + (predel - radius) * t, kraska);
+    }
+  }
+
+  void _ten(Canvas canvas, Offset centr, double radius) {
+    final kraska = Paint()
+      ..color = Colors.black.withValues(alpha: .22)
+      ..maskFilter = const MaskFilter.blur(BlurStyle.normal, 5);
+
+    canvas.drawCircle(centr.translate(0, 2), radius, kraska);
+  }
+
+  /// Сам пузырь: круг с хвостиком слева снизу, как значок чатов в меню.
+  void _puzyr(Canvas canvas, Offset centr, double radius) {
+    final kraska = Paint()..color = activeIconColor;
+
+    final put = Path()
+      ..addOval(Rect.fromCircle(center: centr, radius: radius));
+
+    // Хвостик. Три точки: две на окружности, одна вынесена наружу вниз и
+    // влево. Получается капля, приросшая к кругу, а не отдельный угол.
+    final hvostik = Path()
+      ..moveTo(centr.dx - radius * 0.72, centr.dy + radius * 0.52)
+      ..lineTo(centr.dx - radius * 0.98, centr.dy + radius * 1.02)
+      ..lineTo(centr.dx - radius * 0.22, centr.dy + radius * 0.86)
+      ..close();
+
+    canvas.drawPath(Path.combine(PathOperation.union, put, hvostik), kraska);
+  }
+
+  @override
+  bool shouldRepaint(_RisovalshchikPuzyrya staryy) => staryy.shag != shag;
 }
