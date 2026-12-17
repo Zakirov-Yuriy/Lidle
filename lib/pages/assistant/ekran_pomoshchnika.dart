@@ -526,7 +526,7 @@ class _EkranPomoshchnikaState extends State<EkranPomoshchnika> {
     return Padding(
       padding: const EdgeInsets.only(bottom: 10),
       child: SizedBox(
-        height: 74,
+        height: 78,
         child: ListView.separated(
           scrollDirection: Axis.horizontal,
           padding: EdgeInsets.zero,
@@ -539,12 +539,24 @@ class _EkranPomoshchnikaState extends State<EkranPomoshchnika> {
   }
 
   Widget _kartochkaNahodki(KnopkaPomoshchnika knopka) {
+    /*
+     * ФОТОГРАФИЯ ВМЕСТО ЗНАЧКА (17.12.2026).
+     *
+     * Анна: «вместо вот этой иконки слева поставить первую фотографию
+     * этого объявления». Сервер кладёт её в payload кнопки, см.
+     * `kartinkaVPayload` в навыке.
+     *
+     * Стрелку справа убрали: она занимала место, а то, что карточка
+     * нажимается, и так понятно.
+     */
+    final kartinka = (knopka.payload['kartinka']?.toString() ?? '').trim();
+
     return InkWell(
       borderRadius: BorderRadius.circular(14),
       onTap: _zhdem ? null : () => _nazhali(knopka),
       child: Container(
-        width: 230,
-        padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 10),
+        width: 244,
+        padding: const EdgeInsets.all(8),
         decoration: BoxDecoration(
           color: formBackground,
           borderRadius: BorderRadius.circular(14),
@@ -552,17 +564,22 @@ class _EkranPomoshchnikaState extends State<EkranPomoshchnika> {
         ),
         child: Row(
           children: [
-            Container(
-              width: 30,
-              height: 30,
-              decoration: BoxDecoration(
-                color: tsvetPomoshchnika.withValues(alpha: .15),
-                borderRadius: BorderRadius.circular(9),
-              ),
-              child: const Icon(
-                Icons.description_outlined,
-                color: tsvetPomoshchnika,
-                size: 17,
+            ClipRRect(
+              borderRadius: BorderRadius.circular(10),
+              child: SizedBox(
+                width: 58,
+                height: 58,
+                child: kartinka.isEmpty
+                    ? _zaglushkaFoto()
+                    : Image.network(
+                        kartinka,
+                        fit: BoxFit.cover,
+                        // Пока грузится и если не загрузилась: карточка не
+                        // должна прыгать и не должна показывать пустоту.
+                        loadingBuilder: (_, rebenok, progress) =>
+                            progress == null ? rebenok : _zaglushkaFoto(),
+                        errorBuilder: (_, __, ___) => _zaglushkaFoto(),
+                      ),
               ),
             ),
             const SizedBox(width: 10),
@@ -578,9 +595,20 @@ class _EkranPomoshchnikaState extends State<EkranPomoshchnika> {
                 ),
               ),
             ),
-            const Icon(Icons.chevron_right, color: textSecondary, size: 18),
           ],
         ),
+      ),
+    );
+  }
+
+  /// Чем закрыть место фотографии, когда её нет или она ещё грузится.
+  Widget _zaglushkaFoto() {
+    return Container(
+      color: tsvetPomoshchnika.withValues(alpha: .15),
+      child: const Icon(
+        Icons.image_outlined,
+        color: tsvetPomoshchnika,
+        size: 20,
       ),
     );
   }
