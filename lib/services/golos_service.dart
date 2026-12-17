@@ -29,6 +29,12 @@ class GolosService {
   static bool _gotov = false;
   static bool _dostupen = false;
 
+  /// На каком языке слушаем. Пусто означает «решай сам».
+  static String? _yazyk;
+
+  /// Последняя жалоба службы распознавания, для журнала и подсказки.
+  static String posledniyaOshibka = '';
+
   /// Есть ли на телефоне распознавание речи и разрешён ли микрофон.
   static bool get dostupen => _dostupen;
 
@@ -45,9 +51,14 @@ class GolosService {
 
     try {
       _dostupen = await _rech.initialize(
-        onError: (oshibka) => log.d('Голос: ${oshibka.errorMsg}'),
-        onStatus: (status) => log.d('Голос: $status'),
+        onError: (oshibka) {
+          posledniyaOshibka = oshibka.errorMsg;
+          log.i('Голос: ошибка ${oshibka.errorMsg}');
+        },
+        onStatus: (status) => log.i('Голос: $status'),
       );
+
+      if (_dostupen) await _vybratYazyk();
     } catch (e) {
       log.d('Голос: распознавание недоступно: $e');
       _dostupen = false;
@@ -56,6 +67,40 @@ class GolosService {
     _gotov = true;
 
     return _dostupen;
+  }
+
+  /*
+   * ЯЗЫК БЕРЁМ ИЗ ТОГО, ЧТО ТЕЛЕФОН УМЕЕТ (17.12.2026).
+   *
+   * Сначала я жёстко просил `ru_RU`. На телефоне и эмуляторе с английской
+   * системой русского пакета распознавания может не быть вовсе, и служба
+   * тогда отвечает отказом и молчит. Микрофон при этом исправен, в самом
+   * Google всё слышно, и понять, в чём дело, невозможно.
+   *
+   * Поэтому: есть русский, берём русский. Нет, берём системный. Нет и его,
+   * не навязываем ничего и даём службе решить самой.
+   */
+  static Future<void> _vybratYazyk() async {
+    try {
+      final spisok = await _rech.locales();
+
+      String? russkiy;
+
+      for (final yazyk in spisok) {
+        if (yazyk.localeId.toLowerCase().startsWith('ru')) {
+          russkiy = yazyk.localeId;
+          break;
+        }
+      }
+
+      _yazyk = russkiy ?? (await _rech.systemLocale())?.localeId;
+
+      log.i('Голос: язык распознавания ${_yazyk ?? "по умолчанию"}, '
+          'всего языков ${spisok.length}');
+    } catch (e) {
+      _yazyk = null;
+      log.i('Голос: не удалось выбрать язык: $e');
+    }
   }
 
   /// Начать слушать.
@@ -73,7 +118,7 @@ class GolosService {
         rezultat.recognizedWords,
         rezultat.finalResult,
       ),
-      localeId: 'ru_RU',
+      localeId: _yazyk,
       listenOptions: SpeechListenOptions(
         // Черновые слова нужны ради ощущения отклика.
         partialResults: true,
