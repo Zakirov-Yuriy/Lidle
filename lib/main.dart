@@ -27,6 +27,7 @@ import 'package:lidle/blocs/auth/auth_event.dart';
 import 'package:lidle/services/push_router.dart';
 import 'package:lidle/services/podpis_avtora.dart';
 import 'package:lidle/services/stek_marshrutov.dart';
+import 'package:lidle/widgets/assistant/sloy_pomoshchnika.dart';
 import 'package:lidle/services/token_service.dart';
 import 'package:lidle/pages/auth/sign_in_screen.dart';
 import 'package:lidle/pages/home_page.dart';
@@ -585,9 +586,22 @@ class LidleApp extends StatelessWidget {
           // по нему нижнее меню возвращается к уже открытому экрану вместо
           // того, чтобы плодить копии.
           navigatorObservers: [routeObserver, StekMarshrutov.instance],
-          // Обработка ошибок при построении
+          /*
+           * Слой помощника поверх всех экранов (задача 122, 17.12.2026).
+           *
+           * Стоит ЗДЕСЬ, над навигатором, а не на каждом экране по месту:
+           * экранов у нас около сотни, и класть кнопку по одной значит
+           * забыть половину и ещё раз забыть при добавлении нового экрана.
+           *
+           * Отсюда же слой слышит прокрутку любого списка в приложении и
+           * умеет прятать кнопку, пока человек листает.
+           */
           builder: (context, home) {
-            return home ?? ErrorWidget(Exception('Unknown error'));
+            if (home == null) {
+              return ErrorWidget(Exception('Unknown error'));
+            }
+
+            return SloyPomoshchnika(child: home);
           },
 
           // Production home с обёрткой для проверки интернета
