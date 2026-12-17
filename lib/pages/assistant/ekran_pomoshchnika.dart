@@ -18,6 +18,9 @@ import 'package:url_launcher/url_launcher.dart';
 
 import 'package:lidle/constants.dart';
 import 'package:lidle/main.dart' show navigatorKey;
+import 'package:lidle/models/home_models.dart' as home;
+import 'package:lidle/pages/full_category_screen/mini_property_details_screen.dart';
+import 'package:lidle/pages/products/product_details_screen.dart';
 import 'package:lidle/services/pomoshchnik_service.dart';
 import 'package:lidle/widgets/assistant/sloy_pomoshchnika.dart';
 
@@ -151,19 +154,81 @@ class _EkranPomoshchnikaState extends State<EkranPomoshchnika> {
   Future<void> _nazhali(KnopkaPomoshchnika knopka) async {
     final ssylka = knopka.ssylka;
 
-    // Кнопка со ссылкой ведёт на объявление: открываем его, а не отправляем
-    // название кнопки как реплику.
+    // Кнопка со ссылкой ведёт на объявление или товар. Кнопка без ссылки
+    // это подсказка: её название уходит как реплика.
     if (ssylka != null) {
-      final adres = Uri.tryParse(ssylka);
-
-      if (adres != null) {
-        await launchUrl(adres, mode: LaunchMode.externalApplication);
-      }
+      await _otkryt(ssylka);
 
       return;
     }
 
     await _otpravit(tekst: knopka.nazvanie, payload: knopka.payload);
+  }
+
+  /*
+   * ОТКРЫВАЕМ СВОИМ ЭКРАНОМ, А НЕ БРАУЗЕРОМ (17.12.2026).
+   *
+   * Навык писался для Алисы, а там показать объявление больше нечем, кроме
+   * ссылки на сайт. В приложении уводить человека в браузер незачем: у нас
+   * есть своя карточка, и из неё работают звонок, переписка и избранное.
+   *
+   * Разбираем свой же адрес: `/advertisements/3862-...` это объявление,
+   * `/products/15-...` это товар. Номер лежит до первого дефиса. Всё
+   * остальное, например «Показать все» со списком отбора, по-прежнему
+   * уходит в браузер: такой список у нас на стороне приложения собирается
+   * другими параметрами, и подменять их на глаз нельзя.
+   */
+  Future<void> _otkryt(String ssylka) async {
+    final adres = Uri.tryParse(ssylka);
+
+    if (adres == null) return;
+
+    const nashiAdresa = {
+      'lidle.ru',
+      'www.lidle.ru',
+      'lidle.io',
+      'dev.lidle.io',
+    };
+
+    final puti = adres.pathSegments;
+
+    if (nashiAdresa.contains(adres.host) && puti.length >= 2) {
+      final nomer = int.tryParse(puti[1].split('-').first);
+
+      if (nomer != null && (puti[0] == 'advertisements' || puti[0] == 'products')) {
+        final tovar = puti[0] == 'products';
+
+        // Шторку закрываем: карточка открывается на полный экран, и
+        // разговор под ней остался бы висеть.
+        if (mounted) Navigator.of(context).pop();
+
+        final navigator = navigatorKey.currentState;
+
+        if (navigator == null) return;
+
+        await navigator.push(MaterialPageRoute(
+          builder: (_) => tovar
+              ? ProductDetailsScreen(productId: nomer)
+              : MiniPropertyDetailsScreen(
+                  // Карточка сама догрузит остальное по номеру, ровно как
+                  // при переходе с карты.
+                  listing: home.Listing(
+                    id: nomer.toString(),
+                    imagePath: '',
+                    images: const [],
+                    title: '',
+                    price: '',
+                    location: '',
+                    date: '',
+                  ),
+                ),
+        ));
+
+        return;
+      }
+    }
+
+    await launchUrl(adres, mode: LaunchMode.externalApplication);
   }
 
   void _poslat() {
