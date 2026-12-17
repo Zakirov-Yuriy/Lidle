@@ -22,6 +22,7 @@ import 'package:lidle/main.dart' show navigatorKey;
 import 'package:lidle/services/golos_service.dart';
 import 'package:lidle/models/home_models.dart' as home;
 import 'package:lidle/pages/full_category_screen/mini_property_details_screen.dart';
+import 'package:lidle/pages/full_category_screen/real_estate_filtered_screen.dart';
 import 'package:lidle/pages/products/product_details_screen.dart';
 import 'package:lidle/services/pomoshchnik_service.dart';
 import 'package:lidle/widgets/assistant/sloy_pomoshchnika.dart';
@@ -202,6 +203,23 @@ class _EkranPomoshchnikaState extends State<EkranPomoshchnika> {
   }
 
   Future<void> _nazhali(KnopkaPomoshchnika knopka) async {
+    /*
+     * «ПОКАЗАТЬ ВСЕ» СВОИМ ЭКРАНОМ (17.12.2026).
+     *
+     * У этой кнопки есть и ссылка, и раздел с городом рядом с ней. Ссылка
+     * нужна Алисе, а мы открываем свой список: раздел и город сервер уже
+     * прислал, собирать отбор на глаз не приходится.
+     *
+     * Проверяем это ПЕРЕД ссылкой, иначе человек снова уедет в браузер.
+     */
+    final spisok = knopka.payload['spisok'];
+
+    if (spisok is Map) {
+      await _otkrytSpisok(Map<String, dynamic>.from(spisok));
+
+      return;
+    }
+
     final ssylka = knopka.ssylka;
 
     // Кнопка со ссылкой ведёт на объявление или товар. Кнопка без ссылки
@@ -215,6 +233,31 @@ class _EkranPomoshchnikaState extends State<EkranPomoshchnika> {
     await _otpravit(tekst: knopka.nazvanie, payload: knopka.payload);
   }
 
+  /// Открыть список объявлений раздела своим экраном.
+  Future<void> _otkrytSpisok(Map<String, dynamic> spisok) async {
+    final razdel = int.tryParse('${spisok['category_id'] ?? ''}') ?? 0;
+
+    if (razdel <= 0) return;
+
+    final nazvanie = (spisok['category']?.toString() ?? '').trim();
+    final gorod = (spisok['city']?.toString() ?? '').trim();
+
+    // Шторку закрываем: список открывается на полный экран.
+    if (mounted) Navigator.of(context).pop();
+
+    final navigator = navigatorKey.currentState;
+
+    if (navigator == null) return;
+
+    await navigator.push(MaterialPageRoute(
+      builder: (_) => RealEstateFilteredScreen(
+        selectedCategory: nazvanie.isEmpty ? 'Объявления' : nazvanie,
+        categoryId: razdel,
+        selectedCity: gorod.isEmpty ? null : gorod,
+      ),
+    ));
+  }
+
   /*
    * ОТКРЫВАЕМ СВОИМ ЭКРАНОМ, А НЕ БРАУЗЕРОМ (17.12.2026).
    *
@@ -223,59 +266,82 @@ class _EkranPomoshchnikaState extends State<EkranPomoshchnika> {
    * есть своя карточка, и из неё работают звонок, переписка и избранное.
    *
    * Разбираем свой же адрес: `/advertisements/3862-...` это объявление,
-   * `/products/15-...` это товар. Номер лежит до первого дефиса. Всё
-   * остальное, например «Показать все» со списком отбора, по-прежнему
-   * уходит в браузер: такой список у нас на стороне приложения собирается
-   * другими параметрами, и подменять их на глаз нельзя.
+   * `/products/15-...` это товар. Номер лежит до первого дефиса.
+   *
+   * Список отбора сюда не попадает: у кнопки «Показать все» рядом со
+   * ссылкой лежит раздел с городом, и её разбирает `_otkrytSpisok` ещё
+   * до этого места. В браузер уходит только чужой адрес.
    */
+  /// Наши адреса, по которым узнаём свою же ссылку.
+  static const Set<String> _nashiAdresa = {
+    'lidle.ru',
+    'www.lidle.ru',
+    'lidle.io',
+    'dev.lidle.io',
+  };
+
+  /// Разобрать свою ссылку на карточку: что открывать и под каким номером.
+  ///
+  /// Возвращает пусто для всего остального, в том числе для «Показать все»
+  /// со списком отбора.
+  ({bool tovar, int nomer})? _razobratKartochku(String? ssylka) {
+    if (ssylka == null) return null;
+
+    final adres = Uri.tryParse(ssylka);
+
+    if (adres == null || !_nashiAdresa.contains(adres.host)) return null;
+
+    final puti = adres.pathSegments;
+
+    if (puti.length < 2) return null;
+    if (puti[0] != 'advertisements' && puti[0] != 'products') return null;
+
+    final nomer = int.tryParse(puti[1].split('-').first);
+
+    if (nomer == null) return null;
+
+    return (tovar: puti[0] == 'products', nomer: nomer);
+  }
+
+  /// Ведёт ли кнопка на нашу карточку. Нужно, чтобы отличить находку от
+  /// подсказки при отрисовке.
+  bool _nashaKartochka(String? ssylka) => _razobratKartochku(ssylka) != null;
+
   Future<void> _otkryt(String ssylka) async {
     final adres = Uri.tryParse(ssylka);
 
     if (adres == null) return;
 
-    const nashiAdresa = {
-      'lidle.ru',
-      'www.lidle.ru',
-      'lidle.io',
-      'dev.lidle.io',
-    };
+    final kartochka = _razobratKartochku(ssylka);
 
-    final puti = adres.pathSegments;
+    if (kartochka != null) {
+      // Шторку закрываем: карточка открывается на полный экран, и
+      // разговор под ней остался бы висеть.
+      if (mounted) Navigator.of(context).pop();
 
-    if (nashiAdresa.contains(adres.host) && puti.length >= 2) {
-      final nomer = int.tryParse(puti[1].split('-').first);
+      final navigator = navigatorKey.currentState;
 
-      if (nomer != null && (puti[0] == 'advertisements' || puti[0] == 'products')) {
-        final tovar = puti[0] == 'products';
+      if (navigator == null) return;
 
-        // Шторку закрываем: карточка открывается на полный экран, и
-        // разговор под ней остался бы висеть.
-        if (mounted) Navigator.of(context).pop();
-
-        final navigator = navigatorKey.currentState;
-
-        if (navigator == null) return;
-
-        await navigator.push(MaterialPageRoute(
-          builder: (_) => tovar
-              ? ProductDetailsScreen(productId: nomer)
-              : MiniPropertyDetailsScreen(
-                  // Карточка сама догрузит остальное по номеру, ровно как
-                  // при переходе с карты.
-                  listing: home.Listing(
-                    id: nomer.toString(),
-                    imagePath: '',
-                    images: const [],
-                    title: '',
-                    price: '',
-                    location: '',
-                    date: '',
-                  ),
+      await navigator.push(MaterialPageRoute(
+        builder: (_) => kartochka.tovar
+            ? ProductDetailsScreen(productId: kartochka.nomer)
+            : MiniPropertyDetailsScreen(
+                // Карточка сама догрузит остальное по номеру, ровно как
+                // при переходе с карты.
+                listing: home.Listing(
+                  id: kartochka.nomer.toString(),
+                  imagePath: '',
+                  images: const [],
+                  title: '',
+                  price: '',
+                  location: '',
+                  date: '',
                 ),
-        ));
+              ),
+      ));
 
-        return;
-      }
+      return;
     }
 
     await launchUrl(adres, mode: LaunchMode.externalApplication);
@@ -398,6 +464,18 @@ class _EkranPomoshchnikaState extends State<EkranPomoshchnika> {
   Widget _puzyr(ReplikaPomoshchnika replika) {
     final moya = replika.moya;
 
+    // Находки ведут на карточку, подсказки продолжают разговор.
+    final nahodki = <KnopkaPomoshchnika>[];
+    final podskazki = <KnopkaPomoshchnika>[];
+
+    for (final knopka in replika.knopki) {
+      // «Показать все» это не находка: карточку оно не открывает, а ведёт
+      // в список. Место ему среди подсказок, последней плиткой.
+      final nahodka = knopka.ssylka != null && _nashaKartochka(knopka.ssylka);
+
+      (nahodka ? nahodki : podskazki).add(knopka);
+    }
+
     return Column(
       crossAxisAlignment:
           moya ? CrossAxisAlignment.end : CrossAxisAlignment.start,
@@ -417,48 +495,119 @@ class _EkranPomoshchnikaState extends State<EkranPomoshchnika> {
             style: const TextStyle(color: Colors.white, fontSize: 15, height: 1.35),
           ),
         ),
-        if (replika.knopki.isNotEmpty)
+        if (nahodki.isNotEmpty) _lentaNahodok(nahodki),
+        if (podskazki.isNotEmpty)
           Padding(
             padding: const EdgeInsets.only(bottom: 10),
             child: Wrap(
               spacing: 8,
               runSpacing: 8,
-              children: replika.knopki.map(_knopkaOtveta).toList(),
+              children: podskazki.map(_plitkaPodskazki).toList(),
             ),
           ),
       ],
     );
   }
 
-  Widget _knopkaOtveta(KnopkaPomoshchnika knopka) {
-    final soSsylkoy = knopka.ssylka != null;
+  /*
+   * НАХОДКИ ЛЕНТОЙ, А ПОДСКАЗКИ ПЛИТКАМИ (17.12.2026).
+   *
+   * Раньше и то и другое рисовалось одинаковыми кнопками в столбик, и
+   * пять найденных квартир занимали пол-экрана, оттесняя сам разговор.
+   *
+   * Теперь это разные вещи, как у Авито и у Розетки:
+   *  - находка это карточка, их несколько, они листаются вбок;
+   *  - подсказка это действие, их мало, они стоят плитками под ответом.
+   *
+   * Отличаем по ссылке: находка ведёт на карточку объявления или товара,
+   * подсказка продолжает разговор.
+   */
+  Widget _lentaNahodok(List<KnopkaPomoshchnika> knopki) {
+    return Padding(
+      padding: const EdgeInsets.only(bottom: 10),
+      child: SizedBox(
+        height: 74,
+        child: ListView.separated(
+          scrollDirection: Axis.horizontal,
+          padding: EdgeInsets.zero,
+          itemCount: knopki.length,
+          separatorBuilder: (_, __) => const SizedBox(width: 8),
+          itemBuilder: (_, i) => _kartochkaNahodki(knopki[i]),
+        ),
+      ),
+    );
+  }
 
+  Widget _kartochkaNahodki(KnopkaPomoshchnika knopka) {
     return InkWell(
-      borderRadius: BorderRadius.circular(18),
+      borderRadius: BorderRadius.circular(14),
       onTap: _zhdem ? null : () => _nazhali(knopka),
       child: Container(
-        padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 8),
+        width: 230,
+        padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 10),
         decoration: BoxDecoration(
           color: formBackground,
-          borderRadius: BorderRadius.circular(18),
-          border: Border.all(color: activeIconColor.withValues(alpha: .5)),
+          borderRadius: BorderRadius.circular(14),
+          border: Border.all(color: activeIconColor.withValues(alpha: .35)),
         ),
         child: Row(
-          mainAxisSize: MainAxisSize.min,
           children: [
-            if (soSsylkoy) ...[
-              const Icon(Icons.open_in_new, color: activeIconColor, size: 15),
-              const SizedBox(width: 6),
-            ],
-            Flexible(
-              child: Text(
-                knopka.nazvanie,
-                maxLines: 2,
-                overflow: TextOverflow.ellipsis,
-                style: const TextStyle(color: Colors.white, fontSize: 13),
+            Container(
+              width: 30,
+              height: 30,
+              decoration: BoxDecoration(
+                color: activeIconColor.withValues(alpha: .15),
+                borderRadius: BorderRadius.circular(9),
+              ),
+              child: const Icon(
+                Icons.description_outlined,
+                color: activeIconColor,
+                size: 17,
               ),
             ),
+            const SizedBox(width: 10),
+            Expanded(
+              child: Text(
+                knopka.nazvanie,
+                maxLines: 3,
+                overflow: TextOverflow.ellipsis,
+                style: const TextStyle(
+                  color: Colors.white,
+                  fontSize: 12.5,
+                  height: 1.25,
+                ),
+              ),
+            ),
+            const Icon(Icons.chevron_right, color: textSecondary, size: 18),
           ],
+        ),
+      ),
+    );
+  }
+
+  Widget _plitkaPodskazki(KnopkaPomoshchnika knopka) {
+    return InkWell(
+      borderRadius: BorderRadius.circular(12),
+      onTap: _zhdem ? null : () => _nazhali(knopka),
+      child: Container(
+        padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 11),
+        constraints: BoxConstraints(
+          maxWidth: MediaQuery.sizeOf(context).width * 0.72,
+        ),
+        decoration: BoxDecoration(
+          color: secondaryBackground,
+          borderRadius: BorderRadius.circular(12),
+          border: Border.all(color: activeIconColor.withValues(alpha: .4)),
+        ),
+        child: Text(
+          knopka.nazvanie,
+          maxLines: 2,
+          overflow: TextOverflow.ellipsis,
+          style: const TextStyle(
+            color: Colors.white,
+            fontSize: 13.5,
+            height: 1.2,
+          ),
         ),
       ),
     );

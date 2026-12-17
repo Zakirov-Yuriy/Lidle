@@ -22,9 +22,16 @@ import 'dart:async';
 
 import 'package:flutter/material.dart';
 
-import 'package:lidle/constants.dart';
 import 'package:lidle/hive_service.dart';
 import 'package:lidle/pages/assistant/ekran_pomoshchnika.dart';
+
+/// Цвет кнопки помощника.
+///
+/// НЕ наш синий `activeIconColor`. Синим у нас покрашено полприложения, и
+/// на главном кнопка сливалась с корзинами на карточках товаров (Анна,
+/// 17.12.2026). Фиолетовый нигде больше не используется, поэтому кнопку
+/// видно сразу и ни с чем не спутать.
+const Color _tsvetPomoshchnika = Color(0xFF7C3AED);
 
 class SloyPomoshchnika extends StatefulWidget {
   final Widget child;
@@ -45,8 +52,11 @@ class _SloyPomoshchnikaState extends State<SloyPomoshchnika> {
   /// Сторона кнопки и отступ от края.
   ///
   /// Внутри квадрата помещаются и сам пузырь, и волны вокруг него, поэтому
-  /// пузырь заметно меньше: 40 против 52 у всей кнопки.
-  static const double _razmer = 52;
+  /// пузырь заметно меньше: 32 против 42 у всей кнопки.
+  ///
+  /// Было 52, стало 42: Анна попросила убавить ещё на пятую часть
+  /// (17.12.2026), кнопка закрывала собой содержимое экрана.
+  static const double _razmer = 42;
   static const double _otstup = 12;
 
   /// Сколько ждать после остановки прокрутки, прежде чем вернуть кнопку.
@@ -293,7 +303,7 @@ class _PuzyrPomoshchnikaState extends State<PuzyrPomoshchnika>
               child: Icon(
                 Icons.auto_awesome,
                 color: Colors.white,
-                size: 20,
+                size: 16,
               ),
             ),
           );
@@ -341,7 +351,7 @@ class _RisovalshchikPuzyrya extends CustomPainter {
 
       // Прозрачность падает к концу: волна не обрывается, а растворяется.
       final kraska = Paint()
-        ..color = activeIconColor.withValues(alpha: (1 - t) * 0.45)
+        ..color = _tsvetPomoshchnika.withValues(alpha: (1 - t) * 0.45)
         ..style = PaintingStyle.stroke
         ..strokeWidth = 2;
 
@@ -359,7 +369,7 @@ class _RisovalshchikPuzyrya extends CustomPainter {
 
   /// Сам пузырь: круг с хвостиком слева снизу, как значок чатов в меню.
   void _puzyr(Canvas canvas, Offset centr, double radius) {
-    final kraska = Paint()..color = activeIconColor;
+    final kraska = Paint()..color = _tsvetPomoshchnika;
 
     final put = Path()
       ..addOval(Rect.fromCircle(center: centr, radius: radius));
