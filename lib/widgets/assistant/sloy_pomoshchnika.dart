@@ -12,7 +12,7 @@
 // над навигатором, и дальше он есть везде сам собой.
 //
 // ПОВЕДЕНИЕ, как договорились с Анной 17.12.2026:
-//  - перетаскивается пальцем и прилипает к ближнему краю;
+//  - перетаскивается пальцем и остаётся ровно там, куда её поставили;
 //  - место запоминается на телефоне;
 //  - прячется, как только человек начал листать;
 //  - возвращается через три секунды после остановки;
@@ -137,26 +137,23 @@ class _SloyPomoshchnikaState extends State<SloyPomoshchnika> {
     });
   }
 
-  /// Отпустили: прилипаем к ближнему краю и запоминаем место.
+  /*
+   * ОТПУСТИЛИ: КНОПКА ОСТАЁТСЯ ТАМ, КУДА ЕЁ ПОСТАВИЛИ (17.12.2026).
+   *
+   * Сначала она прилипала к ближнему краю, как это принято у плавающих
+   * кнопок. Анна на проверке сказала прямо: хочу оставить посреди экрана, а
+   * она уезжает. Так что никакого прилипания: место человека, ему и решать.
+   * Границы остаются, чтобы кнопку нельзя было загнать за край и потерять.
+   */
   Future<void> _otpustili(Size ekran) async {
     final mesto = _mesto;
 
     if (mesto == null) return;
 
-    final seredina = mesto.dx + _razmer / 2;
-    final kraj = seredina < ekran.width / 2
-        ? _otstup
-        : ekran.width - _razmer - _otstup;
+    setState(() => _tashchim = false);
 
-    final itog = Offset(kraj, mesto.dy);
-
-    setState(() {
-      _tashchim = false;
-      _mesto = itog;
-    });
-
-    await HiveService.saveUserData(_klyuchX, itog.dx);
-    await HiveService.saveUserData(_klyuchY, itog.dy);
+    await HiveService.saveUserData(_klyuchX, mesto.dx);
+    await HiveService.saveUserData(_klyuchY, mesto.dy);
   }
 
   @override
@@ -200,7 +197,7 @@ class _SloyPomoshchnikaState extends State<SloyPomoshchnika> {
               child: GestureDetector(
                 onPanUpdate: (d) => _tyanem(d, ekran),
                 onPanEnd: (_) => _otpustili(ekran),
-                onTap: () => pokazatPomoshchnika(context),
+                onTap: pokazatPomoshchnika,
                 child: _kruzhok(),
               ),
             ),

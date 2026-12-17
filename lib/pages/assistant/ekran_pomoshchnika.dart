@@ -17,11 +17,23 @@ import 'package:flutter/material.dart';
 import 'package:url_launcher/url_launcher.dart';
 
 import 'package:lidle/constants.dart';
+import 'package:lidle/main.dart' show navigatorKey;
 import 'package:lidle/services/pomoshchnik_service.dart';
 import 'package:lidle/widgets/assistant/sloy_pomoshchnika.dart';
 
 /// Открыть разговор. Кнопка на время разговора прячется.
-Future<void> pokazatPomoshchnika(BuildContext context) async {
+///
+/// БЕРЁМ ГЛОБАЛЬНЫЙ НАВИГАТОР, А НЕ КОНТЕКСТ КНОПКИ (17.12.2026).
+///
+/// Кнопка живёт слоем НАД навигатором, иначе её не было бы на всех экранах
+/// сразу. Значит в её контексте навигатора нет вовсе, и попытка открыть
+/// шторку оттуда падает с «Navigator operation requested with a context
+/// that does not include a Navigator».
+Future<void> pokazatPomoshchnika() async {
+  final context = navigatorKey.currentContext;
+
+  if (context == null) return;
+
   SloyPomoshchnika.skryta.value = true;
 
   try {
