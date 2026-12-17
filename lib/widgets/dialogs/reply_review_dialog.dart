@@ -210,20 +210,29 @@ class _ReplyReviewDialogState extends State<ReplyReviewDialog> {
                   ),
                 ),
                 const SizedBox(width: 8),
-                TextButton(
+                // Кнопка как у остальных окон приложения: синий фон, белая
+                // надпись (17.12.2026). Раньше это была надпись синим по
+                // тёмному, и её легко было принять за ссылку.
+                ElevatedButton(
                   onPressed: _submitting ? null : _submit,
+                  style: ElevatedButton.styleFrom(
+                    backgroundColor: activeIconColor,
+                    shape: RoundedRectangleBorder(
+                      borderRadius: BorderRadius.circular(8),
+                    ),
+                  ),
                   child: _submitting
                       ? const SizedBox(
                           height: 18,
                           width: 18,
                           child: CircularProgressIndicator(
                             strokeWidth: 2,
-                            color: Color(0xFF009EE2),
+                            color: Colors.white,
                           ),
                         )
                       : const Text(
                           'Отправить',
-                          style: TextStyle(color: Color(0xFF009EE2)),
+                          style: TextStyle(color: Colors.white),
                         ),
                 ),
               ],

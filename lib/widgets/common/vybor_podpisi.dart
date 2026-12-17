@@ -11,6 +11,7 @@
 
 import 'package:flutter/material.dart';
 
+import 'package:lidle/constants.dart';
 import 'package:lidle/services/podpis_avtora.dart';
 
 class VyborPodpisi extends StatelessWidget {
@@ -20,14 +21,14 @@ class VyborPodpisi extends StatelessWidget {
   /// Null означает, что выбирать сейчас нельзя: идёт отправка.
   final ValueChanged<bool>? onChanged;
 
-  /// Цвет отмеченного кружка. У диалогов он свой.
+  /// Цвет отмеченного кружка. Фирменный синий, как у кнопок.
   final Color accent;
 
   const VyborPodpisi({
     super.key,
     required this.otKompanii,
     required this.onChanged,
-    this.accent = const Color(0xFF19D849),
+    this.accent = activeIconColor,
   });
 
   @override

@@ -65,7 +65,9 @@ class _ReviewDialogState extends State<ReviewDialog> {
   bool _otKompanii = PodpisAvtora.vybor;
 
 
-  static const _accent = Color(0xFF19D849);
+  /// Фирменный синий, как у остальных кнопок приложения (17.12.2026).
+  /// До этого здесь был свой зелёный, и окно отзыва выбивалось из общего вида.
+  static const _accent = activeIconColor;
   static const _star = Color(0xFFF5B301);
 
   @override
