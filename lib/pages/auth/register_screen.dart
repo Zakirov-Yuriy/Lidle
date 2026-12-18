@@ -98,6 +98,29 @@ class _RegisterScreenState extends State<RegisterScreen> {
   // ============================================================
   // "Логика обработки отправки формы регистрации"
   // ============================================================
+  /*
+   * ГАЛОЧКИ ДЕРЖАТ И СОЦКНОПКИ (задача 127, 18.12.2026).
+   *
+   * Александр: человек регистрируется через ВК или Яндекс и согласий не
+   * даёт вовсе. Поэтому кнопки соцсетей спрашивают ровно то же, что и
+   * кнопка «Войти», и при нехватке подсвечивают блок, а никуда не уводят.
+   */
+  bool _soglasiyaOtmecheny() {
+    setState(() {
+      _personalDataMissing = !agreePersonalData;
+      _termsMissing = !agreeTerms;
+    });
+
+    return agreePersonalData && agreeTerms;
+  }
+
+  /// Галочки экрана для отправки на сервер.
+  Map<String, bool> _soglasiya() => {
+        'personal_data': agreePersonalData,
+        'terms': agreeTerms,
+        'marketing': agreeMarketing,
+      };
+
   void _trySubmit() {
     final formState = _formKey.currentState;
     final isValid = formState?.validate() ?? false;
@@ -131,6 +154,9 @@ class _RegisterScreenState extends State<RegisterScreen> {
         password: (formData['password'] as String?)?.trim() ?? '',
         passwordConfirmation:
             (formData['passwordConfirmation'] as String?)?.trim() ?? '',
+        // Галочки теперь уходят на сервер и ложатся в журнал согласий
+        // (задача 127, 18.12.2026). До этого они жили только на экране.
+        soglasiya: _soglasiya(),
       ),
     );
   }
@@ -472,8 +498,10 @@ class _RegisterScreenState extends State<RegisterScreen> {
                     const SizedBox(height: 18),
                     // Быстрая регистрация через соцсети (тот же блок, что на
                     // экране входа; на бэке find-or-create).
-                    const SocialAuthBlock(
+                    SocialAuthBlock(
                       label: 'Или зарегистрируйтесь через',
+                      proverit: _soglasiyaOtmecheny,
+                      soglasiya: _soglasiya,
                     ),
                     const SizedBox(height: 24),
                   ],

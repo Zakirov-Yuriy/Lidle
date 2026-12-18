@@ -60,14 +60,20 @@ class AuthService {
     required String phone,
     required String password,
     required String passwordConfirmation,
+    Map<String, bool>? soglasiya,
   }) async {
-    final body = {
+    final body = <String, dynamic>{
       'name': name,
       'email': email,
       'phone': phone,
       'password': password,
       'password_confirmation': passwordConfirmation,
     };
+
+    // Согласия ложатся в журнал на сервере (задача 127, 18.12.2026).
+    if (soglasiya != null && soglasiya.isNotEmpty) {
+      body['consents'] = soglasiya;
+    }
 
     // Фамилию шлём, только если она есть (16.09.2026). В форме регистрации
     // поля больше нет, человек вписывает фамилию на экране контактных данных.
@@ -140,6 +146,8 @@ class AuthService {
     String? codeVerifier,
     String? deviceId,
     String? redirectUri,
+    Map<String, bool>? soglasiya,
+    String? talonSoglasiy,
   }) async {
     final body = <String, dynamic>{
       'provider': provider,
@@ -157,6 +165,19 @@ class AuthService {
     }
     if (redirectUri != null && redirectUri.isNotEmpty) {
       body['redirect_uri'] = redirectUri;
+    }
+    /*
+     * СОГЛАСИЯ (задача 127, 18.12.2026).
+     *
+     * Без них сервер нового человека НЕ создаёт: отвечает кодом 409,
+     * просьбой принять условия и талоном. Приложение показывает окно и
+     * повторяет этот же запрос, уже с талоном и галочками.
+     */
+    if (soglasiya != null && soglasiya.isNotEmpty) {
+      body['consents'] = soglasiya;
+    }
+    if (talonSoglasiy != null && talonSoglasiy.isNotEmpty) {
+      body['consent_ticket'] = talonSoglasiy;
     }
     return await ApiService.post('/auth/social', body, skipTokenRefresh: true);
   }

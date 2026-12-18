@@ -28,12 +28,23 @@ class SocialLoginEvent extends AuthEvent {
   final String? deviceId; // VK ID
   final String? redirectUri;
 
+  /// Согласия человека (задача 127, 18.12.2026). Пусто означает, что их ещё
+  /// не спрашивали: сервер сам скажет, нужны ли они.
+  final Map<String, bool>? soglasiya;
+
+  /// Талон второго захода: человек вернулся из соцсети, оказался новым и
+  /// только что отметил галочки. Кода провайдера в этом заходе нет, он
+  /// одноразовый и уже потрачен.
+  final String? talonSoglasiy;
+
   SocialLoginEvent({
     required this.provider,
     required this.code,
     this.codeVerifier,
     this.deviceId,
     this.redirectUri,
+    this.soglasiya,
+    this.talonSoglasiy,
   });
 }
 
@@ -58,6 +69,10 @@ class RegisterEvent extends AuthEvent {
   final String password;
   final String passwordConfirmation;
 
+  /// Галочки согласий (задача 127, 18.12.2026). До этой задачи они жили
+  /// только на экране и на сервер не уходили вовсе.
+  final Map<String, bool>? soglasiya;
+
   RegisterEvent({
     required this.name,
     required this.lastName,
@@ -65,6 +80,7 @@ class RegisterEvent extends AuthEvent {
     required this.phone,
     required this.password,
     required this.passwordConfirmation,
+    this.soglasiya,
   });
 }
 

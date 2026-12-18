@@ -26,7 +26,12 @@ import 'package:lidle/core/config/app_config.dart';
 /// `onNavigationRequest` на последнем перенаправлении, и без подстраховки
 /// вход иногда не доходил до конца.
 class YandexLoginWebView extends StatefulWidget {
-  const YandexLoginWebView({super.key});
+  /// Согласия, уже отмеченные на экране регистрации (задача 127,
+  /// 18.12.2026). Уходят вместе с началом входа, чтобы новому человеку не
+  /// показывали те же галочки второй раз, теперь уже на нашей странице.
+  final Map<String, bool>? soglasiya;
+
+  const YandexLoginWebView({super.key, this.soglasiya});
 
   @override
   State<YandexLoginWebView> createState() => _YandexLoginWebViewState();
@@ -46,7 +51,13 @@ class _YandexLoginWebViewState extends State<YandexLoginWebView> {
   void initState() {
     super.initState();
 
-    final url = '${AppConfig().apiBaseUrl}/auth/yandex/start?mode=app';
+    final soglasiya = widget.soglasiya ?? const <String, bool>{};
+
+    final hvost = soglasiya.entries
+        .map((e) => '&consent_${e.key}=${e.value ? 1 : 0}')
+        .join();
+
+    final url = '${AppConfig().apiBaseUrl}/auth/yandex/start?mode=app$hvost';
 
     _controller = WebViewController()
       ..setJavaScriptMode(JavaScriptMode.unrestricted)

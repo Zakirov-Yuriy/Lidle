@@ -5,7 +5,9 @@ import 'package:lidle/blocs/auth/auth_bloc.dart';
 import 'package:lidle/blocs/auth/auth_event.dart';
 import 'package:lidle/widgets/components/custom_error_snackbar.dart';
 import 'package:lidle/core/config/social_auth_config.dart';
+import 'package:lidle/blocs/auth/auth_state.dart';
 import 'package:lidle/pages/auth/vkid_auth_service.dart';
+import 'package:lidle/pages/auth/widgets/okno_soglasiy.dart';
 import 'package:lidle/pages/auth/yandex_login_webview.dart';
 
 /// Общий блок быстрого входа/регистрации через соцсети.
@@ -21,7 +23,31 @@ class SocialAuthBlock extends StatefulWidget {
   /// через»).
   final String label;
 
-  const SocialAuthBlock({super.key, this.label = 'Или продолжить через'});
+  /*
+   * СОГЛАСИЯ (задача 127, 18.12.2026).
+   *
+   * На экране регистрации галочки уже стоят на самом экране, и до них
+   * соцкнопки не работают: Александр просил подсветить блок, а не уводить
+   * человека к ВК. Поэтому экран даёт сюда две свои функции.
+   *
+   * На экране входа галочек нет и быть не должно: большинство входящих уже
+   * соглашались. Там обе функции пустые, и согласия спрашиваются окном,
+   * только если сервер ответил, что человек новый.
+   */
+
+  /// Проверить галочки экрана и подсветить, чего не хватает. Возвращает
+  /// true, если можно идти в соцсеть.
+  final bool Function()? proverit;
+
+  /// Текущие галочки экрана, чтобы отправить их вместе с входом.
+  final Map<String, bool> Function()? soglasiya;
+
+  const SocialAuthBlock({
+    super.key,
+    this.label = 'Или продолжить через',
+    this.proverit,
+    this.soglasiya,
+  });
 
   @override
   State<SocialAuthBlock> createState() => _SocialAuthBlockState();
@@ -30,6 +56,20 @@ class SocialAuthBlock extends StatefulWidget {
 class _SocialAuthBlockState extends State<SocialAuthBlock> {
   @override
   Widget build(BuildContext context) {
+    /*
+     * ОКНО СОГЛАСИЙ ПОСЛЕ ВОЗВРАТА ИЗ СОЦСЕТИ (задача 127, 18.12.2026).
+     *
+     * Слушаем здесь, а не на экранах: блок один на вход и регистрацию, и
+     * второй заход с талоном тоже уходит отсюда.
+     */
+    return BlocListener<AuthBloc, AuthState>(
+      listenWhen: (_, novoe) => novoe is AuthConsentsRequired,
+      listener: (context, state) => _sprositSoglasiya(state as AuthConsentsRequired),
+      child: _soderzhimoe(context),
+    );
+  }
+
+  Widget _soderzhimoe(BuildContext context) {
     return Column(
       children: [
         // Разделитель с подписью по центру.
@@ -177,14 +217,51 @@ class _SocialAuthBlockState extends State<SocialAuthBlock> {
     );
   }
 
+  /// Человек вернулся из соцсети, оказался новым: спрашиваем галочки и
+  /// повторяем вход с талоном.
+  Future<void> _sprositSoglasiya(AuthConsentsRequired state) async {
+    final otmecheno = await pokazatSoglasiya(context);
+
+    if (!mounted) return;
+
+    // Закрыл окно: аккаунт не создаётся, и это нормальный отказ, ругаться
+    // не на что.
+    if (otmecheno == null) return;
+
+    context.read<AuthBloc>().add(
+      SocialLoginEvent(
+        provider: state.provider,
+        // Кода у нас больше нет: он одноразовый и уже потрачен. Сервер
+        // узнает человека по талону.
+        code: '',
+        soglasiya: otmecheno,
+        talonSoglasiy: state.talon,
+      ),
+    );
+  }
+
+  /// Можно ли идти в соцсеть. На экране регистрации тут проверяются
+  /// галочки экрана, на экране входа проверять нечего.
+  bool _mozhno() {
+    final proverit = widget.proverit;
+
+    if (proverit == null) return true;
+
+    return proverit();
+  }
+
   /// Вход через Яндекс (задача 63, 10.12.2026).
   ///
   /// Открываем свой экран с нашим же адресом входа, ждём от него
   /// одноразовый талон и отдаём талон в AuthBloc. Никаких ключей Яндекса
   /// приложение не знает: весь обмен делает бэкенд.
   Future<void> _onYandexLogin() async {
+    if (!_mozhno()) return;
+
     final ticket = await Navigator.of(context).push<String>(
-      MaterialPageRoute(builder: (_) => const YandexLoginWebView()),
+      MaterialPageRoute(
+        builder: (_) => YandexLoginWebView(soglasiya: widget.soglasiya?.call()),
+      ),
     );
 
     if (!mounted) return;
@@ -227,6 +304,8 @@ class _SocialAuthBlockState extends State<SocialAuthBlock> {
   /// После AuthAuthenticated навигация срабатывает на том экране, где висит
   /// BlocConsumer (вход/регистрация). Mail.ru и QR пока в разработке.
   Future<void> _onSocialLogin(String provider) async {
+    if (!_mozhno()) return;
+
     // ВК / ОК / Mail идут в единый VK ID (виджет «3 в 1»). QR пока отдельно.
     if (provider != 'vk' && provider != 'ok' && provider != 'mail_ru') {
       SnackBarHelper.showWarning(
@@ -273,6 +352,7 @@ class _SocialAuthBlockState extends State<SocialAuthBlock> {
         // ВАЖНО: redirect от SDK (vk<appid>://...), НЕ https://lidle.ru.
         // Бэк должен обменять код именно с этим redirect_uri.
         redirectUri: result.redirectUri,
+        soglasiya: widget.soglasiya?.call(),
       ),
     );
   }

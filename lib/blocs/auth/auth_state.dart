@@ -62,3 +62,22 @@ class AuthEmailNotVerified extends AuthState {
 
   AuthEmailNotVerified({required this.email});
 }
+
+/// Нужны согласия перед созданием аккаунта (задача 127, 18.12.2026).
+///
+/// Человек вошёл через соцсеть, у нас его нет, и аккаунт НЕ создан: решение
+/// Анны от 18.12.2026, незачем забивать базу теми, кто не согласился.
+/// Приложение показывает окно с галочками и повторяет вход, прислав талон.
+class AuthConsentsRequired extends AuthState {
+  final String provider;
+  final String talon;
+
+  /// Чего именно не хватает: `personal_data`, `terms`.
+  final List<String> net;
+
+  AuthConsentsRequired({
+    required this.provider,
+    required this.talon,
+    this.net = const [],
+  });
+}

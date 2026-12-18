@@ -159,7 +159,43 @@ class AuthBloc extends Bloc<AuthEvent, AuthState> {
         codeVerifier: event.codeVerifier,
         deviceId: event.deviceId,
         redirectUri: event.redirectUri,
+        soglasiya: event.soglasiya,
+        talonSoglasiy: event.talonSoglasiy,
       );
+
+      /*
+       * СЕРВЕР ПРОСИТ СОГЛАСИЯ (задача 127, 18.12.2026).
+       *
+       * Человек новый, аккаунта ещё нет и он НЕ создан. В ответе лежит
+       * талон: приложение показывает окно с галочками и повторяет вход,
+       * прислав талон вместо кода провайдера.
+       */
+      if (response['error'] == 'consents_required') {
+        final talon = response['consent_ticket']?.toString() ?? '';
+
+        if (talon.isNotEmpty) {
+          emit(AuthConsentsRequired(
+            provider: event.provider,
+            talon: talon,
+            net: (response['missing'] as List?)
+                    ?.map((e) => e.toString())
+                    .toList() ??
+                const [],
+          ));
+
+          return;
+        }
+      }
+
+      // Талон протух, пока человек читал условия: вход надо начать заново.
+      if (response['error'] == 'consent_ticket_expired') {
+        emit(AuthError(
+          message: response['message']?.toString() ??
+              'Время на подтверждение условий вышло. Войдите ещё раз.',
+        ));
+
+        return;
+      }
 
       final token = await _saveAuthResponse(response);
       if (token != null) {
@@ -284,6 +320,7 @@ class AuthBloc extends Bloc<AuthEvent, AuthState> {
         phone: event.phone,
         password: event.password,
         passwordConfirmation: event.passwordConfirmation,
+        soglasiya: event.soglasiya,
       );
 
       // API v1.3.3+: регистрация больше не возвращает токен —
