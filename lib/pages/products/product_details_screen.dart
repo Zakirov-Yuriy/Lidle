@@ -489,16 +489,33 @@ class _ProductDetailsScreenState extends State<ProductDetailsScreen> {
         _lentaKlastera(product),
 
         const SizedBox(height: 4),
-        Text(
-          // Цена ВЫБРАННОГО варианта: у 46-го и 54-го она бывает разной, и
-          // показывать цену модели значит соврать о том, сколько человек
-          // заплатит.
-          _variant?.priceLabel ?? product.priceLabel,
-          style: const TextStyle(
-            color: Colors.white,
-            fontSize: 26,
-            fontWeight: FontWeight.w700,
-          ),
+        Row(
+          crossAxisAlignment: CrossAxisAlignment.end,
+          children: [
+            Expanded(
+              child: Text(
+                // Цена ВЫБРАННОГО варианта: у 46-го и 54-го она бывает
+                // разной, и показывать цену модели значит соврать о том,
+                // сколько человек заплатит.
+                _variant?.priceLabel ?? product.priceLabel,
+                style: const TextStyle(
+                  color: Colors.white,
+                  fontSize: 26,
+                  fontWeight: FontWeight.w700,
+                ),
+              ),
+            ),
+            // Артикул справа от цены (задача 126, 18.12.2026, просьба
+            // Анны). Это НАШ артикул, по нему товар находится в поиске.
+            // Артикул продавца, если он есть, стоит ниже, в описании.
+            Padding(
+              padding: const EdgeInsets.only(left: 8, bottom: 4),
+              child: Text(
+                'Артикул: ${Artikul.tovara(product.id)}',
+                style: const TextStyle(color: textSecondary, fontSize: 13),
+              ),
+            ),
+          ],
         ),
 
         // Отступы ниже поджаты по просьбе заказчика (15.12.2026): карточка
@@ -1045,7 +1062,7 @@ class _ProductDetailsScreenState extends State<ProductDetailsScreen> {
                 ),
               ),
               Text(
-                Artikul.tovara(product.id),
+                'Артикул: ${Artikul.tovara(product.id)}',
                 style: const TextStyle(color: textSecondary, fontSize: 13),
               ),
             ],

@@ -1262,7 +1262,7 @@ class _MiniPropertyDetailsScreenState extends State<MiniPropertyDetailsScreen> {
               // Артикул вместо номера (задача 126, 18.12.2026): по нему
               // карточку находят в поиске приложения, сайта и у Алисы.
               Text(
-                Artikul.obyavleniya(_listing.id),
+                'Артикул: ${Artikul.obyavleniya(_listing.id)}',
                 style: const TextStyle(color: Colors.white70, fontSize: 13),
               ),
             ],
