@@ -46,70 +46,132 @@ class _SocialAuthBlockState extends State<SocialAuthBlock> {
             const Expanded(child: Divider(color: textMuted, thickness: 0.5)),
           ],
         ),
-        const SizedBox(height: 18),
+        const SizedBox(height: 14),
         /*
-         * Ряд иконок. ВК/ОК ведут в соцвход, Mail/QR — заглушка,
-         * Google — уведомление о запрете иностранных сервисов, Яндекс
+         * Ряд иконок. ВК/ОК ведут в соцвход, Mail/QR заглушка,
+         * Google уведомление о запрете иностранных сервисов, Яндекс
          * открывает наш вход (задача 63, 10.12.2026).
          *
-         * ПОЧЕМУ WRAP, А НЕ ROW. Кружков стало шесть, и на узком телефоне
-         * ряд из шести в строку уже не помещается. Wrap в таком случае
-         * спокойно переносит лишние на вторую строку, тогда как Row
-         * просто вылез бы за край экрана жёлтой полосой.
+         * ВСЕГДА ОДНА СТРОКА (задача 127, 18.12.2026).
+         *
+         * Было `Wrap`: на узком телефоне шесть кружков по 52 не влезали, и
+         * два последних, Google и Яндекс, уезжали на вторую строку. Ряд
+         * выглядел обрубленным, а экран становился ещё длиннее, хотя его
+         * как раз просили укоротить.
+         *
+         * Теперь считаем доступную ширину и ужимаем сам кружок. Ниже 36 не
+         * опускаемся: мельче значок перестаёт быть узнаваемым и в него
+         * трудно попасть пальцем. Если и 36 не влезает, а это телефоны уже
+         * экзотические, ряд можно прокрутить вбок.
          */
-        Wrap(
-          alignment: WrapAlignment.spaceEvenly,
-          spacing: 8,
-          runSpacing: 12,
-          children: [
-            _socialCircle(
-              tooltip: 'ВКонтакте',
-              onTap: () => _onSocialLogin('vk'),
-              child: Image.asset('assets/socials/vk.png', width: 26, height: 26),
-            ),
-            _socialCircle(
-              tooltip: 'Одноклассники',
-              onTap: () => _onSocialLogin('ok'),
-              child: Image.asset('assets/socials/ok.png', width: 26, height: 26),
-            ),
-            _socialCircle(
-              tooltip: 'Mail.ru',
-              onTap: () => _onSocialLogin('mail_ru'),
-              child:
-                  Image.asset('assets/socials/email.png', width: 26, height: 26),
-            ),
-            _socialCircle(
-              tooltip: 'QR-код',
-              onTap: () => _onSocialLogin('qr'),
-              child: const Icon(Icons.qr_code_2, color: textPrimary, size: 28),
-            ),
-            _socialCircle(
-              tooltip: 'Google',
-              onTap: _onGoogleBlocked,
-              child: const Text(
-                'G',
-                style: TextStyle(
-                  color: Color(0xFFEA4335),
-                  fontSize: 24,
-                  fontWeight: FontWeight.w700,
+        LayoutBuilder(
+          builder: (context, ogranicheniya) {
+            const kolichestvo = 6;
+            const promezhutok = 8.0;
+
+            final dostupno =
+                ogranicheniya.maxWidth - promezhutok * (kolichestvo - 1);
+
+            final storona = (dostupno / kolichestvo).clamp(36.0, 52.0);
+
+            // Значок внутри кружка уменьшается вместе с ним, иначе на
+            // маленьком кружке он упирается в края.
+            final znachok = storona / 2;
+
+            final knopki = <Widget>[
+              _socialCircle(
+                storona: storona,
+                tooltip: 'ВКонтакте',
+                onTap: () => _onSocialLogin('vk'),
+                child: Image.asset(
+                  'assets/socials/vk.png',
+                  width: znachok,
+                  height: znachok,
                 ),
               ),
-            ),
-            // Яндекс: фирменная красная Я, как и остальные значки, без
-            // подписи. Цвет взят из фирменного стиля Яндекса.
-            _socialCircle(
-              tooltip: 'Яндекс',
-              onTap: _onYandexLogin,
-              child: const Text(
-                'Я',
-                style: TextStyle(
-                  color: Color(0xFFFC3F1D),
-                  fontSize: 24,
-                  fontWeight: FontWeight.w700,
+              _socialCircle(
+                storona: storona,
+                tooltip: 'Одноклассники',
+                onTap: () => _onSocialLogin('ok'),
+                child: Image.asset(
+                  'assets/socials/ok.png',
+                  width: znachok,
+                  height: znachok,
                 ),
               ),
-            ),
-          ],
+              _socialCircle(
+                storona: storona,
+                tooltip: 'Mail.ru',
+                onTap: () => _onSocialLogin('mail_ru'),
+                child: Image.asset(
+                  'assets/socials/email.png',
+                  width: znachok,
+                  height: znachok,
+                ),
+              ),
+              _socialCircle(
+                storona: storona,
+                tooltip: 'QR-код',
+                onTap: () => _onSocialLogin('qr'),
+                child: Icon(
+                  Icons.qr_code_2,
+                  color: textPrimary,
+                  size: znachok + 2,
+                ),
+              ),
+              _socialCircle(
+                storona: storona,
+                tooltip: 'Google',
+                onTap: _onGoogleBlocked,
+                child: Text(
+                  'G',
+                  style: TextStyle(
+                    color: const Color(0xFFEA4335),
+                    fontSize: znachok,
+                    fontWeight: FontWeight.w700,
+                  ),
+                ),
+              ),
+              // Яндекс: фирменная красная Я, как и остальные значки, без
+              // подписи. Цвет взят из фирменного стиля Яндекса.
+              _socialCircle(
+                storona: storona,
+                tooltip: 'Яндекс',
+                onTap: _onYandexLogin,
+                child: Text(
+                  'Я',
+                  style: TextStyle(
+                    color: const Color(0xFFFC3F1D),
+                    fontSize: znachok,
+                    fontWeight: FontWeight.w700,
+                  ),
+                ),
+              ),
+            ];
+
+            final ryad = Row(
+              mainAxisAlignment: MainAxisAlignment.spaceBetween,
+              children: knopki,
+            );
+
+            // Совсем узкий экран: даём прокрутить, но не ломаем строку.
+            if (storona * kolichestvo + promezhutok * (kolichestvo - 1) >
+                ogranicheniya.maxWidth) {
+              return SingleChildScrollView(
+                scrollDirection: Axis.horizontal,
+                child: Row(
+                  children: [
+                    for (var i = 0; i < knopki.length; i++) ...[
+                      if (i > 0) const SizedBox(width: promezhutok),
+                      knopki[i],
+                    ],
+                  ],
+                ),
+              );
+            }
+
+            return ryad;
+          },
         ),
       ],
     );
@@ -135,17 +197,21 @@ class _SocialAuthBlockState extends State<SocialAuthBlock> {
   }
 
   /// Круглая кнопка-иконка соцсети (единый стиль для всего ряда).
+  ///
+  /// Сторона приходит снаружи: её считает ряд по доступной ширине, чтобы
+  /// шесть кружков всегда стояли в одну строку.
   Widget _socialCircle({
     required Widget child,
     required VoidCallback onTap,
+    required double storona,
     String? tooltip,
   }) {
     final button = GestureDetector(
       onTap: onTap,
       behavior: HitTestBehavior.opaque,
       child: Container(
-        width: 52,
-        height: 52,
+        width: storona,
+        height: storona,
         decoration: const BoxDecoration(
           color: secondaryBackground,
           shape: BoxShape.circle,

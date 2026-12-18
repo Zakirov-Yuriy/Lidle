@@ -259,7 +259,7 @@ class _RegisterScreenState extends State<RegisterScreen> {
                       'Введите личные данные',
                       style: TextStyle(color: textSecondary, fontSize: 16),
                     ),
-                    const SizedBox(height: 10),
+                    const SizedBox(height: 8),
                     _buildTextField(
                       'name',
                       'Ваше имя  ',
@@ -346,7 +346,7 @@ class _RegisterScreenState extends State<RegisterScreen> {
                       }),
                     ),
                     RequiredCheckHint(visible: _personalDataMissing),
-                    const SizedBox(height: 16),
+                    const SizedBox(height: 10),
                     _buildCheckBox(
                       value: agreeTerms,
                       text: RichText(
@@ -387,7 +387,7 @@ class _RegisterScreenState extends State<RegisterScreen> {
                       }),
                     ),
                     RequiredCheckHint(visible: _termsMissing),
-                    const SizedBox(height: 16),
+                    const SizedBox(height: 10),
                     _buildCheckBox(
                       value: agreeMarketing,
                       text: RichText(
@@ -427,10 +427,10 @@ class _RegisterScreenState extends State<RegisterScreen> {
                       onChanged: (v) =>
                           setState(() => agreeMarketing = v ?? false),
                     ),
-                    const SizedBox(height: 25),
+                    const SizedBox(height: 16),
                     SizedBox(
                       width: double.infinity,
-                      height: 53,
+                      height: 48,
                       child: ElevatedButton(
                         // Кнопка нажимается и без галочки (16.10.2026):
                         // иначе человек жмёт в мёртвую кнопку и не понимает,
@@ -469,13 +469,13 @@ class _RegisterScreenState extends State<RegisterScreen> {
                               ),
                       ),
                     ),
-                    const SizedBox(height: 24),
+                    const SizedBox(height: 18),
                     // Быстрая регистрация через соцсети (тот же блок, что на
                     // экране входа; на бэке find-or-create).
                     const SocialAuthBlock(
                       label: 'Или зарегистрируйтесь через',
                     ),
-                    const SizedBox(height: 40),
+                    const SizedBox(height: 24),
                   ],
                 ),
               ),
@@ -498,7 +498,7 @@ class _RegisterScreenState extends State<RegisterScreen> {
     String? subtitle,
   }) {
     return Padding(
-      padding: const EdgeInsets.only(bottom: 14),
+      padding: const EdgeInsets.only(bottom: 10),
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.start,
         children: [
@@ -516,7 +516,7 @@ class _RegisterScreenState extends State<RegisterScreen> {
                 ),
             ],
           ),
-          const SizedBox(height: 6),
+          const SizedBox(height: 5),
           FormBuilderTextField(
             name: name,
             keyboardType: keyboard,
@@ -530,7 +530,7 @@ class _RegisterScreenState extends State<RegisterScreen> {
               fillColor: secondaryBackground,
               contentPadding: const EdgeInsets.symmetric(
                 horizontal: 16,
-                vertical: 18,
+                vertical: 13,
               ),
               border: OutlineInputBorder(
                 borderRadius: BorderRadius.circular(10),
@@ -548,7 +548,7 @@ class _RegisterScreenState extends State<RegisterScreen> {
   // ============================================================
   Widget _buildPhoneField() {
     return Padding(
-      padding: const EdgeInsets.only(bottom: 14),
+      padding: const EdgeInsets.only(bottom: 10),
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.start,
         children: [
@@ -556,7 +556,7 @@ class _RegisterScreenState extends State<RegisterScreen> {
             'Ваш номер телефона',
             style: TextStyle(color: Colors.white, fontSize: 16),
           ),
-          const SizedBox(height: 6),
+          const SizedBox(height: 5),
           FormBuilderTextField(
             name: 'phone',
             controller: _phoneController,
@@ -584,7 +584,7 @@ class _RegisterScreenState extends State<RegisterScreen> {
               fillColor: secondaryBackground,
               contentPadding: const EdgeInsets.symmetric(
                 horizontal: 16,
-                vertical: 18,
+                vertical: 13,
               ),
               border: OutlineInputBorder(
                 borderRadius: BorderRadius.circular(10),
@@ -607,7 +607,7 @@ class _RegisterScreenState extends State<RegisterScreen> {
     bool isFirst,
   ) {
     return Padding(
-      padding: const EdgeInsets.only(bottom: 14),
+      padding: const EdgeInsets.only(bottom: 10),
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.start,
         children: [
@@ -615,7 +615,7 @@ class _RegisterScreenState extends State<RegisterScreen> {
             label,
             style: const TextStyle(color: Colors.white, fontSize: 16),
           ),
-          const SizedBox(height: 9),
+          const SizedBox(height: 5),
           FormBuilderTextField(
             name: name,
             obscureText: isFirst ? !showPassword : !showRepeatPassword,
@@ -644,7 +644,7 @@ class _RegisterScreenState extends State<RegisterScreen> {
               fillColor: secondaryBackground,
               contentPadding: const EdgeInsets.symmetric(
                 horizontal: 16,
-                vertical: 18,
+                vertical: 13,
               ),
               border: OutlineInputBorder(
                 borderRadius: BorderRadius.circular(5),
