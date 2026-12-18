@@ -86,7 +86,7 @@ class _SocialAuthBlockState extends State<SocialAuthBlock> {
             const Expanded(child: Divider(color: textMuted, thickness: 0.5)),
           ],
         ),
-        const SizedBox(height: 14),
+        const SizedBox(height: 10),
         /*
          * Ряд иконок. ВК/ОК ведут в соцвход, Mail/QR заглушка,
          * Google уведомление о запрете иностранных сервисов, Яндекс
@@ -112,7 +112,7 @@ class _SocialAuthBlockState extends State<SocialAuthBlock> {
             final dostupno =
                 ogranicheniya.maxWidth - promezhutok * (kolichestvo - 1);
 
-            final storona = (dostupno / kolichestvo).clamp(36.0, 52.0);
+            final storona = (dostupno / kolichestvo).clamp(36.0, 48.0);
 
             // Значок внутри кружка уменьшается вместе с ним, иначе на
             // маленьком кружке он упирается в края.
