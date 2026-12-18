@@ -4,6 +4,7 @@ import 'package:share_plus/share_plus.dart';
 import 'package:flutter_bloc/flutter_bloc.dart';
 import 'package:shimmer/shimmer.dart';
 import 'package:lidle/constants.dart';
+import 'package:lidle/services/artikul.dart';
 import 'package:lidle/services/favorites_service.dart';
 import 'package:lidle/widgets/components/favorite_heart.dart';
 import 'package:lidle/services/token_service.dart';
@@ -1258,8 +1259,10 @@ class _MiniPropertyDetailsScreenState extends State<MiniPropertyDetailsScreen> {
                 _listing.date,
                 style: const TextStyle(color: Colors.white70, fontSize: 13),
               ),
+              // Артикул вместо номера (задача 126, 18.12.2026): по нему
+              // карточку находят в поиске приложения, сайта и у Алисы.
               Text(
-                '№ ${_listing.id}',
+                Artikul.obyavleniya(_listing.id),
                 style: const TextStyle(color: Colors.white70, fontSize: 13),
               ),
             ],

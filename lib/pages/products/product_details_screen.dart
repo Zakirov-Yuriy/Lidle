@@ -2,6 +2,7 @@ import 'package:flutter/material.dart';
 import 'package:share_plus/share_plus.dart';
 import 'package:lidle/widgets/components/favorite_heart.dart';
 import 'package:lidle/constants.dart';
+import 'package:lidle/services/artikul.dart';
 import 'package:lidle/core/config/app_config.dart';
 import 'package:lidle/widgets/common/share_icons_row.dart';
 import 'package:lidle/widgets/dialogs/product_review_dialog.dart';
@@ -1028,21 +1029,34 @@ class _ProductDetailsScreenState extends State<ProductDetailsScreen> {
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.start,
         children: [
-          if (date.isNotEmpty || sku.isNotEmpty)
-            Row(
-              children: [
-                Expanded(
-                  child: Text(
-                    date,
-                    style: const TextStyle(color: textSecondary, fontSize: 13),
-                  ),
+          /*
+           * АРТИКУЛ (задача 126, 18.12.2026).
+           *
+           * Их тут два, и путать их нельзя. Наш, вида Т1330, по нему товар
+           * находится в любом нашем поиске. И артикул продавца, тот, что
+           * магазин ведёт у себя: по нему тоже ищем, но он есть не у всех.
+           */
+          Row(
+            children: [
+              Expanded(
+                child: Text(
+                  date,
+                  style: const TextStyle(color: textSecondary, fontSize: 13),
                 ),
-                if (sku.isNotEmpty)
-                  Text(
-                    '№ $sku',
-                    style: const TextStyle(color: textSecondary, fontSize: 13),
-                  ),
-              ],
+              ),
+              Text(
+                Artikul.tovara(product.id),
+                style: const TextStyle(color: textSecondary, fontSize: 13),
+              ),
+            ],
+          ),
+          if (sku.isNotEmpty)
+            Padding(
+              padding: const EdgeInsets.only(top: 2),
+              child: Text(
+                'Артикул продавца: $sku',
+                style: const TextStyle(color: textMuted, fontSize: 12),
+              ),
             ),
           const SizedBox(height: 8),
           Text(
