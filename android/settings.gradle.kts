@@ -15,8 +15,8 @@ pluginManagement {
         mavenCentral()
         gradlePluginPortal()
         // Репозитории VK ID SDK (для плагина vkid.manifest.placeholders)
-        maven { url = uri("https://artifactory-external.vkpartner.ru/artifactory/vkid-sdk-android/") }
-        maven { url = uri("https://artifactory-external.vkpartner.ru/artifactory/maven/") }
+        maven { url = uri("https://nexus-external.vkteam.ru/repository/vkid-sdk-android/") }
+        maven { url = uri("https://nexus-external.vkteam.ru/repository/vkid-sdk-android/") }
     }
 }
 

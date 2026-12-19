@@ -23,9 +23,9 @@ allprojects {
         google()
         mavenCentral()
         // Репозитории VK ID SDK (нужны для зависимости com.vk.id)
-        maven { url = uri("https://artifactory-external.vkpartner.ru/artifactory/vkid-sdk-android/") }
-        maven { url = uri("https://artifactory-external.vkpartner.ru/artifactory/vk-id-captcha/android/") }
-        maven { url = uri("https://artifactory-external.vkpartner.ru/artifactory/maven/") }
+        maven { url = uri("https://nexus-external.vkteam.ru/repository/vkid-sdk-android/") }
+        maven { url = uri("https://nexus-external.vkteam.ru/repository/vkid-sdk-android/") }
+        maven { url = uri("https://nexus-external.vkteam.ru/repository/vkid-sdk-android/") }
     }
 }
 
