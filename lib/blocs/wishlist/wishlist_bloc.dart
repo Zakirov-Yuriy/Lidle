@@ -461,10 +461,32 @@ class WishlistBloc extends Bloc<WishlistEvent, WishlistState> {
         reviewsCount: wishable['reviews_count'] is int
             ? wishable['reviews_count'] as int
             : int.tryParse('${wishable['reviews_count'] ?? 0}') ?? 0,
+
+        // Показатели под карточкой (21.12.2026). Ряд значков рисовался и
+        // раньше, но пустым: числа тут не разбирались вовсе, а сервер их и
+        // не присылал. Теперь присылает, имена те же, что в ленте.
+        viewsCount: _chislo(wishable['views_count']),
+        clickCount: _chislo(wishable['click_count']),
+        commentsCount: _chislo(wishable['comments_count']),
+        favoritesCount: _chislo(wishable['favorites_count']),
+        shareCount: _chislo(wishable['share_count']),
       ));
     }
 
     return listings;
+  }
+
+  /// Привести значение к числу (21.12.2026).
+  ///
+  /// Показатели приходят числами, но старый сервер их не присылает вовсе, а
+  /// иногда присылает строкой. Пусто и мусор считаем нулём: ряд значков
+  /// рассчитан на нули и просто не пишет число рядом со значком.
+  static int _chislo(dynamic znachenie) {
+    if (znachenie is int) return znachenie;
+
+    if (znachenie is num) return znachenie.toInt();
+
+    return int.tryParse('${znachenie ?? ''}') ?? 0;
   }
 
   /// Привести значение из ответа сервера к строке.

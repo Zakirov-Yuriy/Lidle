@@ -1957,6 +1957,16 @@ class ListingsBloc extends Bloc<ListingsEvent, ListingsState> {
                     responsesCount: listing.responsesCount,
                     video: listing.video,
                     hasVideo: listing.hasVideo,
+
+                    // Показатели под фотографией (21.12.2026). Ровно та беда,
+                    // о которой предупреждает замечание выше: при пересборке
+                    // карточки ради характеристик пять чисел не переносились
+                    // и обнулялись, а ряд значков становился пустым.
+                    viewsCount: listing.viewsCount,
+                    clickCount: listing.clickCount,
+                    commentsCount: listing.commentsCount,
+                    favoritesCount: listing.favoritesCount,
+                    shareCount: listing.shareCount,
                   );
                 }
               });
