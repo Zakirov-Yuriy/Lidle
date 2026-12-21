@@ -249,7 +249,19 @@ class _SignInScreenState extends State<SignInScreen> {
   }
 
   void _onForgotPassword() {
-    Navigator.of(context).pushNamed(AccountRecovery.routeName);
+    /*
+     * ПОЧТУ ПЕРЕНОСИМ С СОБОЙ (21.12.2026).
+     *
+     * Человек уже набрал её в поле входа, и заставлять набирать второй раз
+     * незачем. Хуже того, на пустом поле кнопка восстановления просто
+     * ничего не делала, и это выглядело как сломанное приложение.
+     */
+    final nabrannoe = _formKey.currentState?.fields['email']?.value;
+
+    Navigator.of(context).pushNamed(
+      AccountRecovery.routeName,
+      arguments: {'email': (nabrannoe ?? '').toString().trim()},
+    );
   }
 
   void _onSignUp() {

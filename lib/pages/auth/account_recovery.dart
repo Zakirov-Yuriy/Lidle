@@ -187,6 +187,40 @@ class _RecoveryFormState extends State<_RecoveryForm> {
     super.dispose();
   }
 
+  /// Подсказка под полем, когда нажали с пустым или неверным адресом.
+  String? _podskazka;
+
+  /// Почту подставляем один раз, при первом показе.
+  bool _podstavili = false;
+
+  @override
+  void didChangeDependencies() {
+    super.didChangeDependencies();
+
+    if (_podstavili) return;
+
+    _podstavili = true;
+
+    /*
+     * ПОЧТА ПРИХОДИТ С ПРЕДЫДУЩЕГО ЭКРАНА (21.12.2026).
+     *
+     * Из настроек её знает приложение, с экрана входа человек уже набрал её
+     * сам. Пустое поле здесь означало, что кнопка молчит: она срабатывает
+     * только на заполненном и верном адресе, и со стороны это выглядело
+     * как сломанная кнопка. Нашлось при проверке Александра 21.12.2026.
+     */
+    final dannye = ModalRoute.of(context)?.settings.arguments;
+
+    if (dannye is! Map) return;
+
+    final pochta = (dannye['email'] ?? '').toString().trim();
+
+    if (pochta.isEmpty) return;
+
+    _controller.text = pochta;
+    _isValid = _isEmailOrPhone(pochta);
+  }
+
   @override
   void didUpdateWidget(_RecoveryForm oldWidget) {
     super.didUpdateWidget(oldWidget);
@@ -212,6 +246,7 @@ class _RecoveryFormState extends State<_RecoveryForm> {
 
   void _onInputChanged(String v) {
     setState(() {
+      _podskazka = null;
       _isValid = _isEmailOrPhone(v.trim());
     });
   }
@@ -227,9 +262,21 @@ class _RecoveryFormState extends State<_RecoveryForm> {
 
     final input = _controller.text.trim();
 
-    if (input.isEmpty || !_isValid) {
+    // Молчать нельзя: раньше на пустом поле нажатие не делало ничего, и
+    // человек решал, что приложение сломано (21.12.2026).
+    if (input.isEmpty) {
+      setState(() => _podskazka = 'Введите почту или телефон.');
+
       return;
     }
+
+    if (!_isValid) {
+      setState(() => _podskazka = 'Проверьте адрес: он не похож ни на почту, ни на телефон.');
+
+      return;
+    }
+
+    setState(() => _podskazka = null);
 
     setState(() {
       _isSubmitting = true;
@@ -268,6 +315,14 @@ class _RecoveryFormState extends State<_RecoveryForm> {
             ),
           ),
         ),
+
+        if (_podskazka != null) ...[
+          const SizedBox(height: 8),
+          Text(
+            _podskazka!,
+            style: const TextStyle(color: Color(0xFFFF7272), fontSize: 13),
+          ),
+        ],
 
         const SizedBox(height: 16),
 

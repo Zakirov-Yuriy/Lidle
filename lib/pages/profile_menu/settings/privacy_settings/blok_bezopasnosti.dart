@@ -145,8 +145,13 @@ class _BlokBezopasnostiState extends State<BlokBezopasnosti> {
                 const SizedBox(height: 10),
                 if (s.estParol)
                   GestureDetector(
-                    onTap: () => Navigator.of(context)
-                        .pushNamed(AccountRecovery.routeName),
+                    // Почту подставляем сразу (21.12.2026): человек вошёл,
+                    // мы её знаем, а на пустом поле кнопка восстановления
+                    // молчала, и это выглядело как поломка.
+                    onTap: () => Navigator.of(context).pushNamed(
+                      AccountRecovery.routeName,
+                      arguments: {'email': s.pochta ?? ''},
+                    ),
                     child: const Padding(
                       padding: EdgeInsets.symmetric(vertical: 4),
                       child: Text(
