@@ -18,6 +18,7 @@ import 'package:url_launcher/url_launcher.dart';
 
 import 'package:lidle/constants.dart';
 import 'package:lidle/core/config/app_config.dart';
+import 'package:lidle/widgets/components/custom_checkbox.dart';
 
 /// Показать окно согласий. Возвращает отмеченное или пусто, если человек
 /// закрыл окно.
@@ -154,18 +155,14 @@ class _OknoSoglasiyState extends State<_OknoSoglasiy> {
       child: Row(
         crossAxisAlignment: CrossAxisAlignment.start,
         children: [
-          SizedBox(
-            width: 24,
-            height: 24,
-            child: Checkbox(
-              value: znachenie,
-              onChanged: (v) => naZhatie(v ?? false),
-              activeColor: activeIconColor,
-              side: const BorderSide(color: textMuted),
-              materialTapTargetSize: MaterialTapTargetSize.shrinkWrap,
-            ),
+          // Наша галочка, та же, что на экране регистрации (21.12.2026).
+          // Стояла обычная из материала: в тёмной теме она выглядела чужой
+          // и не совпадала с галочками на соседнем экране.
+          CustomCheckbox(
+            value: znachenie,
+            onChanged: (v) => naZhatie(v),
           ),
-          const SizedBox(width: 10),
+          const SizedBox(width: 11),
           Expanded(
             child: Column(
               crossAxisAlignment: CrossAxisAlignment.start,
