@@ -154,8 +154,6 @@ class _BlokBezopasnostiState extends State<BlokBezopasnosti> {
                         style: TextStyle(
                           color: _akcent,
                           fontSize: 15,
-                          decoration: TextDecoration.underline,
-                          decorationColor: _akcent,
                         ),
                       ),
                     ),
