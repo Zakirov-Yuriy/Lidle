@@ -20,6 +20,11 @@ enum FilterFieldKind {
   /// Числовое поле без суффикса (styleSingle = G1).
   numericInput,
 
+  /// Поле штрих-кода со сканером (задача 38, 21.12.2026): вид значения
+  /// `barcode`. То же текстовое поле, но рядом кнопка камеры, а клавиатура
+  /// не правит набранное: сканер шлёт строку как есть.
+  barcode,
+
   /// Универсальное текстовое поле (styles A, A1, H, manual,
   /// либо атрибут без вариантов значений).
   textInput,
@@ -137,6 +142,17 @@ FilterFieldPlan resolveFilterField(Attribute attr) {
   // поле, но уже случайно, а не осознанно.
   if (attr.style == 'V' || attr.styleSingle == 'V1') {
     return FilterFieldPlan(FilterFieldKind.textInput, attr);
+  }
+
+  /*
+   * ШТРИХ-КОД (задача 38, 21.12.2026).
+   *
+   * Вид значения задаёт админ, когда заводит характеристику в разделе.
+   * Правило стоит ВЫШЕ общих: значений у такой характеристики нет, и без
+   * него она ушла бы в обычное текстовое поле, то есть без кнопки сканера.
+   */
+  if (attr.dataType == 'barcode') {
+    return FilterFieldPlan(FilterFieldKind.barcode, attr);
   }
 
   // Скрытые чекбоксы (is_title_hidden + values):

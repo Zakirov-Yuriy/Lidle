@@ -18,6 +18,7 @@ import 'package:lidle/constants.dart';
 import 'package:lidle/models/filter_models.dart';
 import 'package:lidle/models/products/product_publication.dart';
 import 'package:lidle/pages/dynamic_filter/dynamic_filter_field_resolver.dart';
+import 'package:lidle/pages/dynamic_filter/widgets/barcode_field.dart';
 import 'package:lidle/pages/dynamic_filter/widgets/boolean_field.dart';
 import 'package:lidle/pages/dynamic_filter/widgets/button_group_field.dart';
 import 'package:lidle/pages/dynamic_filter/widgets/checkbox_field.dart';
@@ -301,6 +302,16 @@ class _ProductAttributesFormState extends State<ProductAttributesForm> {
             attribute: field,
             controller: controller.text(field.id),
             onChanged: (_) {},
+          ),
+        );
+
+      // Штрих-код: то же текстовое поле, но с кнопкой сканера (задача 38).
+      case FilterFieldKind.barcode:
+        return Padding(
+          padding: const EdgeInsets.only(bottom: 16),
+          child: BarcodeField(
+            attribute: field,
+            controller: controller.text(field.id),
           ),
         );
 

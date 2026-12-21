@@ -79,6 +79,7 @@ import 'widgets/area_range_field.dart';
 import 'widgets/checkbox_field.dart';
 import 'widgets/hidden_checkbox_field.dart';
 // Виджеты полей (шаг 3.3 рефакторинга).
+import 'widgets/barcode_field.dart';
 import 'widgets/boolean_field.dart';
 import 'widgets/choice_button_grid.dart';
 import 'widgets/button_group_field.dart';
@@ -3540,6 +3541,10 @@ class _DynamicFilterState extends State<DynamicFilter>
 
     switch (attr.dataType) {
       case 'string':
+      // Штрих-код хранится обычной строкой (задача 38, 21.12.2026). Без
+      // этой ветки значение молча терялось бы: незнакомый вид уходит в
+      // `default` и возвращает пусто.
+      case 'barcode':
         return {'value': text};
       case 'integer':
         // «44.0» это тоже целое: число могло приехать из фида с нулевой
@@ -3710,6 +3715,12 @@ class _DynamicFilterState extends State<DynamicFilter>
         return _buildA1Field(a);
       case FilterFieldKind.numericInput:
         return _buildG1Field(a);
+      // Штрих-код со сканером (задача 38, 21.12.2026). Характеристику
+      // заводит админ, поле появляется в разделе, где она заведена: не
+      // только у товаров, но и у объявлений, если понадобится.
+      case FilterFieldKind.barcode:
+        return _buildBarcodeField(a);
+
       case FilterFieldKind.textInput:
         return _buildTextInputField(a);
       case FilterFieldKind.range:
@@ -4697,6 +4708,28 @@ class _DynamicFilterState extends State<DynamicFilter>
     return DynamicTextInputField(
       attribute: attr,
       isSubmissionMode: _isSubmissionMode,
+      controller: controller,
+      onChanged: (value) => _selectedValues[attr.id] = value.trim(),
+    );
+  }
+
+  /// Поле штрих-кода со сканером (задача 38, 21.12.2026).
+  ///
+  /// Устроено как обычное текстовое: та же память значений и тот же
+  /// управляющий, чтобы набранное не терялось при перестройке формы.
+  /// Отличие только в самом виджете, у него есть кнопка камеры.
+  Widget _buildBarcodeField(Attribute attr) {
+    _selectedValues[attr.id] = _selectedValues[attr.id] ?? '';
+
+    final controller = _controllers.putIfAbsent(attr.id, () {
+      final value = _selectedValues[attr.id];
+      final textValue = value is String ? value : (value?.toString() ?? '');
+
+      return TextEditingController(text: textValue);
+    });
+
+    return BarcodeField(
+      attribute: attr,
       controller: controller,
       onChanged: (value) => _selectedValues[attr.id] = value.trim(),
     );
