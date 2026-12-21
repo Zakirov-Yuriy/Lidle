@@ -231,6 +231,18 @@ class _OknoPochtaIParolState extends State<_OknoPochtaIParol> {
     return AlertDialog(
       backgroundColor: _fon,
       shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(12)),
+      /*
+       * ОКНО СЖАТО (21.12.2026, просьба Александра через Анну).
+       *
+       * На невысоких телефонах оно не помещалось целиком, и до кнопок
+       * приходилось прокручивать. Своих отступов у материала тут щедро:
+       * между заголовком и текстом, между текстом и полями, и особенно
+       * перед кнопками. Задаём их сами, все одинаковые, по десять точек,
+       * как между полями.
+       */
+      titlePadding: const EdgeInsets.fromLTRB(20, 18, 20, 8),
+      contentPadding: const EdgeInsets.fromLTRB(20, 0, 20, 0),
+      actionsPadding: const EdgeInsets.fromLTRB(12, 0, 12, 10),
       title: Text(
         _zhdemKod ? 'Введите код из письма' : _zagolovok(),
         style: const TextStyle(
@@ -254,7 +266,7 @@ class _OknoPochtaIParolState extends State<_OknoPochtaIParol> {
                 height: 1.35,
               ),
             ),
-            const SizedBox(height: 14),
+            const SizedBox(height: 10),
             if (_zhdemKod)
               _poleVvoda(_kod, 'Код из письма', cifry: true)
             else ...[
@@ -343,8 +355,9 @@ class _OknoPochtaIParolState extends State<_OknoPochtaIParol> {
           fillColor: _pole,
           hintText: podskazka,
           hintStyle: const TextStyle(color: Colors.white38, fontSize: 15),
+          isDense: true,
           contentPadding:
-              const EdgeInsets.symmetric(horizontal: 12, vertical: 12),
+              const EdgeInsets.symmetric(horizontal: 12, vertical: 10),
           border: OutlineInputBorder(
             borderRadius: BorderRadius.circular(8),
             borderSide: BorderSide.none,
