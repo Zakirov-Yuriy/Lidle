@@ -60,6 +60,7 @@ import 'package:firebase_core/firebase_core.dart';
 import 'package:lidle/services/push_service.dart';
 import 'package:lidle/services/auth_service.dart';
 import 'package:lidle/pages/auth/social_email_screen.dart';
+import 'package:lidle/pages/profile_menu/settings/privacy_settings/napominanie_parolya.dart';
 import 'dart:async';                                              // ← добавить
   
 
@@ -482,6 +483,21 @@ class LidleApp extends StatelessWidget {
                     builder: (_) => const SocialEmailScreen(),
                   ),
                 );
+              });
+            } else {
+              // 🔑 Напоминание придумать пароль (21.12.2026). Только тем, кто
+              // вошёл через соцсеть и прожил у нас три дня: без пароля они не
+              // войдут с компьютера и не восстановят доступ. Показывается один
+              // раз, решает об этом сам помощник внутри.
+              //
+              // Не вместе с просьбой указать почту: два окна подряд это уже
+              // допрос, да и пароль без почты всё равно задать нельзя.
+              WidgetsBinding.instance.addPostFrameCallback((_) {
+                final ekran = navigatorKey.currentContext;
+
+                if (ekran == null) return;
+
+                NapominanieParolya.proverit(ekran);
               });
             }
           } else if (state is AuthLoggedOut || state is AuthTokenExpired) {

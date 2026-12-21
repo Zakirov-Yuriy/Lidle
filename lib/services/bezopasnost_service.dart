@@ -36,6 +36,10 @@ class SvedeniyaBezopasnosti {
   /// Подтверждена ли почта.
   final bool pochtaPodtverzhdena;
 
+  /// Пора ли напомнить про пароль: соцвход, пароля нет, прошло три дня.
+  /// Сколько раз показывать окно, решает приложение.
+  final bool poraNapomnit;
+
   const SvedeniyaBezopasnosti({
     required this.sposob,
     required this.estParol,
@@ -43,6 +47,7 @@ class SvedeniyaBezopasnosti {
     required this.mozhnoZadatParol,
     required this.pochta,
     required this.pochtaPodtverzhdena,
+    required this.poraNapomnit,
   });
 
   /// Название способа входа по-человечески.
@@ -68,6 +73,7 @@ class SvedeniyaBezopasnosti {
       mozhnoZadatParol: dannye['can_set_password'] == true,
       pochta: dannye['email']?.toString(),
       pochtaPodtverzhdena: dannye['email_verified'] == true,
+      poraNapomnit: dannye['remind_password'] == true,
     );
   }
 }
