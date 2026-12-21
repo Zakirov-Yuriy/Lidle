@@ -16,6 +16,8 @@
 
 import 'package:flutter/material.dart';
 import 'package:lidle/constants.dart';
+import 'package:lidle/main.dart' show navigatorKey;
+import 'package:lidle/pages/profile_menu/settings/privacy_settings/napominanie_parolya.dart';
 import 'package:lidle/services/auth_service.dart';
 import 'package:lidle/widgets/components/custom_error_snackbar.dart';
 import 'package:lidle/widgets/components/header.dart';
@@ -117,6 +119,25 @@ class _SocialEmailScreenState extends State<SocialEmailScreen> {
         SnackBarHelper.showSuccess(context, 'Почта подтверждена');
 
         Navigator.of(context).pop(true);
+
+        /*
+         * СРАЗУ ПРЕДЛАГАЕМ ПРИДУМАТЬ ПАРОЛЬ (21.12.2026).
+         *
+         * Человек вошёл через соцсеть и только что указал настоящую почту.
+         * Своего пароля у него нет, и до этой минуты предлагать его было
+         * бесполезно: без почты пароль некуда восстанавливать. Теперь
+         * почта есть, и разговор уместен.
+         *
+         * Следующим кадром, после закрытия этого экрана: окно поверх
+         * уходящего экрана выглядит как сбой.
+         */
+        WidgetsBinding.instance.addPostFrameCallback((_) {
+          final ekran = navigatorKey.currentContext;
+
+          if (ekran == null) return;
+
+          NapominanieParolya.proverit(ekran);
+        });
 
         return;
       }

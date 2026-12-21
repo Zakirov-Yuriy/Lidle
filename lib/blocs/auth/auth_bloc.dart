@@ -13,6 +13,7 @@ import '../../services/api_service.dart';
 import '../../services/token_service.dart';
 import '../../services/user_service.dart';
 import '../../core/cache/screen_cache_manager.dart';
+import 'package:lidle/pages/profile_menu/settings/privacy_settings/napominanie_parolya.dart';
 import 'package:lidle/core/logger.dart';
 
 class AuthBloc extends Bloc<AuthEvent, AuthState> {
@@ -481,6 +482,10 @@ class AuthBloc extends Bloc<AuthEvent, AuthState> {
     emit(AuthLoading());
     try {
       ScreenCacheManager.clearAll();
+
+      // Следующий человек на этом телефоне должен увидеть напоминание про
+      // пароль заново (21.12.2026).
+      NapominanieParolya.zabyt();
 
       await AuthService.logout();
       await UserService.clearLocalProfileData();

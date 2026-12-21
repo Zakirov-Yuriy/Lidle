@@ -11,18 +11,29 @@
 // касания. Просьба придумать пароль первым же экраном сводит на нет весь
 // смысл. Сервер отмечает, что пора, когда аккаунту исполнилось три дня.
 //
-// ПОКАЗЫВАЕМ ОДИН РАЗ. Отметку держим у себя, с номером человека в ключе:
-// на одном телефоне входят разные люди, и общий ключ лишил бы напоминания
-// второго.
+// ПОКАЗЫВАЕМ ПРИ КАЖДОМ ВХОДЕ, пока пароля нет. Решение Анны от 21.12.2026:
+// человек, нажавший «Позже», увидит окно снова при следующем запуске. Пока
+// пароля нет, он не войдёт с компьютера и не вернёт доступ, а молчать об
+// этом значит оставить его в этом положении навсегда.
+//
+// В ОДНОМ ЗАПУСКЕ ПРИЛОЖЕНИЯ ОКНО ОДНО. Проверка вызывается и после входа, и
+// после подтверждения почты, и при каждом возвращении в приложение; без
+// этого ограничения окно моргало бы по два раза подряд.
 
 import 'package:flutter/material.dart';
 
-import 'package:lidle/hive_service.dart';
 import 'package:lidle/pages/profile_menu/settings/privacy_settings/ekran_parolya.dart';
 import 'package:lidle/services/bezopasnost_service.dart';
 
 class NapominanieParolya {
-  static const _kluch = 'napominanie_parol_pokazano';
+  /// Показывали ли уже в этом запуске приложения.
+  static bool _pokazano = false;
+
+  /// Забыть, что окно уже показывали: вызывается при выходе, чтобы
+  /// следующий человек на этом телефоне увидел напоминание.
+  static void zabyt() {
+    _pokazano = false;
+  }
 
   /// Спросить сервер и, если пора, показать окно. Тихо выходит, если
   /// напоминание уже показывали, человек не вошёл или сервер не ответил.
@@ -32,15 +43,9 @@ class NapominanieParolya {
 
       if (svedeniya == null || !svedeniya.poraNapomnit) return;
 
-      final nomer = HiveService.getUserData('userId')?.toString() ?? '';
+      if (_pokazano) return;
 
-      if (nomer.isEmpty) return;
-
-      final kluch = '${_kluch}_$nomer';
-
-      if (HiveService.getSetting(kluch, defaultValue: false) == true) return;
-
-      await HiveService.saveSetting(kluch, true);
+      _pokazano = true;
 
       if (!context.mounted) return;
 
