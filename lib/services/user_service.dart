@@ -184,7 +184,9 @@ class UserService {
         'password_confirmation': newPasswordConfirmation,
       };
 
-      await ApiService.post('/me/password', data, token: token);
+      // Ручка живёт под settings и объявлена как PUT (21.12.2026). Раньше
+      // здесь стоял POST на /me/password: такой вызов не сработал бы ни разу.
+      await ApiService.put('/me/settings/password', data, token: token);
     } catch (e) {
       throw Exception('Ошибка при изменении пароля: $e');
     }
@@ -197,7 +199,10 @@ class UserService {
   /// - `deleteUserDataFn` — очистка локального хранилища (по умолчанию `HiveService.deleteUserData`)
   static Future<void> deleteAccount({
     required String token,
-    required String password,
+    String password = '',
+    // Код с почты вместо пароля (21.12.2026). У вошедших через соцсеть пароля
+    // нет вовсе, и удалить себя они раньше не могли.
+    String code = '',
     Future<dynamic> Function(
       String endpoint, {
       String? token,
@@ -217,7 +222,7 @@ class UserService {
       await callDelete(
         '/me/settings/account',
         token: token,
-        body: {'password': password},
+        body: code.isNotEmpty ? {'code': code} : {'password': password},
       );
 
       // Очистить локальные данные (по умолчанию через HiveService)

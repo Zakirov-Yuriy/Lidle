@@ -7,6 +7,7 @@ import 'package:flutter_bloc/flutter_bloc.dart';
 import 'package:lidle/blocs/connectivity/connectivity_bloc.dart';
 import 'package:lidle/blocs/connectivity/connectivity_event.dart';
 import 'package:lidle/hive_service.dart';
+import 'package:lidle/pages/profile_menu/settings/privacy_settings/blok_bezopasnosti.dart';
 import 'package:lidle/widgets/components/header.dart';
 
 class PrivacySettingsScreen extends StatefulWidget {
@@ -51,8 +52,11 @@ class _PrivacySettingsScreenState extends State<PrivacySettingsScreen> {
   Widget build(BuildContext context) {
     return Scaffold(
       backgroundColor: bgColor,
+      // Прокрутка (21.12.2026): под соединением появился блок безопасности,
+      // и на невысоких экранах содержимое перестало помещаться.
       body: SafeArea(
-        child: Column(
+        child: SingleChildScrollView(
+          child: Column(
           crossAxisAlignment: CrossAxisAlignment.start,
           children: [
             // ───── Header ─────
@@ -172,7 +176,14 @@ class _PrivacySettingsScreenState extends State<PrivacySettingsScreen> {
                 ),
               ),
             ),
+
+            // Безопасность аккаунта (21.12.2026): как заведён, есть ли свой
+            // пароль, смена, восстановление и удаление аккаунта.
+            const BlokBezopasnosti(),
+
+            const SizedBox(height: 32),
           ],
+        ),
         ),
       ),
     );
