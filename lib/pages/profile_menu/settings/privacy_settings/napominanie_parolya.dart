@@ -7,9 +7,10 @@
 // знает, а пароля у него нет: его придумал за него сервер. Войти он не может,
 // восстанавливать нечего, удалить аккаунт тоже нельзя.
 //
-// ПОЧЕМУ НЕ СРАЗУ ПОСЛЕ ВХОДА. Соцвход затем и нужен, чтобы войти в два
-// касания. Просьба придумать пароль первым же экраном сводит на нет весь
-// смысл. Сервер отмечает, что пора, когда аккаунту исполнилось три дня.
+// ЧТО ИМЕННО ПРОСИМ. Если соцсеть отдала почту, просим только пароль. Если
+// не отдала, в том же окне просим и почту, и код из письма: отдельный экран
+// «Укажите свою почту» людей путал, они вошли в два касания и вдруг
+// оказывались в анкете.
 //
 // ПОКАЗЫВАЕМ ПРИ КАЖДОМ ВХОДЕ, пока пароля нет. Решение Анны от 21.12.2026:
 // человек, нажавший «Позже», увидит окно снова при следующем запуске. Пока
@@ -22,7 +23,7 @@
 
 import 'package:flutter/material.dart';
 
-import 'package:lidle/pages/profile_menu/settings/privacy_settings/ekran_parolya.dart';
+import 'package:lidle/pages/auth/okno_pochta_i_parol.dart';
 import 'package:lidle/services/bezopasnost_service.dart';
 
 class NapominanieParolya {
@@ -49,70 +50,24 @@ class NapominanieParolya {
 
       if (!context.mounted) return;
 
-      await _pokazat(context, svedeniya);
+      /*
+       * ОДНО ОКНО НА ПОЧТУ И ПАРОЛЬ (21.12.2026).
+       *
+       * Раньше это было два разных места: экран «Укажите свою почту» сразу
+       * после входа и отдельное окно про пароль. Люди путались: они вошли в
+       * два касания и вдруг оказывались в анкете.
+       *
+       * Теперь всё в одном окне. Нет настоящей почты, окно просит и её, и
+       * пароль, и код из письма спрашивает тут же. Почта есть, окно просит
+       * только пароль, как и раньше.
+       */
+      await pokazatPochtuIParol(
+        context,
+        nuzhnaPochta: svedeniya.pochta == null || !svedeniya.pochtaPodtverzhdena,
+        sposob: svedeniya.sposobNazvanie,
+      );
     } catch (_) {
       // Напоминание это забота, а не часть работы приложения: не вышло, и ладно.
     }
-  }
-
-  static Future<void> _pokazat(
-    BuildContext context,
-    SvedeniyaBezopasnosti svedeniya,
-  ) {
-    return showDialog<void>(
-      context: context,
-      builder: (okno) => AlertDialog(
-        backgroundColor: const Color(0xFF1F2C3A),
-        shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(12)),
-        title: const Text(
-          'Придумайте пароль',
-          style: TextStyle(
-            color: Colors.white,
-            fontSize: 18,
-            fontWeight: FontWeight.w700,
-          ),
-        ),
-        content: Text(
-          'Вы входите через ${svedeniya.sposobNazvanie}, и пароля у вас нет. '
-          'Без него не получится войти с компьютера и восстановить доступ, '
-          'если соцсеть окажется недоступна. Вход через '
-          '${svedeniya.sposobNazvanie} при этом останется.',
-          style: const TextStyle(
-            color: Colors.white70,
-            fontSize: 15,
-            height: 1.35,
-          ),
-        ),
-        actions: [
-          TextButton(
-            onPressed: () => Navigator.of(okno).pop(),
-            child: const Text(
-              'Позже',
-              style: TextStyle(color: Colors.white54, fontSize: 15),
-            ),
-          ),
-          ElevatedButton(
-            style: ElevatedButton.styleFrom(
-              backgroundColor: const Color(0xFF00B7FF),
-              foregroundColor: Colors.white,
-              elevation: 0,
-              shape: RoundedRectangleBorder(
-                borderRadius: BorderRadius.circular(8),
-              ),
-            ),
-            onPressed: () {
-              Navigator.of(okno).pop();
-
-              Navigator.of(context).push(
-                MaterialPageRoute(
-                  builder: (_) => const EkranParolya(estParol: false),
-                ),
-              );
-            },
-            child: const Text('Придумать'),
-          ),
-        ],
-      ),
-    );
   }
 }

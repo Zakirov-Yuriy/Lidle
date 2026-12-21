@@ -59,7 +59,6 @@ import 'package:lidle/app/routes.dart';
 import 'package:firebase_core/firebase_core.dart';
 import 'package:lidle/services/push_service.dart';
 import 'package:lidle/services/auth_service.dart';
-import 'package:lidle/pages/auth/social_email_screen.dart';
 import 'package:lidle/pages/profile_menu/settings/privacy_settings/napominanie_parolya.dart';
 import 'dart:async';                                              // ← добавить
   
@@ -466,40 +465,34 @@ class LidleApp extends StatelessWidget {
 
             log.d('🌙 Запущена фоновая задача проверки сообщений');
 
-            // 📧 Соцвход без почты (16.09.2026). ВК отдаёт её не всегда, и
-            // тогда у человека служебный адрес vk_123@social.lidle.io: письма
-            // не дойдут, объявление не опубликуется. Просим настоящую почту
-            // сразу после входа, пока человек помнит, что он только что вошёл.
-            //
-            // Следующим кадром, а не прямо здесь: мы внутри обработчика
-            // состояния, и навигация из него спорит с переходом, который
-            // делает сам экран входа.
-            if (AuthService.needsEmail) {
-              WidgetsBinding.instance.addPostFrameCallback((_) {
-                if (!AuthService.needsEmail) return;
+            /*
+             * ПОЧТА И ПАРОЛЬ ОДНИМ ОКНОМ (21.12.2026).
+             *
+             * Было: при соцвходе без почты человека выбрасывало на экран
+             * «Укажите свою почту», а про пароль он узнавал отдельным окном
+             * позже. Два разных места в двух разных видах, и люди путались:
+             * вошли в два касания и оказались в анкете.
+             *
+             * Решение Анны от 21.12.2026: человек попадает в приложение, а
+             * поверх него появляется ОДНО окно. Нет почты, оно просит и её, и
+             * пароль, и код из письма спрашивает там же. Почта есть, просит
+             * только пароль. Закрыть можно всегда, при следующем входе
+             * спросит снова, пока пароля нет.
+             *
+             * Экран «Укажите свою почту» остался на месте: на него по-прежнему
+             * ведёт проверка перед публикацией объявления.
+             *
+             * Следующим кадром, а не прямо здесь: мы внутри обработчика
+             * состояния, и окно отсюда спорит с переходом, который делает сам
+             * экран входа.
+             */
+            WidgetsBinding.instance.addPostFrameCallback((_) {
+              final ekran = navigatorKey.currentContext;
 
-                navigatorKey.currentState?.push(
-                  MaterialPageRoute(
-                    builder: (_) => const SocialEmailScreen(),
-                  ),
-                );
-              });
-            } else {
-              // 🔑 Напоминание придумать пароль (21.12.2026). Только тем, кто
-              // вошёл через соцсеть и прожил у нас три дня: без пароля они не
-              // войдут с компьютера и не восстановят доступ. Показывается один
-              // раз, решает об этом сам помощник внутри.
-              //
-              // Не вместе с просьбой указать почту: два окна подряд это уже
-              // допрос, да и пароль без почты всё равно задать нельзя.
-              WidgetsBinding.instance.addPostFrameCallback((_) {
-                final ekran = navigatorKey.currentContext;
+              if (ekran == null) return;
 
-                if (ekran == null) return;
-
-                NapominanieParolya.proverit(ekran);
-              });
-            }
+              NapominanieParolya.proverit(ekran);
+            });
           } else if (state is AuthLoggedOut || state is AuthTokenExpired) {
             // Пользователь вышел или токен истёк — останавливаем таймер
             sl<TokenService>().dispose();
