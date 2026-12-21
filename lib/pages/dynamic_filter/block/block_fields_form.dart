@@ -19,6 +19,7 @@
 import 'package:flutter/material.dart';
 import 'package:lidle/models/filter_models.dart';
 import 'package:lidle/pages/dynamic_filter/dynamic_filter_field_resolver.dart';
+import 'package:lidle/pages/dynamic_filter/widgets/barcode_field.dart';
 import 'package:lidle/pages/dynamic_filter/widgets/boolean_field.dart';
 import 'package:lidle/pages/dynamic_filter/widgets/checkbox_field.dart';
 import 'package:lidle/pages/dynamic_filter/widgets/dynamic_text_input_field.dart';
@@ -292,6 +293,12 @@ class _BlockFieldsFormState extends State<BlockFieldsForm> {
         return PriceInputField(attribute: a, controller: c.text(a.id), onChanged: (_) {});
       case FilterFieldKind.numericInput:
         return NumericInputField(attribute: a, controller: c.text(a.id), onChanged: (_) {});
+      // Штрих-код (задача 38, 21.12.2026): то же текстовое поле, но с
+      // кнопкой сканера. Блоки «Добавить …» тоже собираются из характеристик
+      // раздела, поэтому вид значения работает и здесь.
+      case FilterFieldKind.barcode:
+        return BarcodeField(attribute: a, controller: c.text(a.id));
+
       case FilterFieldKind.textInput:
         return DynamicTextInputField(attribute: a, controller: c.text(a.id), onChanged: (_) {});
       case FilterFieldKind.range:
