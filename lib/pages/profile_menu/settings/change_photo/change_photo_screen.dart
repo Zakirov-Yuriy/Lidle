@@ -325,7 +325,17 @@ class _ChangePhotoScreenState extends State<ChangePhotoScreen> {
 
   void _pickImage(ImageSource source) async {
     final ImagePicker picker = ImagePicker();
-    final XFile? image = await picker.pickImage(source: source);
+
+    // Снимок сжимаем при выборе (21.12.2026), та же беда, что с фотографией
+    // компании: камера отдаёт пять-шесть мегабайт, сервер принимает два, и
+    // человек получает отказ, просто сфотографировав себя. Для аватарки
+    // полторы тысячи точек это с запасом.
+    final XFile? image = await picker.pickImage(
+      source: source,
+      maxWidth: 1600,
+      maxHeight: 1600,
+      imageQuality: 85,
+    );
 
     if (image != null) {
       // Показываем loading

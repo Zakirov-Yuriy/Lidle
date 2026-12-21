@@ -1872,7 +1872,24 @@ class _CompanyContactDataScreenState extends State<CompanyContactDataScreen>
   /// отдельной ручкой, и отложенная загрузка означала бы, что человек видит
   /// на экране снимок, которого на сервере ещё нет.
   Future<void> _pickCompanyImage(ImageSource source) async {
-    final picked = await ImagePicker().pickImage(source: source);
+    /*
+     * СНИМОК СЖИМАЕМ ПРИ ВЫБОРЕ (21.12.2026).
+     *
+     * Было: брали файл как есть. Камера телефона отдаёт снимок на двенадцать
+     * мегапикселей и на пять-шесть мегабайт, а сервер принимает два. Человек
+     * фотографировал вывеску и получал отказ «поле image должно быть не
+     * больше 2048 килобайт», хотя ничего необычного не делал. Поймал
+     * Александр 21.12.2026.
+     *
+     * Полторы тысячи точек по длинной стороне это с запасом для вывески
+     * компании: крупнее она нигде не показывается.
+     */
+    final picked = await ImagePicker().pickImage(
+      source: source,
+      maxWidth: 1600,
+      maxHeight: 1600,
+      imageQuality: 85,
+    );
 
     if (picked == null || !mounted) return;
 
