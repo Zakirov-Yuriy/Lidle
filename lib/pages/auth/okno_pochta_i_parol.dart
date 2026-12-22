@@ -14,10 +14,30 @@
 // а поверх него появляется окно, которое можно закрыть и вернуться к нему
 // позже.
 //
-// ДВА ШАГА В ОДНОМ ОКНЕ. Почту нельзя принять на слово: она становится
-// логином и адресом для восстановления доступа, и ошибка в одной букве
-// стоит человеку аккаунта. Поэтому после ввода уходит код, и второй шаг
-// просит его здесь же, не уводя никуда.
+// ТРИ ШАГА, И ПАРОЛЬ ТОЛЬКО ТОМУ, КОМУ ОН НУЖЕН (решение Анны 22.12.2026).
+//
+// Было так: окно сразу просило и почту, и новый пароль. А человек, у
+// которого аккаунт с этой почтой УЖЕ ЕСТЬ, вводил туда свой прежний пароль,
+// думая, что подтверждает им аккаунт. Приложение пыталось задать пароль
+// заново, сервер отвечал «Пароль уже задан», и человек видел красную надпись
+// ровно в тот момент, когда всё получилось. Нашёл Александр.
+//
+// Стало так:
+//   шаг 1  только почта;
+//   шаг 2  код из письма;
+//   шаг 3  пароль, И ТОЛЬКО ЕСЛИ такой почты у нас не было.
+//
+// Почту нашли, значит аккаунты объединились, человек вошёл в свой прежний
+// аккаунт, и пароль у него там свой. Про пароль не спрашиваем вовсе, а
+// говорим, что произошло: он вводил почту, а оказался в аккаунте с
+// объявлениями, и без объяснения это пугает.
+//
+// ПОЧЕМУ НЕ ПРОВЕРЯЕМ ПОЧТУ СРАЗУ. Можно было бы спросить сервер «есть ли
+// такая почта» прямо на первом шаге и сразу убрать поля пароля. Нельзя:
+// тогда любой вошедший перебором узнавал бы, зарегистрирована ли у нас чужая
+// почта. После кода из письма мы знаем, что почта его, и говорим прямо.
+
+import 'dart:async';
 
 import 'package:flutter/material.dart';
 
@@ -55,6 +75,21 @@ class _OknoPochtaIParol extends StatefulWidget {
   State<_OknoPochtaIParol> createState() => _OknoPochtaIParolState();
 }
 
+/// Шаги окна по порядку.
+enum _Shag {
+  /// Поле почты.
+  pochta,
+
+  /// Код из письма.
+  kod,
+
+  /// Придумать пароль: только для новой почты.
+  parol,
+
+  /// Аккаунты объединились, спрашивать больше нечего.
+  obedinili,
+}
+
 class _OknoPochtaIParolState extends State<_OknoPochtaIParol> {
   static const _fon = Color(0xFF1F2C3A);
   static const _pole = Color(0xFF243241);
@@ -65,14 +100,29 @@ class _OknoPochtaIParolState extends State<_OknoPochtaIParol> {
   final _povtor = TextEditingController();
   final _kod = TextEditingController();
 
-  /// Второй шаг: код из письма.
-  bool _zhdemKod = false;
+  late _Shag _shag;
+
+  /// Когда ушёл последний код: человеку надо знать, какое письмо свежее.
+  DateTime? _kodOtpravlen;
+
+  /// Сколько секунд до того, как можно выслать код заново.
+  int _ozhidanie = 0;
+  Timer? _chasy;
 
   bool _idet = false;
   String? _oshibka;
 
   @override
+  void initState() {
+    super.initState();
+
+    // Почта у человека есть, нужен только пароль: первые два шага ни к чему.
+    _shag = widget.nuzhnaPochta ? _Shag.pochta : _Shag.parol;
+  }
+
+  @override
   void dispose() {
+    _chasy?.cancel();
     _pochta.dispose();
     _parol.dispose();
     _povtor.dispose();
@@ -80,40 +130,38 @@ class _OknoPochtaIParolState extends State<_OknoPochtaIParol> {
     super.dispose();
   }
 
-  /// Проверить пароль, если его вообще вводят. Пустой это «не сейчас».
-  String? _bedaSParolem() {
-    final parol = _parol.text.trim();
-    final povtor = _povtor.text.trim();
+  /// Отсчёт до повторной отправки кода: минута, как и на других экранах.
+  void _zapustitOtschet() {
+    _chasy?.cancel();
+    _ozhidanie = 60;
 
-    if (parol.isEmpty && povtor.isEmpty) return null;
+    _chasy = Timer.periodic(const Duration(seconds: 1), (chasy) {
+      if (!mounted) {
+        chasy.cancel();
 
-    if (parol.length < 8) return 'Пароль не короче восьми знаков.';
+        return;
+      }
 
-    if (parol != povtor) return 'Пароли не совпадают.';
+      setState(() {
+        _ozhidanie = _ozhidanie > 0 ? _ozhidanie - 1 : 0;
+      });
 
-    return null;
+      if (_ozhidanie == 0) chasy.cancel();
+    });
   }
 
-  Future<void> _dalshe() async {
-    final beda = _bedaSParolem();
-
-    if (beda != null) {
-      setState(() => _oshibka = beda);
-
-      return;
-    }
-
+  /// Шаг 1: отправить код на указанную почту.
+  Future<void> _otpravitKod() async {
     final pochta = _pochta.text.trim();
-    final parol = _parol.text.trim();
 
-    if (widget.nuzhnaPochta && pochta.isEmpty) {
+    if (pochta.isEmpty) {
       setState(() => _oshibka = 'Укажите почту: без неё не выйдет восстановить доступ.');
 
       return;
     }
 
-    if (!widget.nuzhnaPochta && parol.isEmpty) {
-      setState(() => _oshibka = 'Придумайте пароль или закройте окно.');
+    if (!pochta.contains('@') || !pochta.contains('.')) {
+      setState(() => _oshibka = 'Проверьте почту: похоже, в адресе опечатка.');
 
       return;
     }
@@ -124,30 +172,26 @@ class _OknoPochtaIParolState extends State<_OknoPochtaIParol> {
     });
 
     try {
-      // Почты нет: сначала код на неё, пароль поставим после подтверждения.
-      if (widget.nuzhnaPochta) {
-        final otvet = await AuthService.claimSocialEmail(email: pochta);
+      final otvet = await AuthService.claimSocialEmail(email: pochta);
 
-        if (!mounted) return;
+      if (!mounted) return;
 
-        if (otvet['success'] == true) {
-          setState(() {
-            _zhdemKod = true;
-            _idet = false;
-          });
-
-          return;
-        }
-
+      if (otvet['success'] == true) {
         setState(() {
+          _shag = _Shag.kod;
           _idet = false;
-          _oshibka = otvet['message']?.toString() ?? 'Не получилось отправить код.';
+          _kodOtpravlen = DateTime.now();
         });
+
+        _zapustitOtschet();
 
         return;
       }
 
-      await _sohranitParol(parol);
+      setState(() {
+        _idet = false;
+        _oshibka = otvet['message']?.toString() ?? 'Не получилось отправить код.';
+      });
     } catch (e) {
       if (!mounted) return;
 
@@ -158,6 +202,42 @@ class _OknoPochtaIParolState extends State<_OknoPochtaIParol> {
     }
   }
 
+  /// Выслать код заново на ту же почту.
+  Future<void> _vyslatZanovo() async {
+    setState(() {
+      _idet = true;
+      _oshibka = null;
+    });
+
+    try {
+      final otvet = await AuthService.claimSocialEmail(
+        email: _pochta.text.trim(),
+      );
+
+      if (!mounted) return;
+
+      setState(() {
+        _idet = false;
+
+        if (otvet['success'] == true) {
+          _kod.clear();
+          _kodOtpravlen = DateTime.now();
+          _zapustitOtschet();
+        } else {
+          _oshibka = otvet['message']?.toString() ?? 'Не получилось отправить код.';
+        }
+      });
+    } catch (e) {
+      if (!mounted) return;
+
+      setState(() {
+        _idet = false;
+        _oshibka = 'Не получилось. Попробуйте ещё раз.';
+      });
+    }
+  }
+
+  /// Шаг 2: проверить код. Отсюда дорога расходится надвое.
   Future<void> _proverit() async {
     final kod = _kod.text.trim();
 
@@ -189,16 +269,30 @@ class _OknoPochtaIParolState extends State<_OknoPochtaIParol> {
         return;
       }
 
-      // Почта принята. Если человек заодно придумал пароль, ставим и его.
-      final parol = _parol.text.trim();
+      /*
+       * ПОЧТА БЫЛА УЖЕ ЗАРЕГИСТРИРОВАНА.
+       *
+       * Сервер объединил аккаунты и впустил человека в прежний. Пароль там
+       * свой, и спрашивать его нечего: окно просто объясняет, что случилось.
+       */
+      if (otvet['merged'] == true) {
+        _chasy?.cancel();
 
-      if (parol.isEmpty) {
-        Navigator.of(context).pop(true);
+        setState(() {
+          _idet = false;
+          _shag = _Shag.obedinili;
+        });
 
         return;
       }
 
-      await _sohranitParol(parol);
+      // Почта новая: вот теперь пароль и нужен.
+      _chasy?.cancel();
+
+      setState(() {
+        _idet = false;
+        _shag = _Shag.parol;
+      });
     } catch (e) {
       if (!mounted) return;
 
@@ -209,21 +303,70 @@ class _OknoPochtaIParolState extends State<_OknoPochtaIParol> {
     }
   }
 
-  Future<void> _sohranitParol(String parol) async {
-    final otvet = await BezopasnostService.zadatParol(parol);
+  /// Шаг 3: задать пароль.
+  Future<void> _sohranitParol() async {
+    final parol = _parol.text.trim();
+    final povtor = _povtor.text.trim();
 
-    if (!mounted) return;
+    if (parol.isEmpty) {
+      setState(() => _oshibka = 'Придумайте пароль или закройте окно.');
 
-    if (otvet['success'] == true) {
-      Navigator.of(context).pop(true);
+      return;
+    }
+
+    if (parol.length < 8) {
+      setState(() => _oshibka = 'Пароль не короче восьми знаков.');
+
+      return;
+    }
+
+    if (parol != povtor) {
+      setState(() => _oshibka = 'Пароли не совпадают.');
 
       return;
     }
 
     setState(() {
-      _idet = false;
-      _oshibka = otvet['message']?.toString() ?? 'Не получилось сохранить пароль.';
+      _idet = true;
+      _oshibka = null;
     });
+
+    try {
+      final otvet = await BezopasnostService.zadatParol(parol);
+
+      if (!mounted) return;
+
+      if (otvet['success'] == true) {
+        Navigator.of(context).pop(true);
+
+        return;
+      }
+
+      /*
+       * ПАРОЛЬ УЖЕ ЕСТЬ, И ЭТО НЕ ОШИБКА.
+       *
+       * Запасная защита: если мы всё же попали сюда с аккаунтом, у которого
+       * свой пароль, человеку нечего показывать красным. Он просил пароль,
+       * пароль у него есть, окно просто закрывается.
+       */
+      if (otvet['error'] == 'password_already_set') {
+        Navigator.of(context).pop(true);
+
+        return;
+      }
+
+      setState(() {
+        _idet = false;
+        _oshibka = otvet['message']?.toString() ?? 'Не получилось сохранить пароль.';
+      });
+    } catch (e) {
+      if (!mounted) return;
+
+      setState(() {
+        _idet = false;
+        _oshibka = 'Не получилось. Попробуйте ещё раз.';
+      });
+    }
   }
 
   @override
@@ -244,7 +387,7 @@ class _OknoPochtaIParolState extends State<_OknoPochtaIParol> {
       contentPadding: const EdgeInsets.fromLTRB(20, 0, 20, 0),
       actionsPadding: const EdgeInsets.fromLTRB(12, 0, 12, 10),
       title: Text(
-        _zhdemKod ? 'Введите код из письма' : _zagolovok(),
+        _zagolovok(),
         style: const TextStyle(
           color: Colors.white,
           fontSize: 18,
@@ -257,9 +400,7 @@ class _OknoPochtaIParolState extends State<_OknoPochtaIParol> {
           crossAxisAlignment: CrossAxisAlignment.start,
           children: [
             Text(
-              _zhdemKod
-                  ? 'Отправили письмо на ${_pochta.text.trim()}. Код живёт час.'
-                  : _poyasnenie(),
+              _poyasnenie(),
               style: const TextStyle(
                 color: Colors.white70,
                 fontSize: 14,
@@ -267,10 +408,28 @@ class _OknoPochtaIParolState extends State<_OknoPochtaIParol> {
               ),
             ),
             const SizedBox(height: 10),
-            if (_zhdemKod)
-              _poleVvoda(_kod, 'Код из письма', cifry: true)
-            else ...[
-              if (widget.nuzhnaPochta) _poleVvoda(_pochta, 'Ваша почта'),
+            if (_shag == _Shag.pochta) _poleVvoda(_pochta, 'Ваша почта'),
+            if (_shag == _Shag.kod) ...[
+              _poleVvoda(_kod, 'Код из письма', cifry: true),
+              // Выслать заново: человеку, который не нашёл письмо или взял
+              // код из старого, нужен путь вперёд, а не только отказ.
+              GestureDetector(
+                onTap: (_idet || _ozhidanie > 0) ? null : _vyslatZanovo,
+                child: Padding(
+                  padding: const EdgeInsets.only(bottom: 6),
+                  child: Text(
+                    _ozhidanie > 0
+                        ? 'Выслать код заново можно через $_ozhidanie с'
+                        : 'Выслать код заново',
+                    style: TextStyle(
+                      color: _ozhidanie > 0 ? Colors.white38 : _akcent,
+                      fontSize: 14,
+                    ),
+                  ),
+                ),
+              ),
+            ],
+            if (_shag == _Shag.parol) ...[
               _poleVvoda(_parol, 'Пароль', skrytyy: true),
               _poleVvoda(_povtor, 'Повторите пароль', skrytyy: true),
             ],
@@ -286,13 +445,14 @@ class _OknoPochtaIParolState extends State<_OknoPochtaIParol> {
         ),
       ),
       actions: [
-        TextButton(
-          onPressed: _idet ? null : () => Navigator.of(context).pop(false),
-          child: const Text(
-            'Позже',
-            style: TextStyle(color: Colors.white54, fontSize: 15),
+        if (_shag != _Shag.obedinili)
+          TextButton(
+            onPressed: _idet ? null : () => Navigator.of(context).pop(false),
+            child: const Text(
+              'Позже',
+              style: TextStyle(color: Colors.white54, fontSize: 15),
+            ),
           ),
-        ),
         ElevatedButton(
           style: ElevatedButton.styleFrom(
             backgroundColor: _akcent,
@@ -302,7 +462,7 @@ class _OknoPochtaIParolState extends State<_OknoPochtaIParol> {
               borderRadius: BorderRadius.circular(8),
             ),
           ),
-          onPressed: _idet ? null : (_zhdemKod ? _proverit : _dalshe),
+          onPressed: _idet ? null : _naGlavnuyuKnopku,
           child: _idet
               ? const SizedBox(
                   width: 18,
@@ -312,27 +472,105 @@ class _OknoPochtaIParolState extends State<_OknoPochtaIParol> {
                     color: Colors.white,
                   ),
                 )
-              : Text(_zhdemKod ? 'Подтвердить' : 'Сохранить'),
+              : Text(_nazvanieKnopki()),
         ),
       ],
     );
   }
 
-  String _zagolovok() =>
-      widget.nuzhnaPochta ? 'Укажите почту и пароль' : 'Придумайте пароль';
+  void _naGlavnuyuKnopku() {
+    switch (_shag) {
+      case _Shag.pochta:
+        _otpravitKod();
+        break;
+      case _Shag.kod:
+        _proverit();
+        break;
+      case _Shag.parol:
+        _sohranitParol();
+        break;
+      case _Shag.obedinili:
+        Navigator.of(context).pop(true);
+        break;
+    }
+  }
+
+  String _nazvanieKnopki() {
+    switch (_shag) {
+      case _Shag.pochta:
+        return 'Продолжить';
+      case _Shag.kod:
+        return 'Подтвердить';
+      case _Shag.parol:
+        return 'Сохранить';
+      case _Shag.obedinili:
+        return 'Понятно';
+    }
+  }
+
+  String _zagolovok() {
+    switch (_shag) {
+      case _Shag.pochta:
+        return 'Укажите свою почту';
+      case _Shag.kod:
+        return 'Введите код из письма';
+      case _Shag.parol:
+        return 'Придумайте пароль';
+      case _Shag.obedinili:
+        return 'Это ваш аккаунт';
+    }
+  }
 
   String _poyasnenie() {
-    if (widget.nuzhnaPochta) {
-      return 'Вы вошли через ${widget.sposob}, но почту она нам не передала. '
-          'Без почты не придут письма о заказах и не получится опубликовать '
-          'объявление. Пароль нужен, чтобы входить с компьютера и вернуть '
-          'доступ, если соцсеть окажется недоступна. Вход через '
-          '${widget.sposob} при этом останется.';
-    }
+    switch (_shag) {
+      case _Shag.pochta:
+        return 'Вы вошли через ${widget.sposob}, но почту она нам не '
+            'передала. Без почты не придут письма о заказах и не получится '
+            'опубликовать объявление. Если у вас уже есть аккаунт с этой '
+            'почтой, мы войдём в него и привяжем к нему вход через '
+            '${widget.sposob}.';
 
-    return 'Вы входите через ${widget.sposob}, и пароля у вас нет. Без него не '
-        'получится войти с компьютера и восстановить доступ, если соцсеть '
-        'окажется недоступна. Вход через ${widget.sposob} при этом останется.';
+      case _Shag.kod:
+        return _tekstProKod();
+
+      case _Shag.parol:
+        /*
+         * Текст разный: человек пришёл сюда либо после подтверждения новой
+         * почты, либо сразу, когда почта у него уже была, а пароля нет.
+         */
+        return 'Пароль нужен, чтобы входить с компьютера и вернуть доступ, '
+            'если ${widget.sposob} окажется недоступна. Вход через '
+            '${widget.sposob} при этом останется.';
+
+      case _Shag.obedinili:
+        return 'Эта почта уже была у вас зарегистрирована. Мы вошли в тот '
+            'аккаунт и привязали к нему вход через ${widget.sposob}. Теперь '
+            'входить можно любым способом, а пароль у этого аккаунта остался '
+            'прежний.';
+    }
+  }
+
+  /*
+   * ТЕКСТ НА ШАГЕ С КОДОМ (22.12.2026).
+   *
+   * Раньше тут было «Код живёт час», а на сервере он живёт тридцать минут. И
+   * не было сказано главного: если писем пришло несколько, годится только
+   * последнее, прежние коды затираются. Именно на этом человек и застревал:
+   * брал код из первого письма, полученного при регистрации почтой, и
+   * получал отказ.
+   */
+  String _tekstProKod() {
+    final pochta = _pochta.text.trim();
+    final vremya = _kodOtpravlen;
+
+    final kogda = vremya == null
+        ? ''
+        : ' в ${vremya.hour.toString().padLeft(2, '0')}:'
+            '${vremya.minute.toString().padLeft(2, '0')}';
+
+    return 'Отправили письмо на $pochta$kogda. Код действует 30 минут. '
+        'Если писем несколько, берите из последнего: прежние коды больше не '
+        'подходят.';
   }
 
   Widget _poleVvoda(

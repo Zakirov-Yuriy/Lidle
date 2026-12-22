@@ -8,6 +8,7 @@ import '../hive_service.dart';
 import 'user_service.dart';
 import 'device_info_service.dart';
 import 'package:lidle/core/logger.dart';
+import 'package:lidle/core/cache/screen_cache_manager.dart';
 
 class AuthService {
   /// Отправка кода подтверждения.
@@ -264,6 +265,16 @@ class AuthService {
     final token = response['access_token'] ?? response['data']?['access_token'];
 
     if (token == null) return;
+
+    /*
+     * ЧИСТИМ КЕШ ЭКРАНОВ (22.12.2026).
+     *
+     * После объединения человек попадает в ДРУГОЙ аккаунт, со своими
+     * объявлениями, покупками и профилем. Кеш экранов живёт десять минут и
+     * показывал бы ему прежний, пустой аккаунт. Ровно это мы уже чинили
+     * 21.12 для обычного входа, а здесь путь в обход блока авторизации.
+     */
+    ScreenCacheManager.clearAll();
 
     await UserService.saveLocal('token', token);
 
