@@ -60,7 +60,11 @@ class AuthTokenExpired extends AuthState {}
 class AuthEmailNotVerified extends AuthState {
   final String email;
 
-  AuthEmailNotVerified({required this.email});
+  /// До какого времени действует код, который уже лежит у человека в почте
+  /// (22.12.2026). Пусто, если живого кода нет.
+  final DateTime? kodDo;
+
+  AuthEmailNotVerified({required this.email, this.kodDo});
 }
 
 /// Нужны согласия перед созданием аккаунта (задача 127, 18.12.2026).

@@ -277,8 +277,13 @@ class AuthBloc extends Bloc<AuthEvent, AuthState> {
         // 📧 Проверяем если это ошибка неверифицированного email (423)
         if (response['error'] == 'email_not_verified' ||
             response['error_code'] == 'email_not_verified') {
-          // email не верифицирован — перенаправляем на экран верификации
-          emit(AuthEmailNotVerified(email: event.email));
+          // email не верифицирован — перенаправляем на экран верификации.
+          // Сервер заодно говорит, действует ли ещё код, который человеку
+          // уже отправляли: экран напишет об этом (22.12.2026).
+          emit(AuthEmailNotVerified(
+            email: event.email,
+            kodDo: DateTime.tryParse(response['kod_do']?.toString() ?? ''),
+          ));
         } else {
           // success: false — используем сообщение сервера
           final serverMessage =

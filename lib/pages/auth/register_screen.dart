@@ -121,6 +121,35 @@ class _RegisterScreenState extends State<RegisterScreen> {
         'marketing': agreeMarketing,
       };
 
+  /*
+   * ВСЁ ЛИ ЗАПОЛНЕНО ДЛЯ КНОПКИ (22.12.2026, просьба Александра).
+   *
+   * Кнопка «Войти» гаснет, пока не заполнены поля и не отмечены две
+   * обязательные галочки, и зажигается, когда всё на месте. Нажать её при
+   * этом МОЖНО: по нажатию человек увидит, чего именно не хватает.
+   *
+   * Так сделано намеренно. 18.12.2026 мы уже отказывались гасить её наглухо:
+   * мёртвая кнопка молчит, и человек не понимает, чего от него хотят. Серый
+   * цвет подсказывает, что рано, а нажатие объясняет, что именно не так.
+   */
+  bool get _vsyoZapolneno {
+    final znacheniya = _formKey.currentState?.instantValue ?? {};
+
+    bool est(String pole) =>
+        (znacheniya[pole]?.toString().trim() ?? '').isNotEmpty;
+
+    final parol = znacheniya['password']?.toString().trim() ?? '';
+    final povtor = znacheniya['passwordConfirmation']?.toString().trim() ?? '';
+
+    return est('name') &&
+        est('email') &&
+        est('phone') &&
+        parol.isNotEmpty &&
+        parol == povtor &&
+        agreePersonalData &&
+        agreeTerms;
+  }
+
   void _trySubmit() {
     final formState = _formKey.currentState;
     final isValid = formState?.validate() ?? false;
@@ -198,7 +227,6 @@ class _RegisterScreenState extends State<RegisterScreen> {
   @override
   Widget build(BuildContext context) {
     // log.d('🏗️ RegisterScreen build() called');
-    const primaryBlue = Color(0xFF0EA5E9);
 
     return BlocConsumer<AuthBloc, AuthState>(
       listener: (context, state) {
@@ -241,6 +269,9 @@ class _RegisterScreenState extends State<RegisterScreen> {
               padding: const EdgeInsets.symmetric(horizontal: 25),
               child: FormBuilder(
                 key: _formKey,
+                // Кнопка должна гаснуть и оживать по ходу набора, а не после
+                // нажатия (22.12.2026, просьба Александра).
+                onChanged: () => setState(() {}),
                 child: Column(
                   crossAxisAlignment: CrossAxisAlignment.start,
                   children: [
@@ -472,9 +503,17 @@ class _RegisterScreenState extends State<RegisterScreen> {
                         // `_trySubmit`, он же покажет объяснение.
                         onPressed: state is AuthLoading ? null : _trySubmit,
                         style: ElevatedButton.styleFrom(
-                          // Активный цвет кнопки
-                          backgroundColor: primaryBlue,
-                          // Неактивный цвет (когда чекбокс не отмечен или кнопка disabled)
+                          /*
+                           * Цвет тот же, что у кнопки «Войти» на экране входа
+                           * (22.12.2026): `activeIconColor`. Прежний
+                           * `primaryBlue` был близким, но своим, и рядом это
+                           * бросалось в глаза.
+                           *
+                           * Серый, пока не всё заполнено. Нажатие при этом
+                           * работает и объясняет, чего не хватает.
+                           */
+                          backgroundColor:
+                              _vsyoZapolneno ? activeIconColor : Colors.grey,
                           disabledBackgroundColor: const Color(0xFF0E71A0),
                           foregroundColor: Colors.white,
                           elevation: 0,

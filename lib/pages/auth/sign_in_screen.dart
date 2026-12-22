@@ -50,7 +50,12 @@ class _SignInScreenState extends State<SignInScreen> {
             // 📧 Email не верифицирован — перенаправляем на экран верификации
             Navigator.of(context).pushReplacementNamed(
               RegisterVerifyScreen.routeName,
-              arguments: {'email': state.email},
+              // Передаём и срок действующего кода: экран напишет, что письмо
+              // уже отправлено и сколько ещё годен код (22.12.2026).
+              arguments: {
+                'email': state.email,
+                'kod_do': state.kodDo?.toIso8601String(),
+              },
             );
           } else if (state is AuthError) {
             // Показываем ошибку с сервера с типом error

@@ -41,6 +41,7 @@ import 'dart:async';
 
 import 'package:flutter/material.dart';
 
+import 'package:lidle/constants.dart';
 import 'package:lidle/services/auth_service.dart';
 import 'package:lidle/services/bezopasnost_service.dart';
 
@@ -106,7 +107,17 @@ enum _Shag {
 class _OknoPochtaIParolState extends State<_OknoPochtaIParol> {
   static const _fon = Color(0xFF1F2C3A);
   static const _pole = Color(0xFF243241);
-  static const _akcent = Color(0xFF00B7FF);
+
+  /*
+   * ЦВЕТ КНОПКИ КАК НА ЭКРАНЕ ВХОДА (22.12.2026, просьба Александра).
+   *
+   * Берём `activeIconColor` из общих цветов приложения, тот же, что у кнопки
+   * «Войти». Прежний оттенок был близкий, но свой, и рядом это было заметно.
+   */
+  static const _akcent = activeIconColor;
+
+  /// Пока нужное не введено, кнопка такая же, как у неактивной кнопки входа.
+  static const _akcentTusklyy = Colors.grey;
 
   final _pochta = TextEditingController();
   final _parol = TextEditingController();
@@ -125,9 +136,26 @@ class _OknoPochtaIParolState extends State<_OknoPochtaIParol> {
   bool _idet = false;
   String? _oshibka;
 
+  /// Показывать ли пароль вместо точек: по глазу справа в поле.
+  bool _vidnoParol = false;
+  bool _vidnoPovtor = false;
+
   @override
   void initState() {
     super.initState();
+
+    /*
+     * КНОПКА ГАСНЕТ, ПОКА НЕЧЕГО ОТПРАВЛЯТЬ (22.12.2026, просьба Александра).
+     *
+     * Слушаем все поля: кнопка должна оживать ровно в тот момент, когда
+     * человек дописал нужное, а не после нажатия с отказом. Так же устроена
+     * кнопка «Войти» на экране входа.
+     */
+    for (final pole in [_pochta, _parol, _povtor, _kod]) {
+      pole.addListener(() {
+        if (mounted) setState(() {});
+      });
+    }
 
     final estNepodtverzhdennaya =
         (widget.tekushchayaPochta ?? '').trim().isNotEmpty;
@@ -474,8 +502,20 @@ class _OknoPochtaIParolState extends State<_OknoPochtaIParol> {
               ),
             ],
             if (_shag == _Shag.parol) ...[
-              _poleVvoda(_parol, 'Пароль', skrytyy: true),
-              _poleVvoda(_povtor, 'Повторите пароль', skrytyy: true),
+              _poleVvoda(
+                _parol,
+                'Пароль',
+                skrytyy: true,
+                vidno: _vidnoParol,
+                naGlaz: () => setState(() => _vidnoParol = !_vidnoParol),
+              ),
+              _poleVvoda(
+                _povtor,
+                'Повторите пароль',
+                skrytyy: true,
+                vidno: _vidnoPovtor,
+                naGlaz: () => setState(() => _vidnoPovtor = !_vidnoPovtor),
+              ),
             ],
             if (_oshibka != null)
               Padding(
@@ -499,14 +539,17 @@ class _OknoPochtaIParolState extends State<_OknoPochtaIParol> {
           ),
         ElevatedButton(
           style: ElevatedButton.styleFrom(
-            backgroundColor: _akcent,
+            backgroundColor:
+                (_idet || !_mozhnoDalshe) ? _akcentTusklyy : _akcent,
+            disabledBackgroundColor: _akcentTusklyy,
             foregroundColor: Colors.white,
+            disabledForegroundColor: Colors.white70,
             elevation: 0,
             shape: RoundedRectangleBorder(
               borderRadius: BorderRadius.circular(8),
             ),
           ),
-          onPressed: _idet ? null : _naGlavnuyuKnopku,
+          onPressed: (_idet || !_mozhnoDalshe) ? null : _naGlavnuyuKnopku,
           child: _idet
               ? const SizedBox(
                   width: 18,
@@ -536,6 +579,27 @@ class _OknoPochtaIParolState extends State<_OknoPochtaIParol> {
       case _Shag.obedinili:
         Navigator.of(context).pop(true);
         break;
+    }
+  }
+
+  /// Можно ли нажимать главную кнопку на текущем шаге.
+  bool get _mozhnoDalshe {
+    switch (_shag) {
+      case _Shag.pochta:
+        final pochta = _pochta.text.trim();
+
+        return pochta.contains('@') && pochta.contains('.');
+
+      case _Shag.kod:
+        return _kod.text.trim().isNotEmpty;
+
+      case _Shag.parol:
+        final parol = _parol.text.trim();
+
+        return parol.length >= 8 && parol == _povtor.text.trim();
+
+      case _Shag.obedinili:
+        return true;
     }
   }
 
@@ -640,15 +704,33 @@ class _OknoPochtaIParolState extends State<_OknoPochtaIParol> {
     String podskazka, {
     bool skrytyy = false,
     bool cifry = false,
+    VoidCallback? naGlaz,
+    bool vidno = false,
   }) {
     return Padding(
       padding: const EdgeInsets.only(bottom: 10),
       child: TextField(
         controller: upravlenie,
-        obscureText: skrytyy,
+        obscureText: skrytyy && !vidno,
+        /*
+         * КЛАВИАТУРА ОБЫЧНАЯ, ДАЖЕ ПОД КОД (22.12.2026, просьба Александра).
+         *
+         * У кода стояла цифровая: на телефоне она открывается как панель
+         * калькулятора, без букв и без возможности переключиться. Коды у нас
+         * цифровые, но человек хочет видеть привычную клавиатуру, да и вставка
+         * из письма с неё удобнее.
+         *
+         * `visiblePassword` у полей пароля вместо `text`: иначе система
+         * подставляет свои предложения и иногда оставляет цифровую панель от
+         * предыдущего поля, что и попало на снимок Александра.
+         */
         keyboardType: cifry
-            ? TextInputType.number
-            : (skrytyy ? TextInputType.text : TextInputType.emailAddress),
+            ? TextInputType.visiblePassword
+            : (skrytyy
+                ? TextInputType.visiblePassword
+                : TextInputType.emailAddress),
+        enableSuggestions: !skrytyy,
+        autocorrect: false,
         style: const TextStyle(color: Colors.white, fontSize: 15),
         decoration: InputDecoration(
           filled: true,
@@ -661,6 +743,21 @@ class _OknoPochtaIParolState extends State<_OknoPochtaIParol> {
           border: OutlineInputBorder(
             borderRadius: BorderRadius.circular(8),
             borderSide: BorderSide.none,
+          ),
+          // Глаз справа: такой же, как на экране регистрации.
+          suffixIcon: naGlaz == null
+              ? null
+              : GestureDetector(
+                  onTap: naGlaz,
+                  child: Icon(
+                    vidno ? Icons.visibility_off : Icons.visibility,
+                    color: Colors.white38,
+                    size: 20,
+                  ),
+                ),
+          suffixIconConstraints: const BoxConstraints(
+            minWidth: 40,
+            minHeight: 20,
           ),
         ),
       ),

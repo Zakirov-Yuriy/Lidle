@@ -43,16 +43,51 @@ class _RegisterVerifyScreenState extends State<RegisterVerifyScreen> {
 
   bool _canResendCode = false;
 
+  /// Разобрались ли уже с почтой и кодом: делаем это один раз.
+  bool _nachali = false;
+
   @override
-  void initState() {
-    super.initState();
-    // Получаем email из конструктора или из параметров маршрута
+  void didChangeDependencies() {
+    super.didChangeDependencies();
+
+    if (_nachali) return;
+
+    _nachali = true;
+
+    final args =
+        ModalRoute.of(context)?.settings.arguments as Map<String, dynamic>?;
+
+    // Получаем email из конструктора или из параметров маршрута.
     if (widget.email != null && widget.email!.isNotEmpty) {
       _email = widget.email!;
     } else {
-      final args =
-          ModalRoute.of(context)?.settings.arguments as Map<String, dynamic>?;
       _email = args?['email'] ?? '';
+    }
+
+    /*
+     * НЕ ЗАТИРАЕМ ЖИВОЙ КОД (22.12.2026, просьба Александра).
+     *
+     * Экран отправлял новый код КАЖДЫЙ раз при открытии. Человек
+     * зарегистрировался, у него что-то оборвалось, он заходит снова, и
+     * письмо, которое уже лежит у него в ящике, в этот момент становится
+     * недействительным: код затёрт новым. Он вводит код из первого письма и
+     * получает отказ, хотя всё сделал правильно.
+     *
+     * Теперь сервер при входе говорит, действует ли ещё прежний код
+     * (`kod_do`). Действует, значит ничего не шлём, а пишем человеку, что
+     * письмо уже отправлено и сколько код ещё годен. Не действует, шлём, как
+     * и раньше.
+     *
+     * Разбор переехал из `initState` сюда: параметры маршрута читаются через
+     * наследуемые виджеты, а в `initState` они ещё недоступны.
+     */
+    final srok = DateTime.tryParse(args?['kod_do']?.toString() ?? '');
+
+    if (srok != null && srok.isAfter(DateTime.now())) {
+      _kodDo = srok;
+      _zapustitSrokKoda();
+
+      return;
     }
 
     // Отправляем код автоматически при открытии экрана
@@ -65,10 +100,44 @@ class _RegisterVerifyScreenState extends State<RegisterVerifyScreen> {
     }
   }
 
+  /// До какого времени действует код, уже лежащий у человека в почте.
+  DateTime? _kodDo;
+
+  /// Сколько ему осталось: пересчитываем раз в секунду.
+  Duration _kodOstalos = Duration.zero;
+  Timer? _chasyKoda;
+
+  void _zapustitSrokKoda() {
+    void poschitat() {
+      final srok = _kodDo;
+
+      if (srok == null) return;
+
+      final ostalos = srok.difference(DateTime.now());
+
+      if (!mounted) return;
+
+      setState(() {
+        _kodOstalos = ostalos.isNegative ? Duration.zero : ostalos;
+      });
+
+      if (ostalos.isNegative) {
+        _chasyKoda?.cancel();
+        setState(() => _kodDo = null);
+      }
+    }
+
+    poschitat();
+
+    _chasyKoda?.cancel();
+    _chasyKoda = Timer.periodic(const Duration(seconds: 1), (_) => poschitat());
+  }
+
   @override
   void dispose() {
     _codeCtrl.dispose();
     _resendTimer?.cancel();
+    _chasyKoda?.cancel();
     super.dispose();
   }
 
@@ -165,6 +234,24 @@ class _RegisterVerifyScreenState extends State<RegisterVerifyScreen> {
   String _fmt(Duration d) {
     String two(int n) => n.toString().padLeft(2, '0');
     return '00:${two(d.inMinutes % 60)}:${two(d.inSeconds % 60)}';
+  }
+
+  /// Сколько осталось живому коду, человеческими словами: «12 минут», «40 с».
+  String _skolkoOstalos() {
+    final minuty = _kodOstalos.inMinutes;
+
+    if (minuty >= 1) {
+      final hvost = minuty % 10;
+      final desyatki = minuty % 100;
+
+      if (desyatki >= 11 && desyatki <= 14) return '$minuty минут';
+      if (hvost == 1) return '$minuty минуту';
+      if (hvost >= 2 && hvost <= 4) return '$minuty минуты';
+
+      return '$minuty минут';
+    }
+
+    return '${_kodOstalos.inSeconds} с';
   }
 
   @override
@@ -281,6 +368,22 @@ class _RegisterVerifyScreenState extends State<RegisterVerifyScreen> {
                           fontWeight: FontWeight.w500,
                         ),
                       ),
+                      // Письмо уже лежит в ящике, и код в нём ещё работает
+                      // (22.12.2026). Пишем об этом, чтобы человек не
+                      // заказывал новый код и не затирал тот, что у него есть.
+                      if (_kodDo != null) ...[
+                        const SizedBox(height: 4),
+                        Text(
+                          'Письмо уже отправлено, код из него действует ещё '
+                          '${_skolkoOstalos()}. Если писем несколько, берите '
+                          'код из последнего.',
+                          style: const TextStyle(
+                            color: Colors.white70,
+                            fontSize: 13,
+                            height: 1.35,
+                          ),
+                        ),
+                      ],
                       const SizedBox(height: 2),
                       GestureDetector(
                         onTap: _openChangeEmail,
