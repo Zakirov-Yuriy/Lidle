@@ -45,10 +45,15 @@ import 'package:lidle/services/auth_service.dart';
 import 'package:lidle/services/bezopasnost_service.dart';
 
 /// Показать окно. Возвращает true, если человек что-то сохранил.
+///
+/// [tekushchayaPochta] заполняется, когда почта у человека есть, но не
+/// подтверждена: поле подставляется сразу, и он может либо подтвердить её
+/// кодом, либо исправить опечатку и подтвердить новый адрес (22.12.2026).
 Future<bool> pokazatPochtuIParol(
   BuildContext context, {
   required bool nuzhnaPochta,
   required String sposob,
+  String? tekushchayaPochta,
 }) async {
   final itog = await showDialog<bool>(
     context: context,
@@ -56,6 +61,7 @@ Future<bool> pokazatPochtuIParol(
     builder: (_) => _OknoPochtaIParol(
       nuzhnaPochta: nuzhnaPochta,
       sposob: sposob,
+      tekushchayaPochta: tekushchayaPochta,
     ),
   );
 
@@ -69,7 +75,14 @@ class _OknoPochtaIParol extends StatefulWidget {
   /// Как он вошёл: «ВК», «Яндекс», «почту».
   final String sposob;
 
-  const _OknoPochtaIParol({required this.nuzhnaPochta, required this.sposob});
+  /// Почта, которая у него уже есть, но не подтверждена.
+  final String? tekushchayaPochta;
+
+  const _OknoPochtaIParol({
+    required this.nuzhnaPochta,
+    required this.sposob,
+    this.tekushchayaPochta,
+  });
 
   @override
   State<_OknoPochtaIParol> createState() => _OknoPochtaIParolState();
@@ -116,8 +129,21 @@ class _OknoPochtaIParolState extends State<_OknoPochtaIParol> {
   void initState() {
     super.initState();
 
-    // Почта у человека есть, нужен только пароль: первые два шага ни к чему.
-    _shag = widget.nuzhnaPochta ? _Shag.pochta : _Shag.parol;
+    final estNepodtverzhdennaya =
+        (widget.tekushchayaPochta ?? '').trim().isNotEmpty;
+
+    // Почта есть, но не подтверждена: подставляем её, чтобы человек не
+    // набирал адрес заново, и чтобы ему было видно, с какой опечаткой он
+    // когда-то зарегистрировался.
+    if (estNepodtverzhdennaya) {
+      _pochta.text = widget.tekushchayaPochta!.trim();
+    }
+
+    // Почта у человека есть и подтверждена, нужен только пароль: первые два
+    // шага ни к чему.
+    _shag = (widget.nuzhnaPochta || estNepodtverzhdennaya)
+        ? _Shag.pochta
+        : _Shag.parol;
   }
 
   @override
@@ -286,8 +312,26 @@ class _OknoPochtaIParolState extends State<_OknoPochtaIParol> {
         return;
       }
 
-      // Почта новая: вот теперь пароль и нужен.
       _chasy?.cancel();
+
+      /*
+       * ПАРОЛЬ СПРАШИВАЕМ, ТОЛЬКО ЕСЛИ ЕГО НЕТ (22.12.2026).
+       *
+       * Сюда приходят двое. Первый вошёл через соцсеть, пароля у него нет, и
+       * шаг с паролем ему нужен. Второй регистрировался почтой и просто
+       * подтверждает её: пароль у него свой, и показывать ему поля пароля
+       * значит предлагать завести второй, которого сервер всё равно не
+       * примет. Спрашиваем сервер, а не гадаем.
+       */
+      final svedeniya = await BezopasnostService.svedeniya();
+
+      if (!mounted) return;
+
+      if (svedeniya != null && svedeniya.estParol) {
+        Navigator.of(context).pop(true);
+
+        return;
+      }
 
       setState(() {
         _idet = false;
@@ -508,10 +552,14 @@ class _OknoPochtaIParolState extends State<_OknoPochtaIParol> {
     }
   }
 
+  /// Почта есть, но не подтверждена: тексты на первом шаге другие.
+  bool get _podtverzhdaem =>
+      (widget.tekushchayaPochta ?? '').trim().isNotEmpty;
+
   String _zagolovok() {
     switch (_shag) {
       case _Shag.pochta:
-        return 'Укажите свою почту';
+        return _podtverzhdaem ? 'Подтвердите свою почту' : 'Укажите свою почту';
       case _Shag.kod:
         return 'Введите код из письма';
       case _Shag.parol:
@@ -524,6 +572,20 @@ class _OknoPochtaIParolState extends State<_OknoPochtaIParol> {
   String _poyasnenie() {
     switch (_shag) {
       case _Shag.pochta:
+        /*
+         * ПОЧТА ЕСТЬ, НО НЕ ПОДТВЕРЖДЕНА (22.12.2026).
+         *
+         * Говорим прямо, что мешает, и сразу даём починить опечатку: у троих
+         * человек на проде письмо не дошло именно из-за неё, адрес вида
+         * `...@gmail.ru` вместо `.com`. Без этого они подтверждались бы по
+         * кругу и никогда не получили бы письма.
+         */
+        if (_podtverzhdaem) {
+          return 'Почта не подтверждена, поэтому опубликовать объявление '
+              'пока нельзя. Мы отправим код на этот адрес. Если в нём '
+              'опечатка, исправьте прямо здесь: подтвердим новый.';
+        }
+
         return 'Вы вошли через ${widget.sposob}, но почту она нам не '
             'передала. Без почты не придут письма о заказах и не получится '
             'опубликовать объявление. Если у вас уже есть аккаунт с этой '

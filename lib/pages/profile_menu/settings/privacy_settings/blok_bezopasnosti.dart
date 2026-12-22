@@ -15,6 +15,7 @@
 import 'package:flutter/material.dart';
 
 import 'package:lidle/pages/auth/account_recovery.dart';
+import 'package:lidle/pages/auth/okno_pochta_i_parol.dart';
 import 'package:lidle/pages/profile_menu/settings/delete_account/delete_account_screen.dart';
 import 'package:lidle/pages/profile_menu/settings/privacy_settings/ekran_parolya.dart';
 import 'package:lidle/services/bezopasnost_service.dart';
@@ -64,6 +65,33 @@ class _BlokBezopasnostiState extends State<BlokBezopasnosti> {
     // Пароль могли задать или сменить: перечитываем, иначе кнопка осталась бы
     // прежней до следующего захода на экран.
     if (gotovo == true) await _zagruzit();
+  }
+
+  /*
+   * ПОДТВЕРДИТЬ ПОЧТУ ОТСЮДА (22.12.2026).
+   *
+   * Подтвердить почту изнутри приложения было нечем: экран с кодом
+   * показывается только при входе, а вошедшему человеку доступ продлевается
+   * сам, и входа больше не случается. На проде так застряли 11 человек: почта
+   * не подтверждена, объявление подать нельзя, сделать ничего нельзя. Нашёл
+   * Александр.
+   *
+   * Тот же путь есть по кнопке «плюс», но там он возникает только когда
+   * человек собрался подавать объявление. Здесь он на виду.
+   */
+  Future<void> _podtverditPochtu() async {
+    final s = _svedeniya;
+
+    if (s == null) return;
+
+    final gotovo = await pokazatPochtuIParol(
+      context,
+      nuzhnaPochta: s.pochta == null,
+      sposob: s.sposobNazvanie,
+      tekushchayaPochta: s.pochtaPodtverzhdena ? null : s.pochta,
+    );
+
+    if (gotovo) await _zagruzit();
   }
 
   @override
@@ -129,6 +157,15 @@ class _BlokBezopasnostiState extends State<BlokBezopasnosti> {
                       fontSize: 14,
                       height: 1.35,
                     ),
+                  ),
+                ],
+                // Почта не подтверждена: пока это так, объявление подать
+                // нельзя, поэтому кнопка стоит выше пароля (22.12.2026).
+                if (s.pochta == null || !s.pochtaPodtverzhdena) ...[
+                  const SizedBox(height: 14),
+                  _knopka(
+                    s.pochta == null ? 'Укажите почту' : 'Подтвердить почту',
+                    _podtverditPochtu,
                   ),
                 ],
                 const SizedBox(height: 14),

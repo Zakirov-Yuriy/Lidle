@@ -15,7 +15,8 @@ import 'package:lidle/pages/add_listing/category_selection_screen.dart';
 import 'package:lidle/pages/profile_dashboard/profile_dashboard.dart';
 import 'package:lidle/pages/profile_menu/settings/contact_data/contact_data_screen.dart';
 import 'package:lidle/pages/profile_menu/settings/contact_data/company_contact_data_screen.dart';
-import 'package:lidle/pages/auth/social_email_screen.dart';
+import 'package:lidle/pages/auth/okno_pochta_i_parol.dart';
+import 'package:lidle/services/bezopasnost_service.dart';
 import 'package:lidle/services/api_service.dart';
 import 'package:lidle/services/store_menu_service.dart';
 import 'package:lidle/services/token_service.dart';
@@ -363,30 +364,53 @@ class BottomNavigation extends StatelessWidget {
     if (!context.mounted) return;
 
     if (!canCreate) {
-      // Сначала показываем диалог-подсказку. Переход на экран заполнения
-      // происходит ТОЛЬКО если пользователь нажал «Заполнить». Закрытие по
-      // крестику — остаёмся на месте, без перехода.
+      /*
+       * ПОЧТА РАЗБИРАЕТСЯ ПЕРВОЙ И СВОИМ ОКНОМ (22.12.2026).
+       *
+       * Раньше на любую нехватку показывалось одно окно «Заполните
+       * контактные данные» с текстом про информацию о себе, а по кнопке
+       * человека вели на экран досбора почты. Для того, у кого почта
+       * настоящая, но не подтверждена, это был тупик: экран умеет работать
+       * только со служебным адресом, и сервер отвечал «У аккаунта уже
+       * указана почта». На проде так застряли 11 человек. Нашёл Александр.
+       *
+       * Теперь: не хватает почты, показываем окно именно про почту, где
+       * человек подтверждает её кодом или исправляет опечатку в адресе.
+       */
+      final needsEmail = missing.any((m) =>
+          m is Map && m['field']?.toString() == 'user.email_confirm');
+
+      if (needsEmail) {
+        final svedeniya = await BezopasnostService.svedeniya();
+
+        if (!context.mounted) return;
+
+        final gotovo = await pokazatPochtuIParol(
+          context,
+          nuzhnaPochta: svedeniya?.pochta == null,
+          sposob: svedeniya?.sposobNazvanie ?? 'почту',
+          tekushchayaPochta: svedeniya?.pochtaPodtverzhdena == false
+              ? svedeniya?.pochta
+              : null,
+        );
+
+        // Почту приняли: сразу ведём дальше, второй раз нажимать «плюс»
+        // человека заставлять незачем.
+        if (gotovo && context.mounted) {
+          Navigator.of(context).pushNamed(CategorySelectionScreen.routeName);
+          onItemSelected?.call(index);
+        }
+
+        return;
+      }
+
+      // Дальше дело в контактах компании: прежнее окно и прежний путь.
       final shouldFill = await showDialog<bool>(
         context: context,
         builder: (_) => const FillContactsDialog(),
       );
       if (shouldFill != true) return;
       if (!context.mounted) return;
-
-      // Нет настоящей почты — ведём на её досбор, а не в контакты компании
-      // (16.09.2026). Человек вошёл через соцсеть, ВК почту не отдал, и сервер
-      // выдал служебный адрес. Заполнять карточку компании бесполезно, пока
-      // нет самой почты: сервер всё равно откажет.
-      final needsEmail = missing.any((m) =>
-          m is Map && m['field']?.toString() == 'user.email_confirm');
-
-      if (needsEmail) {
-        await Navigator.of(context).push(
-          MaterialPageRoute(builder: (_) => const SocialEmailScreen()),
-        );
-
-        return;
-      }
 
       // По префиксу поля решаем, на какой экран вести. Сейчас гейтинг завязан
       // только на контакты компании (company.*), поэтому обычно ведём на экран
