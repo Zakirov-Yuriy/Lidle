@@ -710,13 +710,33 @@ class _HomePageState extends State<HomePage>
                                 },
                                 child: PageStorage(
                                   bucket: PageStorageBucket(),
-                                  child: SingleChildScrollView(
+                                  /*
+                                   * ЛЕНТА СТРОИТСЯ ПО МЕРЕ ПРОКРУТКИ
+                                   * (23.12.2026).
+                                   *
+                                   * Было: обычная прокрутка с колонкой
+                                   * внутри, а карточки в ней жили ВСЕ сразу,
+                                   * до двух сотен. Любое движение экрана,
+                                   * хоть появление клавиатуры, хоть приход
+                                   * новой страницы, заставляло пересобрать
+                                   * их все, и приложение вставало намертво.
+                                   * Поймала Анна на слове «стеллажи».
+                                   *
+                                   * Стало: та же прокрутка, но собранная из
+                                   * кусков, и сетка карточек создаёт только
+                                   * то, что человек вот-вот увидит.
+                                   *
+                                   * ПОВЕДЕНИЕ НЕ МЕНЯЕТСЯ. Порядок блоков
+                                   * тот же: разделы, карта, лента. Подгрузка
+                                   * следующих страниц та же, возврат на
+                                   * прежнее место тот же, вся лента так же
+                                   * листается до конца.
+                                   */
+                                  child: CustomScrollView(
                                     key: const PageStorageKey<String>('home_page_scroll'),
                                     controller: _scrollController,
                                     physics: const AlwaysScrollableScrollPhysics(),
-                                    child: Column(
-                                      crossAxisAlignment: CrossAxisAlignment.start,
-                                      children: [
+                                    slivers: [
                                       /*
                                        * РАЗДЕЛЫ ПРЯЧУТСЯ НА ВРЕМЯ ПОИСКА
                                        * (задача 105, 08.12.2026).
@@ -732,20 +752,22 @@ class _HomePageState extends State<HomePage>
                                        * нижнего края, поэтому выглядит
                                        * так, будто уезжает под неё.
                                        */
-                                      AnimatedSize(
-                                        duration:
-                                            const Duration(milliseconds: 220),
-                                        curve: Curves.easeOut,
-                                        alignment: Alignment.bottomCenter,
-                                        child: _searchQuery.trim().isEmpty
-                                            ? _buildCategoriesSection(
-                                                listingsState,
-                                                authState,
-                                              )
-                                            : const SizedBox(
-                                                width: double.infinity,
-                                                height: 0,
-                                              ),
+                                      SliverToBoxAdapter(
+                                        child: AnimatedSize(
+                                          duration:
+                                              const Duration(milliseconds: 220),
+                                          curve: Curves.easeOut,
+                                          alignment: Alignment.bottomCenter,
+                                          child: _searchQuery.trim().isEmpty
+                                              ? _buildCategoriesSection(
+                                                  listingsState,
+                                                  authState,
+                                                )
+                                              : const SizedBox(
+                                                  width: double.infinity,
+                                                  height: 0,
+                                                ),
+                                        ),
                                       ),
 
                                       /*
@@ -765,20 +787,23 @@ class _HomePageState extends State<HomePage>
                                       // заново, а вместе с ним и нативную
                                       // карту, самый дорогой объект в
                                       // приложении.
-                                      MapPreviewCard(
-                                        key: _klyuchKarty,
-                                        query: _searchQuery,
-                                        otkuda: 'главная',
+                                      SliverToBoxAdapter(
+                                        child: MapPreviewCard(
+                                          key: _klyuchKarty,
+                                          query: _searchQuery,
+                                          otkuda: 'главная',
+                                        ),
                                       ),
 
-                                      _buildLatestSection(
+                                      ..._lentaSliverami(
                                         listingsState,
                                         authState,
                                       ),
-                                      SizedBox(height: 10),
+                                      const SliverToBoxAdapter(
+                                        child: SizedBox(height: 10),
+                                      ),
                                     ],
                                   ),
-                                ),
                                 ),
                               ),
                             ),
@@ -1495,6 +1520,67 @@ class _HomePageState extends State<HomePage>
     }
 
     /*
+     * ЗАГРУЖЕННАЯ ЛЕНТА И ПОИСКОВАЯ ВЫДАЧА ПЕРЕЕХАЛИ (23.12.2026).
+     *
+     * Они рисуются кусками, в `_lentaSliverami`: карточки должны
+     * создаваться по мере прокрутки, а не все сразу. Сюда такое состояние
+     * больше не приходит, лёгкие состояния выше возвращаются раньше.
+     */
+    return const SizedBox.shrink();
+  }
+
+  /// Высота плитки объявления.
+  ///
+  /// Раньше её считал `LayoutBuilder` по ширине своей области. Теперь сетка
+  /// лежит прямо в прокрутке, и мерить нечего: ширина области равна ширине
+  /// экрана, числа те же самые.
+  double _vysotaPlitki(BuildContext context) {
+    final shirinaEkrana = MediaQuery.sizeOf(context).width;
+    final shirinaPlitki = (shirinaEkrana - 12 - 12 - 9) / 2;
+
+    double vysota = 263;
+
+    if (shirinaPlitki < 170) vysota = 275;
+    if (shirinaPlitki < 140) vysota = 300;
+
+    return vysota;
+  }
+
+  /*
+   * ЛЕНТА КУСКАМИ (23.12.2026).
+   *
+   * ЗАЧЕМ. Вся лента лежала в одной колонке, и карточки в ней существовали
+   * все разом, до двух сотен. Любое движение экрана пересобирало их целиком:
+   * появилась клавиатура, пришла новая страница, прокрутился список. На
+   * слове «стеллажи» приложение из-за этого встало намертво, и Android
+   * показал «LIDLE isn't responding». Поймала Анна 23.12.2026.
+   *
+   * ЧТО ИЗМЕНИЛОСЬ ДЛЯ ЧЕЛОВЕКА. Ничего. Те же блоки в том же порядке, та же
+   * подгрузка следующих страниц, тот же возврат на прежнее место, вся лента
+   * так же листается до конца. Разница только в том, КОГДА создаётся
+   * карточка: раньше все сразу, теперь та, до которой человек долистал.
+   *
+   * ЧТО ВАЖНО ПРИ ПРАВКАХ. Куски прокрутки это не обычные виджеты: каждый
+   * должен быть слайвером. Обычный виджет заворачивается в
+   * `SliverToBoxAdapter`, сетка карточек это `SliverGrid`, а отступы по краям
+   * даёт `SliverPadding`.
+   */
+  List<Widget> _lentaSliverami(ListingsState state, AuthState authState) {
+    /*
+     * Загрузка, пустое состояние и ошибка это несколько скелетонов и строка
+     * текста. Их по-прежнему собирает `_buildLatestSection`: там нечего
+     * растягивать на куски, и переписывать её ради шести плиток незачем.
+     */
+    if (state is AdvertLoaded ||
+        state is ListingsInitial ||
+        state is ListingsLoading ||
+        state is ListingsError) {
+      return [
+        SliverToBoxAdapter(child: _buildLatestSection(state, authState)),
+      ];
+    }
+
+    /*
      * ЧУЖОЕ СОСТОЯНИЕ ЛЕНТУ НЕ СТИРАЕТ (задача 116, 14.12.2026).
      *
      * Карточка объявления работает на ЭТОМ ЖЕ блоке: открываясь, она шлёт
@@ -1510,320 +1596,237 @@ class _HomePageState extends State<HomePage>
     final listings = (state is ListingsLoaded)
         ? state.listings
         : (state is ListingsSearchResults)
-        ? state.searchResults
-        : (state is ListingsFiltered)
-        ? state.filteredListings
-        : (_lentaPriUhode?.listings ?? <Listing>[]);
+            ? state.searchResults
+            : (state is ListingsFiltered)
+                ? state.filteredListings
+                : (_lentaPriUhode?.listings ?? <Listing>[]);
 
-    // Поисковое состояние отдельной переменной: внутри вложенных замыканий
-    // ниже на сужение типа по `state is ...` полагаться не стоит.
+    // Поисковое состояние отдельной переменной: внутри замыканий ниже на
+    // сужение типа по `state is ...` полагаться не стоит.
     final ListingsSearchResults? searchState =
         state is ListingsSearchResults ? state : null;
 
     // Компании и магазины, найденные по той же строке (задача 28,
     // 24.09.2026): человек ищет «ZAC» и должен увидеть саму компанию.
-    final companies = state is ListingsSearchResults && _searchQuery.trim().isNotEmpty
-        ? state.companies
-        : const <CompanySearchItem>[];
+    final companies =
+        state is ListingsSearchResults && _searchQuery.trim().isNotEmpty
+            ? state.companies
+            : const <CompanySearchItem>[];
 
-    return Padding(
-      padding: const EdgeInsets.only(bottom: 110.0),
-      child: Column(
-        crossAxisAlignment: CrossAxisAlignment.start,
-        children: [
-          if (companies.isNotEmpty) ...[
-            const Padding(
-              padding: EdgeInsets.symmetric(horizontal: 12),
-              child: Text(
-                'Компании и магазины',
-                style: TextStyle(
-                  color: textPrimary,
-                  fontSize: 18,
-                  fontWeight: FontWeight.w600,
-                ),
-              ),
-            ),
-            const SizedBox(height: 10),
-            // Плитками по две в ряд, как объявления (24.09.2026).
-            LayoutBuilder(
-              builder: (context, constraints) {
-                // Ровно те же размеры, что у плитки объявления ниже: карточки
-                // стоят в одном списке и обязаны быть одинаковыми.
-                final itemWidth = (constraints.maxWidth - 12 - 12 - 9) / 2;
-                double tileHeight = 263;
-                if (itemWidth < 170) tileHeight = 275;
-                if (itemWidth < 140) tileHeight = 300;
+    final vysotaPlitki = _vysotaPlitki(context);
 
-                return GridView.builder(
-                  padding: const EdgeInsets.only(left: 12, right: 12),
-                  gridDelegate: SliverGridDelegateWithFixedCrossAxisCount(
-                    crossAxisCount: 2,
-                    crossAxisSpacing: 9,
-                    mainAxisSpacing: 0,
-                    mainAxisExtent: tileHeight,
-                  ),
-                  itemCount: companies.length,
-                  shrinkWrap: true,
-                  physics: const NeverScrollableScrollPhysics(),
-                  itemBuilder: (context, index) => _CompanySearchCard(
-                    company: companies[index],
-                    onTap: () => _openCompany(companies[index]),
-                    onWishlist: () => _toggleCompanyWishlist(companies[index]),
-                  ),
-                );
-              },
-            ),
-            const SizedBox(height: 18),
-          ],
-          Padding(
-            padding: const EdgeInsets.symmetric(horizontal: 12),
+    final setkaPlitok = SliverGridDelegateWithFixedCrossAxisCount(
+      crossAxisCount: 2,
+      crossAxisSpacing: 9,
+      mainAxisSpacing: 0,
+      mainAxisExtent: vysotaPlitki,
+    );
+
+    /*
+     * ПОИСКОВАЯ ВЫДАЧА ПРИХОДИТ ГОТОВОЙ (14.12.2026).
+     *
+     * Приложение ничего не отсеивает. Порядок выдачи считает СЕРВЕР и
+     * присылает уже разложенным: сначала совпавшие по разделу, потом по
+     * заголовку, потом то, что находится в названном МЕСТЕ, и только потом
+     * совпадения по описанию и продавцу.
+     *
+     * Отсев в приложении был ошибкой, и видно это стало на запросе
+     * «мариуполь»: сервер находил 196 объявлений, из них по разделу или
+     * заголовку совпадало девять, а остальные 187 это объявления, которые
+     * просто находятся в Мариуполе, то есть ровно то, что человек и искал.
+     */
+    final searchQuery = searchState?.query.trim() ?? '';
+
+    return [
+      if (companies.isNotEmpty) ...[
+        const SliverToBoxAdapter(
+          child: Padding(
+            padding: EdgeInsets.symmetric(horizontal: 12),
             child: Text(
-              latestTitle,
-              style: const TextStyle(
+              'Компании и магазины',
+              style: TextStyle(
                 color: textPrimary,
                 fontSize: 18,
                 fontWeight: FontWeight.w600,
-                /*
-                 * ВЫСОТА СТРОКИ ВПЛОТНУЮ К БУКВАМ (08.12.2026, задача 105).
-                 *
-                 * Зазор между заголовком и подписью про город делали не
-                 * отступы, их там три точки, а запас строки: у шрифта
-                 * восемнадцатого размера он сам по себе около восьми
-                 * точек сверху и снизу. Поэтому убираем его здесь, а не
-                 * продолжаем срезать отступы, которых уже почти нет.
-                 */
-                height: 1.05,
               ),
             ),
           ),
-          /*
-           * Строки «Найдено столько-то» здесь больше нет (14.12.2026).
-           * Её заводили на один день, чтобы проверить, вся ли выдача
-           * доходит до экрана. Проверили, и убрали по просьбе Анны.
-           *
-           * Сами числа никуда не делись: они приходят от сервера и лежат
-           * в состоянии поиска (`totalAdverts`, `totalProducts`), а в
-           * отладочном выводе печатается строка «Всего по запросу».
-           */
-          /*
-           * ПОДПИСЬ ПРО ГОРОД ЕСТЬ И ПРИ ПОИСКЕ (задача 105, 08.12.2026).
-           *
-           * Раньше она рисовалась только у обычной ленты, а поиск это
-           * другое состояние, и подпись пропадала вместе с кнопкой
-           * «Сбросить». Выходило, что расширить поиск на всю страну
-           * нельзя именно тогда, когда это нужнее всего.
-           */
-          if (state is ListingsLoaded &&
-              (state.feedCityName != null || state.feedAllCities))
-            _buildFeedCityNotice(
-              cityName: state.feedCityName,
-              allCities: state.feedAllCities,
-            )
-          else if (state is ListingsSearchResults &&
-              (state.feedCityName != null || state.feedAllCities))
-            _buildFeedCityNotice(
-              cityName: state.feedCityName,
-              allCities: state.feedAllCities,
+        ),
+        const SliverToBoxAdapter(child: SizedBox(height: 10)),
+        // Плитками по две в ряд, как объявления (24.09.2026). Размеры ровно
+        // те же, что у плитки объявления ниже: карточки стоят в одном списке
+        // и обязаны быть одинаковыми.
+        SliverPadding(
+          padding: const EdgeInsets.only(left: 12, right: 12),
+          sliver: SliverGrid(
+            gridDelegate: setkaPlitok,
+            delegate: SliverChildBuilderDelegate(
+              (context, index) => _CompanySearchCard(
+                company: companies[index],
+                onTap: () => _openCompany(companies[index]),
+                onWishlist: () => _toggleCompanyWishlist(companies[index]),
+              ),
+              childCount: companies.length,
             ),
-          const SizedBox(height: 10),
-          LayoutBuilder(
-            builder: (context, constraints) {
-              final itemWidth = (constraints.maxWidth - 12 - 12 - 9) / 2;
-              double tileHeight = 263;
-              if (itemWidth < 170) tileHeight = 275;
-              if (itemWidth < 140) tileHeight = 300;
-
-              /*
-               * ПОИСКОВАЯ ВЫДАЧА ПРИХОДИТ ГОТОВОЙ (14.12.2026).
-               *
-               * Приложение больше ничего не отсеивает. Порядок выдачи
-               * считает СЕРВЕР и присылает уже разложенным: сначала
-               * совпавшие по разделу, потом по заголовку, потом то, что
-               * находится в названном МЕСТЕ, и только потом совпадения по
-               * описанию и продавцу.
-               *
-               * Отсев в приложении был ошибкой, и видно это стало на
-               * запросе «мариуполь»: сервер находил 196 объявлений, из
-               * них по разделу или заголовку совпадало девять, а
-               * остальные 187 это объявления, которые просто находятся в
-               * Мариуполе, то есть ровно то, что человек и искал. Вдобавок
-               * число найденного не сходилось с показанным, а экран из
-               * девяти карточек не прокручивался, поэтому следующая
-               * страница не запрашивалась никогда. Нашла Анна 14.12.2026.
-               */
-              final searchQuery = searchState?.query.trim() ?? '';
-
-              final List<Listing> exactListings = listings;
-              const List<Listing> otherListings = <Listing>[];
-
-
-              Widget buildGrid(List<Listing> items) => GridView.builder(
-                    padding: const EdgeInsets.only(left: 12, right: 12),
-                    gridDelegate: SliverGridDelegateWithFixedCrossAxisCount(
-                      crossAxisCount: 2,
-                      crossAxisSpacing: 9,
-                      mainAxisSpacing: 0,
-                      mainAxisExtent: tileHeight,
-                    ),
-                    itemCount: items.length,
-                    itemBuilder: (context, index) {
-                      return ListingCard(
-                        listing: items[index],
-                        countImpression: true,
-                        onBeforeNavigate: () {
-                          // 💾 Сохраняем позицию скролла перед навигацией
-                          if (_scrollController.hasClients) {
-                            _globalScrollPosition =
-                                _scrollController.position.pixels;
-                          }
-                        },
-                      );
-                    },
-                    shrinkWrap: true,
-                    physics: const NeverScrollableScrollPhysics(),
-                  );
-
-              return Column(
-                crossAxisAlignment: CrossAxisAlignment.start,
-                children: [
-                  /*
-                   * НИЧЕГО НЕ НАШЛОСЬ (задача 105, 08.12.2026).
-                   *
-                   * Чаще всего это значит, что искали в своём городе, а
-                   * там этого нет. Поэтому и говорим про город: рядом,
-                   * строкой выше, стоит «Сбросить», которым человек
-                   * раздвинет поиск на всю страну.
-                   */
-                  if (searchQuery.isNotEmpty && exactListings.isEmpty)
-                    Padding(
-                      padding: const EdgeInsets.fromLTRB(12, 24, 12, 40),
-                      child: Text(
-                        searchState != null && searchState.feedAllCities
-                            ? 'По запросу ничего не нашлось'
-                            : 'В вашем городе по запросу ничего не нашлось',
-                        style: const TextStyle(
-                          color: textMuted,
-                          fontSize: 14,
-                        ),
-                      ),
-                    )
-                  else
-                    buildGrid(exactListings),
-                  if (otherListings.isNotEmpty) ...[
-                    const SizedBox(height: 18),
-                    const Padding(
-                      padding: EdgeInsets.symmetric(horizontal: 12),
-                      child: Text(
-                        'Ещё по запросу',
-                        style: TextStyle(
-                          color: textPrimary,
-                          fontSize: 18,
-                          fontWeight: FontWeight.w600,
-                        ),
-                      ),
-                    ),
-                    const Padding(
-                      padding: EdgeInsets.only(left: 12, right: 12, top: 2),
-                      child: Text(
-                        'Слово встретилось в описании или у продавца',
-                        style: TextStyle(color: textMuted, fontSize: 13),
-                      ),
-                    ),
-                    const SizedBox(height: 10),
-                    buildGrid(otherListings),
-                  ],
-                  // Подвал ПОИСКОВОЙ выдачи (11.11.2026): кружок, пока
-                  // догружается следующая страница, и честная строка, когда
-                  // выдача кончилась. Без неё непонятно, это весь результат
-                  // или лента опять обрезана.
-                  if (searchState != null) ...[
-                    if (searchState.isLoadingMore)
-                      /*
-                       * КРУЖОК ПО СЕРЕДИНЕ (14.12.2026).
-                       *
-                       * Он сидел в колонке, выровненной по левому краю, и
-                       * прижимался к краю экрана: выглядело так, будто
-                       * что-то съехало. Оборачиваем в Center.
-                       */
-                      const Center(
-                        child: Padding(
-                          padding: EdgeInsets.symmetric(vertical: 20),
-                          child: SizedBox(
-                            width: 26,
-                            height: 26,
-                            child: CircularProgressIndicator(
-                              strokeWidth: 2.4,
-                              color: accentColor,
-                            ),
-                          ),
-                        ),
-                      )
-                    // Строки «Это всё, что нашлось по запросу: N» больше
-                    // нет (задача 105, 08.12.2026, просьба заказчика):
-                    // конец выдачи человек и так видит.
-                  ],
-                  // 🔘 Показываем кнопку "Показать больше объявлений" если >= 24 объявлений.
-                  // В поиске её нет: она уводит в общий каталог и теряет запрос.
-                  if (searchState == null && listings.length >= 24)
-                    Padding(
-                      padding: const EdgeInsets.only(
-                        left: 12,
-                        right: 12,
-                        top: 20,
-                        bottom: 0,
-                      ),
-                      child: SizedBox(
-                        width: double.infinity,
-                        height: 50,
-                        child: OutlinedButton(
-                          onPressed: () {
-                            // 💾 Сохраняем позицию скролла перед навигацией
-                            if (_scrollController.hasClients) {
-                              _globalScrollPosition = _scrollController.position.pixels;
-                              log.d('💾 Сохранена позиция перед навигацией: $_globalScrollPosition');
-                            }
-                            // ➡️ Переходим на экран со всеми объявлениями
-                            Navigator.pushNamed(
-                              context,
-                              FullCategoryScreen.routeName,
-                            );
-                          },
-                          style: OutlinedButton.styleFrom(
-                            side: const BorderSide(
-                              color: accentColor,
-                              width: 1.5,
-                            ),
-                            shape: RoundedRectangleBorder(
-                              borderRadius: BorderRadius.circular(8),
-                            ),
-                          ),
-                          // Текст в одну строку с адаптивным размером: на
-                          // широких экранах — 16px, на узких FittedBox
-                          // пропорционально уменьшает его, чтобы влез без
-                          // переноса и остался по центру кнопки.
-                          child: const FittedBox(
-                            fit: BoxFit.scaleDown,
-                            child: Text(
-                              'Показать больше 100 тыс. объявлений',
-                              maxLines: 1,
-                              softWrap: false,
-                              style: TextStyle(
-                                color: accentColor,
-                                fontSize: 16,
-                                fontWeight: FontWeight.w600,
-                              ),
-                            ),
-                          ),
-                        ),
-                      ),
-                    ),
-                ],
-              );
-            },
           ),
-        ],
+        ),
+        const SliverToBoxAdapter(child: SizedBox(height: 18)),
+      ],
+      SliverToBoxAdapter(
+        child: Padding(
+          padding: const EdgeInsets.symmetric(horizontal: 12),
+          child: Text(
+            latestTitle,
+            style: const TextStyle(
+              color: textPrimary,
+              fontSize: 18,
+              fontWeight: FontWeight.w600,
+              /*
+               * ВЫСОТА СТРОКИ ВПЛОТНУЮ К БУКВАМ (08.12.2026, задача 105).
+               *
+               * Зазор между заголовком и подписью про город делали не
+               * отступы, их там три точки, а запас строки.
+               */
+              height: 1.05,
+            ),
+          ),
+        ),
       ),
-    );
+      /*
+       * ПОДПИСЬ ПРО ГОРОД ЕСТЬ И ПРИ ПОИСКЕ (задача 105, 08.12.2026).
+       *
+       * Раньше она рисовалась только у обычной ленты, а поиск это другое
+       * состояние, и подпись пропадала вместе с кнопкой «Сбросить».
+       */
+      if (state is ListingsLoaded &&
+          (state.feedCityName != null || state.feedAllCities))
+        SliverToBoxAdapter(
+          child: _buildFeedCityNotice(
+            cityName: state.feedCityName,
+            allCities: state.feedAllCities,
+          ),
+        )
+      else if (searchState != null &&
+          (searchState.feedCityName != null || searchState.feedAllCities))
+        SliverToBoxAdapter(
+          child: _buildFeedCityNotice(
+            cityName: searchState.feedCityName,
+            allCities: searchState.feedAllCities,
+          ),
+        ),
+      const SliverToBoxAdapter(child: SizedBox(height: 10)),
+      /*
+       * НИЧЕГО НЕ НАШЛОСЬ (задача 105, 08.12.2026).
+       *
+       * Чаще всего это значит, что искали в своём городе, а там этого нет.
+       * Поэтому и говорим про город: строкой выше стоит «Сбросить», которым
+       * человек раздвинет поиск на всю страну.
+       */
+      if (searchQuery.isNotEmpty && listings.isEmpty)
+        SliverToBoxAdapter(
+          child: Padding(
+            padding: const EdgeInsets.fromLTRB(12, 24, 12, 40),
+            child: Text(
+              searchState != null && searchState.feedAllCities
+                  ? 'По запросу ничего не нашлось'
+                  : 'В вашем городе по запросу ничего не нашлось',
+              style: const TextStyle(color: textMuted, fontSize: 14),
+            ),
+          ),
+        )
+      else
+        SliverPadding(
+          padding: const EdgeInsets.only(left: 12, right: 12),
+          sliver: SliverGrid(
+            gridDelegate: setkaPlitok,
+            delegate: SliverChildBuilderDelegate(
+              (context, index) => ListingCard(
+                listing: listings[index],
+                countImpression: true,
+                onBeforeNavigate: () {
+                  // 💾 Сохраняем позицию прокрутки перед переходом.
+                  if (_scrollController.hasClients) {
+                    _globalScrollPosition = _scrollController.position.pixels;
+                  }
+                },
+              ),
+              childCount: listings.length,
+            ),
+          ),
+        ),
+      // Подвал ПОИСКОВОЙ выдачи (11.11.2026): кружок, пока догружается
+      // следующая страница. Без него непонятно, это весь результат или лента
+      // опять обрезана. Строки «Это всё, что нашлось» здесь намеренно нет
+      // (задача 105, просьба заказчика): конец выдачи человек и так видит.
+      if (searchState != null && searchState.isLoadingMore)
+        const SliverToBoxAdapter(
+          child: Center(
+            child: Padding(
+              padding: EdgeInsets.symmetric(vertical: 20),
+              child: SizedBox(
+                width: 26,
+                height: 26,
+                child: CircularProgressIndicator(
+                  strokeWidth: 2.4,
+                  color: accentColor,
+                ),
+              ),
+            ),
+          ),
+        ),
+      // 🔘 Кнопка «Показать больше» при полной ленте. В поиске её нет: она
+      // уводит в общий каталог и теряет запрос.
+      if (searchState == null && listings.length >= 24)
+        SliverToBoxAdapter(
+          child: Padding(
+            padding: const EdgeInsets.only(
+              left: 12,
+              right: 12,
+              top: 20,
+              bottom: 0,
+            ),
+            child: SizedBox(
+              width: double.infinity,
+              height: 50,
+              child: OutlinedButton(
+                onPressed: () {
+                  if (_scrollController.hasClients) {
+                    _globalScrollPosition = _scrollController.position.pixels;
+                    log.d(
+                      '💾 Сохранена позиция перед навигацией: $_globalScrollPosition',
+                    );
+                  }
+
+                  Navigator.pushNamed(context, FullCategoryScreen.routeName);
+                },
+                style: OutlinedButton.styleFrom(
+                  side: const BorderSide(color: accentColor, width: 1.5),
+                  shape: RoundedRectangleBorder(
+                    borderRadius: BorderRadius.circular(8),
+                  ),
+                ),
+                // Текст в одну строку с подгонкой размера: на узких экранах
+                // уменьшается, чтобы влез без переноса.
+                child: const FittedBox(
+                  fit: BoxFit.scaleDown,
+                  child: Text(
+                    'Показать больше 100 тыс. объявлений',
+                    maxLines: 1,
+                    softWrap: false,
+                    style: TextStyle(
+                      color: accentColor,
+                      fontSize: 16,
+                      fontWeight: FontWeight.w600,
+                    ),
+                  ),
+                ),
+              ),
+            ),
+          ),
+        ),
+      // Запас снизу под нижнее меню: раньше его давал отступ всей колонки.
+      const SliverToBoxAdapter(child: SizedBox(height: 110)),
+    ];
   }
 }
 
