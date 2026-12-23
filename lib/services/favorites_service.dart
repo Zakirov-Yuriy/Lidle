@@ -23,6 +23,14 @@ class FavoritesService {
   static bool toggleFavorite(String listingId) =>
       HiveService.toggleFavorite(listingId);
 
+  /// Поставить избранное в точное значение (23.12.2026).
+  ///
+  /// Нужно там, где признак пришёл с сервера и мог разойтись со списком в
+  /// телефоне: переключение вслепую в таком случае делает обратное тому,
+  /// чего хочет человек. Подробности в `HiveService.setFavorite`.
+  static void setFavorite(String listingId, bool vIzbrannom) =>
+      HiveService.setFavorite(listingId, vIzbrannom);
+
   /// Возвращает список всех избранных идентификаторов объявлений.
   static List<String> getFavorites() => HiveService.getFavorites();
 }

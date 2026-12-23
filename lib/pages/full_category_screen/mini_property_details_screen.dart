@@ -2010,15 +2010,33 @@ class _MiniPropertyDetailsScreenState extends State<MiniPropertyDetailsScreen> {
 
     final wasFavorited = _isFavorited;
 
+    /*
+     * СТАВИМ ТО, ЧЕГО ХОЧЕТ ЧЕЛОВЕК, А НЕ ПЕРЕКЛЮЧАЕМ (23.12.2026).
+     *
+     * Было: спрашивали список в телефоне переключить признак и верили его
+     * ответу. А сердце на этом экране закрашивается ещё и по признаку с
+     * сервера, и эти двое расходятся: объявление в избранном на сервере, а
+     * в телефоне про него не знают, потому что сохранено оно было с другого
+     * устройства или список чистился.
+     *
+     * Тогда нажатие «снять» видело пустой список, ДОБАВЛЯЛО объявление и
+     * отвечало «теперь в избранном». Сердце оставалось красным, и число
+     * рядом не менялось: выглядело как мёртвая кнопка. Поймала Анна.
+     *
+     * Теперь решает экран: было закрашено, значит снимаем, и ставим это
+     * значение в список прямо.
+     */
+    final stanet = !wasFavorited;
+
+    FavoritesService.setFavorite(id, stanet);
+
     setState(() {
-      _isFavorited = FavoritesService.toggleFavorite(id);
+      _isFavorited = stanet;
 
       // Число рядом с сердцем в ряду значков двигаем сразу (правка
       // 26.11.2026). Сервер посчитает своё при следующем открытии, а
       // человек должен увидеть ответ на своё нажатие немедленно.
-      if (_isFavorited != wasFavorited) {
-        _favoritesDelta += _isFavorited ? 1 : -1;
-      }
+      _favoritesDelta += stanet ? 1 : -1;
     });
 
     if (_isFavorited) {
@@ -2032,10 +2050,6 @@ class _MiniPropertyDetailsScreenState extends State<MiniPropertyDetailsScreen> {
           );
     }
 
-    if (wasFavorited == _isFavorited) {
-      // Хранилище не переключилось: показываем честный вид, а не ложный.
-      setState(() => _isFavorited = wasFavorited);
-    }
   }
 
   void _shareAdvert() {
