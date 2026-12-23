@@ -302,6 +302,23 @@ class _ProductItemsScreenState extends State<ProductItemsScreen> {
 
     if (!mounted) return;
 
+    /*
+     * В ЭТОЙ ВИТРИНЕ НЕТ: СПРАШИВАЕМ СЕРВЕР (задача 38, 23.12.2026).
+     *
+     * У продавца бывает несколько точек продаж и несколько витрин. Товар с
+     * этим кодом может лежать в соседней, и сказать «такого нет», не
+     * спросив, значит соврать: человек заведёт второй такой же.
+     */
+    final chuzhoy = await ProductsCabinetApi.naytiPoKodu(kod);
+
+    if (!mounted) return;
+
+    if (chuzhoy != null) {
+      await _otkrytChuzhuyuVitrinu(kod, chuzhoy);
+
+      return;
+    }
+
     final zavesti = await showDialog<bool>(
       context: context,
       builder: (_) => AlertDialog(
@@ -331,6 +348,72 @@ class _ProductItemsScreenState extends State<ProductItemsScreen> {
     if (zavesti != true || !mounted) return;
 
     await _addPosition(shtrihKod: kod);
+  }
+
+  /*
+   * ТОВАР НАШЁЛСЯ В ДРУГОЙ ВИТРИНЕ (задача 38, 23.12.2026).
+   *
+   * Говорим, где он лежит, и предлагаем туда перейти. Сами не прыгаем:
+   * человек сканировал, стоя в этой витрине, и молча увести его в другую
+   * значит запутать.
+   */
+  Future<void> _otkrytChuzhuyuVitrinu(
+    String kod,
+    Map<String, dynamic> tovar,
+  ) async {
+    final nazvanie = '${tovar['name'] ?? ''}'.trim();
+    final publikaciya = tovar['publication_id'];
+
+    final pereyti = await showDialog<bool>(
+      context: context,
+      builder: (_) => AlertDialog(
+        backgroundColor: secondaryBackground,
+        title: const Text('Товар в другой витрине',
+            style: TextStyle(color: textPrimary, fontSize: 18)),
+        content: Text(
+          nazvanie.isEmpty
+              ? 'Код $kod стоит у вашего товара в другой витрине.'
+              : 'Код $kod стоит у вашего товара «$nazvanie» в другой витрине.',
+          style: const TextStyle(color: textSecondary, fontSize: 15),
+        ),
+        actions: [
+          TextButton(
+            onPressed: () => Navigator.of(context).pop(false),
+            child: const Text('Закрыть',
+                style: TextStyle(color: textMuted, fontSize: 15)),
+          ),
+          if (publikaciya is int)
+            TextButton(
+              onPressed: () => Navigator.of(context).pop(true),
+              child: const Text('Открыть',
+                  style: TextStyle(color: activeIconColor, fontSize: 15)),
+            ),
+        ],
+      ),
+    );
+
+    if (pereyti != true || publikaciya is! int || !mounted) return;
+
+    try {
+      final vitrina = await ProductsCabinetApi.publication(publikaciya);
+
+      if (!mounted) return;
+
+      await Navigator.push<bool>(
+        context,
+        MaterialPageRoute(
+          builder: (_) => ProductItemsScreen(publication: vitrina),
+        ),
+      );
+    } catch (e) {
+      log.w('Не вышло открыть чужую витрину по коду: $e');
+
+      if (!mounted) return;
+
+      ScaffoldMessenger.of(context).showSnackBar(
+        const SnackBar(content: Text('Не получилось открыть ту витрину')),
+      );
+    }
   }
 
   /// Правка позиции: тот же экран, что и заведение, но с заполненной формой.

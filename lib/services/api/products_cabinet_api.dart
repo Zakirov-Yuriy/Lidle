@@ -356,6 +356,47 @@ class ProductsCabinetApi {
     return ProductPosition.fromJson(data);
   }
 
+  /*
+   * НАЙТИ СВОЙ ТОВАР ПО КОДУ (задача 38, 23.12.2026).
+   *
+   * Ищем по ВСЕМ товарам продавца, во всех его точках продаж, а не только в
+   * открытой витрине: продавец сканирует упаковку и хочет знать, заведена ли
+   * она у него вообще.
+   *
+   * Сервер ищет той же строкой, что и обычный поиск кабинета: по названию
+   * вхождением, а по артикулу, штрих-коду и внутреннему номеру точным
+   * совпадением. Код это номер, и похожесть по нему вернула бы половину
+   * магазина.
+   *
+   * Берём первое совпадение: два товара с одним кодом в одной точке продаж
+   * сервер не даст завести, а по разным точкам сканеру всё равно, карточка
+   * по сути одна.
+   */
+  static Future<Map<String, dynamic>?> naytiPoKodu(String kod) async {
+    final response = await ApiService.get(
+      '/me/products?search=${Uri.encodeQueryComponent(kod)}&per_page=5',
+    );
+
+    final data = response['data'];
+
+    if (data is! List || data.isEmpty) return null;
+
+    for (final item in data) {
+      if (item is! Map) continue;
+
+      final tovar = Map<String, dynamic>.from(item);
+
+      // Сервер мог найти товар и по названию: оно ищется вхождением, и
+      // слово «1234» в названии тоже совпадёт. Нам нужен именно код.
+      final shtrih = '${tovar['barcode'] ?? ''}'.trim();
+      final nomer = '${tovar['shop_code'] ?? ''}'.trim();
+
+      if (shtrih == kod || nomer == kod) return tovar;
+    }
+
+    return null;
+  }
+
   /// Размеры товара ОДНИМ запросом.
   ///
   /// Присылаем полный список: чего нет — сервер заведёт, снятое уберёт,
