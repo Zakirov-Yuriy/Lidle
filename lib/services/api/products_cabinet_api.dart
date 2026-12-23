@@ -36,6 +36,29 @@ class PositionForm {
 }
 
 class ProductsCabinetApi {
+  /// Отказ сервера превратить в исключение с понятным текстом.
+  ///
+  /// ApiService на 422 исключение НЕ бросает, а отдаёт тело ответа: так
+  /// сделано нарочно, чтобы экраны сами решали, что показать. Для кабинета
+  /// товаров это выходило боком. Сервер отказывал (например, «такой
+  /// штрих-код уже стоит у товара номер 1331»), ответ никто не смотрел,
+  /// форма закрывалась как при удаче, а правка не сохранялась. Человек
+  /// видел молчание и думал, что сохранилось.
+  ///
+  /// Поэтому смотрим ответ сами: пришёл отказ — бросаем его текстом, а
+  /// форма этот текст уже умеет показывать.
+  static void _proveritOtvet(Map<String, dynamic> otvet, String chtoDelali) {
+    final otkaz = otvet['success'] == false ||
+        (otvet['errors'] is Map && (otvet['errors'] as Map).isNotEmpty) ||
+        (otvet['errors'] is List && (otvet['errors'] as List).isNotEmpty);
+
+    if (!otkaz) return;
+
+    final soobshenie = otvet['message']?.toString().trim() ?? '';
+
+    throw Exception(soobshenie.isEmpty ? chtoDelali : soobshenie);
+  }
+
   // ── Публикация ────────────────────────────────────────────────────
 
   /// Завести публикацию. Делается сразу после выбора раздела: картинки групп
@@ -516,6 +539,8 @@ class ProductsCabinetApi {
       if (shopCode != null && shopCode.isNotEmpty) 'shop_code': shopCode,
     });
 
+    _proveritOtvet(response, 'Не получилось завести позицию');
+
     final data = response['data'];
 
     return data is Map && data['id'] is int ? data['id'] as int : 0;
@@ -569,7 +594,7 @@ class ProductsCabinetApi {
     String? barcode,
     String? shopCode,
   }) async {
-    await ApiService.put('/me/products/$productId', {
+    final otvet = await ApiService.put('/me/products/$productId', {
       if (name != null) 'name': name,
       if (description != null) 'description': description,
       if (price != null) 'price': price,
@@ -586,6 +611,8 @@ class ProductsCabinetApi {
       if (barcode != null) 'barcode': barcode,
       if (shopCode != null) 'shop_code': shopCode,
     });
+
+    _proveritOtvet(otvet, 'Не получилось сохранить позицию');
   }
 
   /// Удалить позицию. Это обычный товар: `/me/products/{id}`.
