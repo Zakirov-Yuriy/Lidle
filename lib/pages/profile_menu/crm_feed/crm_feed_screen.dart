@@ -16,6 +16,7 @@
 
 import 'package:lidle/services/my_adverts_service.dart';
 import 'package:lidle/pages/profile_menu/crm_feed/crm_feed_preview_screen.dart';
+import 'package:lidle/pages/profile_menu/crm_feed/crm_feed_products_screen.dart';
 
 import 'package:flutter/material.dart';
 import 'package:file_picker/file_picker.dart';
@@ -182,11 +183,16 @@ class _CrmFeedScreenState extends State<CrmFeedScreen> {
           Navigator.pushReplacement(
             context,
             MaterialPageRoute(
-              builder: (_) => CrmFeedPreviewScreen(
-                feedId: lastFeedId,
-                catalogId: lastFeedId == null ? widget.catalogId : null,
-                catalogName: widget.catalogName,
-              ),
+              builder: (_) => lastFeedId != null && _tovarnaya(lastFeedId)
+                  ? CrmFeedProductsScreen(
+                      feedId: lastFeedId,
+                      catalogName: widget.catalogName,
+                    )
+                  : CrmFeedPreviewScreen(
+                      feedId: lastFeedId,
+                      catalogId: lastFeedId == null ? widget.catalogId : null,
+                      catalogName: widget.catalogName,
+                    ),
             ),
           );
         }
@@ -226,6 +232,24 @@ class _CrmFeedScreenState extends State<CrmFeedScreen> {
     }
 
     return null;
+  }
+
+  /// Товарная ли это загрузка.
+  ///
+  /// Сервер хранит вид у самой загрузки: `products` или `adverts`. Решает
+  /// он его по каталогу, выбранному человеком перед загрузкой файла:
+  /// товарный каталог означает товары. Поэтому гадать на стороне
+  /// приложения не нужно, достаточно прочитать то, что он прислал.
+  bool _tovarnaya(int feedId) {
+    for (final feed in _feeds) {
+      if (feed is! Map) continue;
+
+      if ('${feed['id']}' != '$feedId') continue;
+
+      return '${feed['kind'] ?? ''}' == 'products';
+    }
+
+    return false;
   }
 
   /// Загрузить список подключённых фидов.
@@ -864,10 +888,21 @@ class _CrmFeedScreenState extends State<CrmFeedScreen> {
         await Navigator.push(
           context,
           MaterialPageRoute(
-            builder: (_) => CrmFeedPreviewScreen(
-              feedId: id is int ? id : int.tryParse('$id'),
-              catalogName: catalogName?.toString(),
-            ),
+            builder: (_) {
+              final nomer = id is int ? id : int.tryParse('$id');
+
+              // Товарная загрузка открывает товары, обычная объявления.
+              // Экран один и тот же по смыслу, содержимое разное.
+              return nomer != null && _tovarnaya(nomer)
+                  ? CrmFeedProductsScreen(
+                      feedId: nomer,
+                      catalogName: catalogName?.toString(),
+                    )
+                  : CrmFeedPreviewScreen(
+                      feedId: nomer,
+                      catalogName: catalogName?.toString(),
+                    );
+            },
           ),
         );
 

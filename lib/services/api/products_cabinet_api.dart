@@ -699,4 +699,71 @@ class ProductsCabinetApi {
       Map<String, dynamic>.from(response['data'] as Map),
     );
   }
+
+  // ── Товары одной загрузки (23.12.2026) ─────────────────────────────
+  //
+  // Товары, приехавшие прайсом, не принадлежат ни одной витрине: импорт
+  // кладёт их прямо в общий список продавца, минуя публикации с кластерами.
+  // Поэтому и понадобился отбор по номеру загрузки: иначе показать их в
+  // приложении было нечем.
+
+  /// Товары, которые привезла загрузка. Листаем сами: страницы по сто.
+  static Future<List<Map<String, dynamic>>> tovaryZagruzki(int feedId) async {
+    final List<Map<String, dynamic>> vse = [];
+    int stranica = 1;
+
+    while (true) {
+      final otvet = await ApiService.get(
+        '/me/products?feed_id=$feedId&per_page=100&page=$stranica',
+      );
+
+      final data = otvet['data'];
+
+      if (data is! List || data.isEmpty) break;
+
+      vse.addAll(data.whereType<Map>().map(Map<String, dynamic>.from));
+
+      // Предохранитель от бесконечного круга: сервер мог не прислать
+      // разметку страниц, и тогда конец определяем по короткой странице.
+      if (data.length < 100 || stranica >= 100) break;
+
+      stranica++;
+    }
+
+    return vse;
+  }
+
+  /// Опубликовать или снять с продажи сразу несколько товаров.
+  ///
+  /// ОДНИМ запросом, а не по товару на запрос: ограничитель сервера пускает
+  /// пять действий в минуту, и сотня позиций из прайса оборвалась бы на
+  /// середине с «429 Too Many Requests».
+  static Future<void> massovyyStatus(List<int> ids, int status) async {
+    if (ids.isEmpty) return;
+
+    final otvet = await ApiService.post(
+      '/me/products/bulk-status',
+      {'ids': ids, 'status': status},
+    );
+
+    _proveritOtvet(otvet, 'Не получилось изменить товары');
+  }
+
+  /// Удалить сразу несколько товаров.
+  ///
+  /// Сервер оставляет те, что есть в заказах покупателей: их карточки нужны
+  /// в истории заказов. Сколько оставил, говорит в ответе.
+  static Future<Map<String, dynamic>> massovoeUdalenie(List<int> ids) async {
+    if (ids.isEmpty) return {'deleted': 0, 'kept': 0};
+
+    final otvet = await ApiService.post('/me/products/bulk-delete', {'ids': ids});
+
+    _proveritOtvet(otvet, 'Не получилось удалить товары');
+
+    final data = otvet['data'];
+
+    return data is Map
+        ? Map<String, dynamic>.from(data)
+        : {'deleted': 0, 'kept': 0};
+  }
 }
