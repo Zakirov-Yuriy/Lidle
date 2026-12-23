@@ -505,6 +505,24 @@ class _HomePageState extends State<HomePage>
                 builder: (context, listingsState) {
                   return Scaffold(
                     extendBody: true,
+                    /*
+                     * КЛАВИАТУРА НЕ ТРОГАЕТ ЛЕНТУ (23.12.2026).
+                     *
+                     * Человек набирал слово в поиске, и приложение вставало
+                     * намертво: Android показывал «LIDLE isn't responding».
+                     * Поймала Анна на слове «стеллажи».
+                     *
+                     * Причина в том, что клавиатура уменьшает видимую часть
+                     * экрана, а главная при этом пересчитывает ВСЮ ленту: она
+                     * лежит в прокрутке одним куском, и карточки в ней живут
+                     * все сразу, до двух сотен, вместе с блоком карты. Каждое
+                     * появление клавиатуры заставляло пересобрать их заново, и
+                     * главный поток не успевал ответить системе.
+                     *
+                     * Лента от клавиатуры и не должна меняться: строка поиска
+                     * стоит наверху, клавиатура её не закрывает.
+                     */
+                    resizeToAvoidBottomInset: false,
                     backgroundColor: primaryBackground,
                     body: SafeArea(
                       bottom: false,
@@ -608,6 +626,32 @@ class _HomePageState extends State<HomePage>
                               backgroundColor: formBackground,
                               child: NotificationListener<ScrollNotification>(
                                 onNotification: (ScrollNotification scrollInfo) {
+                                  /*
+                                   * ЗАПРОС СТРАНИЦЫ ПОСЛЕ КАДРА, А НЕ ВНУТРИ
+                                   * НЕГО (23.12.2026).
+                                   *
+                                   * Отсюда мы просим у блока следующую
+                                   * страницу, а блок тут же отвечает новым
+                                   * состоянием, и экран начинает
+                                   * перестраиваться прямо посреди
+                                   * раскладки. Flutter на это ругается
+                                   * «Build scheduled during frame», а
+                                   * вдобавок каждое такое событие стоит
+                                   * лишней пересборки всей ленты.
+                                   *
+                                   * Ждём конца кадра: сама проверка
+                                   * остаётся прежней, меняется только
+                                   * момент, в который уходит событие.
+                                   */
+                                  void poprositStranicu(dynamic sobytie) {
+                                    WidgetsBinding.instance
+                                        .addPostFrameCallback((_) {
+                                      if (!mounted) return;
+
+                                      context.read<ListingsBloc>().add(sobytie);
+                                    });
+                                  }
+
                                   // 🔍 Проверяем достигнут ли конец списка
                                   // Используем небольшой threshold (50px) вместо точного == для надежности
                                   final isNearEnd = scrollInfo.metrics.pixels >=
@@ -631,7 +675,7 @@ class _HomePageState extends State<HomePage>
                                           !state.isLoadingMore &&
                                           shouldLoadMore) {
                                         _lastLoadMoreTime = now;
-                                        context.read<ListingsBloc>().add(
+                                        poprositStranicu(
                                           const LoadMoreSearchResultsEvent(),
                                         );
                                       }
@@ -658,7 +702,7 @@ class _HomePageState extends State<HomePage>
                                       if (canLoadMore && shouldLoadMore) {
                                         log.d('📥 Конец достигнут, загружаем еще... (текущих: ${state.listings.length})');
                                         _lastLoadMoreTime = now;
-                                        context.read<ListingsBloc>().add(LoadNextPageEvent());
+                                        poprositStranicu(LoadNextPageEvent());
                                       }
                                     }
                                   }
