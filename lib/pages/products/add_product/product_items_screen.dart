@@ -357,6 +357,25 @@ class _ProductItemsScreenState extends State<ProductItemsScreen> {
    * человек сканировал, стоя в этой витрине, и молча увести его в другую
    * значит запутать.
    */
+  /// Где лежит найденный товар, человеческими словами.
+  ///
+  /// У товара, заведённого загрузкой таблицей или обменом с 1С, витрины нет
+  /// вовсе: он лежит в общем списке товаров продавца. Говорить про «другую
+  /// витрину» в этом случае значит отправить человека искать то, чего нет.
+  String _gdeTovar(String kod, String nazvanie, bool estVitrina) {
+    final chey = nazvanie.isEmpty
+        ? 'у вашего товара'
+        : 'у вашего товара «$nazvanie»';
+
+    if (estVitrina) {
+      return 'Код $kod стоит $chey в другой витрине.';
+    }
+
+    return 'Код $kod стоит $chey. Этот товар заведён не через витрину,'
+        ' а загрузкой, поэтому открыть его здесь нельзя:'
+        ' он лежит в общем списке ваших товаров.';
+  }
+
   Future<void> _otkrytChuzhuyuVitrinu(
     String kod,
     Map<String, dynamic> tovar,
@@ -368,12 +387,12 @@ class _ProductItemsScreenState extends State<ProductItemsScreen> {
       context: context,
       builder: (_) => AlertDialog(
         backgroundColor: secondaryBackground,
-        title: const Text('Товар в другой витрине',
-            style: TextStyle(color: textPrimary, fontSize: 18)),
+        title: Text(
+          publikaciya is int ? 'Товар в другой витрине' : 'Товар найден',
+          style: const TextStyle(color: textPrimary, fontSize: 18),
+        ),
         content: Text(
-          nazvanie.isEmpty
-              ? 'Код $kod стоит у вашего товара в другой витрине.'
-              : 'Код $kod стоит у вашего товара «$nazvanie» в другой витрине.',
+          _gdeTovar(kod, nazvanie, publikaciya is int),
           style: const TextStyle(color: textSecondary, fontSize: 15),
         ),
         actions: [
