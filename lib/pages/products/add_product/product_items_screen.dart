@@ -28,6 +28,7 @@ import 'package:lidle/pages/products/add_product/tile_grid.dart';
 import 'package:lidle/services/api/products_cabinet_api.dart';
 import 'package:lidle/utils/color_names.dart';
 import 'package:lidle/widgets/components/header.dart';
+import 'package:lidle/widgets/scanner/skaner_koda.dart';
 
 class ProductItemsScreen extends StatefulWidget {
   const ProductItemsScreen({super.key, required this.publication});
@@ -262,6 +263,76 @@ class _ProductItemsScreenState extends State<ProductItemsScreen> {
     }
   }
 
+  /*
+   * НАЙТИ СВОЙ ТОВАР ПО КОДУ (задача 38, 23.12.2026).
+   *
+   * Сканируем камерой и ищем среди позиций этой публикации: и по штрих-коду
+   * с упаковки, и по внутреннему номеру магазина. Поиск по памяти, а не
+   * запросом: позиции уже загружены, и ответ человек получает мгновенно.
+   *
+   * ВЕСОВЫЕ ТОВАРЫ СЮДА НЕ ПОПАДУТ, и это ожидаемо: у них магазин печатает
+   * свой код на каждой упаковке, с зашитым весом, поэтому совпадения не
+   * будет никогда. Что с ними делать, спрашиваем у Александра, см. план
+   * задачи.
+   */
+  Future<void> _naytiPoKodu() async {
+    final kod = await otskanirovatKod(context);
+
+    if (kod == null || kod.isEmpty || !mounted) return;
+
+    final vse = <ProductPosition>[
+      ..._publication.ungrouped,
+      for (final group in _publication.groups) ...group.products,
+    ];
+
+    ProductPosition? nayden;
+
+    for (final poziciya in vse) {
+      if (poziciya.barcode == kod || poziciya.shopCode == kod) {
+        nayden = poziciya;
+        break;
+      }
+    }
+
+    if (nayden != null) {
+      await _editPosition(nayden);
+
+      return;
+    }
+
+    if (!mounted) return;
+
+    final zavesti = await showDialog<bool>(
+      context: context,
+      builder: (_) => AlertDialog(
+        backgroundColor: secondaryBackground,
+        title: const Text('Такого товара нет',
+            style: TextStyle(color: textPrimary, fontSize: 18)),
+        content: Text(
+          'Код $kod ни у одного товара этой витрины не стоит. Завести новый '
+          'товар с этим кодом?',
+          style: const TextStyle(color: textSecondary, fontSize: 15),
+        ),
+        actions: [
+          TextButton(
+            onPressed: () => Navigator.of(context).pop(false),
+            child: const Text('Отмена',
+                style: TextStyle(color: textMuted, fontSize: 15)),
+          ),
+          TextButton(
+            onPressed: () => Navigator.of(context).pop(true),
+            child: const Text('Завести',
+                style: TextStyle(color: activeIconColor, fontSize: 15)),
+          ),
+        ],
+      ),
+    );
+
+    if (zavesti != true || !mounted) return;
+
+    await _addPosition(shtrihKod: kod);
+  }
+
   /// Правка позиции: тот же экран, что и заведение, но с заполненной формой.
   Future<void> _editPosition(ProductPosition position) async {
     // Группы может не быть вовсе: позиция лежит в витрине без кластера
@@ -284,7 +355,9 @@ class _ProductItemsScreenState extends State<ProductItemsScreen> {
     if (saved == true) await _reload();
   }
 
-  Future<void> _addPosition() async {
+  /// [shtrihKod] приходит из поиска сканером: код уже известен, и человеку
+  /// незачем вводить его второй раз (задача 38, 23.12.2026).
+  Future<void> _addPosition({String? shtrihKod}) async {
     /*
      * ГРУППА НЕОБЯЗАТЕЛЬНА (15.12.2026, решение заказчика).
      *
@@ -309,6 +382,7 @@ class _ProductItemsScreenState extends State<ProductItemsScreen> {
           publication: _publication,
           group: group,
           nextPosition: nomer,
+          shtrihKod: shtrihKod,
         ),
       ),
     );
@@ -506,6 +580,47 @@ class _ProductItemsScreenState extends State<ProductItemsScreen> {
                       if (group != null)
                         const Icon(Icons.edit_outlined,
                             color: activeIconColor, size: 18),
+                    ],
+                  ),
+                ),
+              ),
+
+              /*
+               * ОТСКАНИРОВАЛ И НАШЁЛ (задача 38, 23.12.2026).
+               *
+               * Продавец держит упаковку в руках: он наводит камеру и сразу
+               * попадает в нужную карточку, не вспоминая, как он её назвал и
+               * в каком кластере она лежит.
+               *
+               * Ищем по витрине этой публикации, по штрих-коду и по
+               * внутреннему номеру магазина. Не нашли — предлагаем завести
+               * новую позицию с уже вписанным кодом: это второй сценарий,
+               * про который говорил Александр.
+               */
+              const SizedBox(height: 16),
+              GestureDetector(
+                onTap: _naytiPoKodu,
+                child: Container(
+                  height: 44,
+                  alignment: Alignment.center,
+                  decoration: BoxDecoration(
+                    color: formBackground,
+                    borderRadius: BorderRadius.circular(8),
+                  ),
+                  child: const Row(
+                    mainAxisSize: MainAxisSize.min,
+                    children: [
+                      Icon(Icons.qr_code_scanner,
+                          color: activeIconColor, size: 20),
+                      SizedBox(width: 8),
+                      Text(
+                        'Найти по штрих-коду',
+                        style: TextStyle(
+                          color: activeIconColor,
+                          fontSize: 15,
+                          fontWeight: FontWeight.w500,
+                        ),
+                      ),
                     ],
                   ),
                 ),

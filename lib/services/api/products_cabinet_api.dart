@@ -449,6 +449,12 @@ class ProductsCabinetApi {
     /// `ozon`, `dellin`. Пустой список значит, что службами эту позицию не
     /// возят. null означает «не трогать набор».
     List<String>? deliveryProviders,
+
+    /// Коды товара (задача 38, 23.12.2026): штрих-код с упаковки и
+    /// внутренний номер товара в магазине. Пустые не шлём вовсе: у
+    /// большинства товаров их нет.
+    String? barcode,
+    String? shopCode,
   }) async {
     final response = await ApiService.post('/me/products', {
       'publication_id': publicationId,
@@ -465,6 +471,8 @@ class ProductsCabinetApi {
       if (colorId != null) 'color_id': colorId,
       if (attributes != null) 'attributes': attributes,
       if (deliveryProviders != null) 'delivery_providers': deliveryProviders,
+      if (barcode != null && barcode.isNotEmpty) 'barcode': barcode,
+      if (shopCode != null && shopCode.isNotEmpty) 'shop_code': shopCode,
     });
 
     final data = response['data'];
@@ -511,6 +519,14 @@ class ProductsCabinetApi {
     /// Отдельным признаком, потому что «не трогать группу» и «убрать из
     /// группы» это разные вещи, а пустой `groupId` означает первое.
     bool sbrositGruppu = false,
+
+    /// Коды товара (задача 38, 23.12.2026): штрих-код с упаковки и
+    /// внутренний номер в магазине.
+    ///
+    /// Здесь, в отличие от заведения, ПУСТАЯ строка осмысленна: она значит
+    /// «стереть код». Поэтому шлём всё, что не `null`, включая пустое.
+    String? barcode,
+    String? shopCode,
   }) async {
     await ApiService.put('/me/products/$productId', {
       if (name != null) 'name': name,
@@ -526,6 +542,8 @@ class ProductsCabinetApi {
       if (colorId != null) 'color_id': colorId,
       if (attributes != null) 'attributes': attributes,
       if (deliveryProviders != null) 'delivery_providers': deliveryProviders,
+      if (barcode != null) 'barcode': barcode,
+      if (shopCode != null) 'shop_code': shopCode,
     });
   }
 

@@ -22,9 +22,8 @@
 
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
-import 'package:mobile_scanner/mobile_scanner.dart';
-
 import 'package:lidle/models/filter_models.dart';
+import 'package:lidle/widgets/scanner/skaner_koda.dart';
 
 class BarcodeField extends StatelessWidget {
   final Attribute attribute;
@@ -87,56 +86,13 @@ class BarcodeField extends StatelessWidget {
   }
 
   Future<void> _skanirovat(BuildContext context) async {
-    final kod = await Navigator.of(context).push<String>(
-      MaterialPageRoute(builder: (_) => const _EkranSkanera()),
-    );
+    // Экран сканера общий на всё приложение (задача 38, 23.12.2026): он же
+    // открывается из формы товара и из поиска по своим товарам.
+    final kod = await otskanirovatKod(context);
 
     if (kod == null || kod.isEmpty) return;
 
     controller.text = kod;
     onChanged?.call(kod);
-  }
-}
-
-/// Экран сканирования: камера на весь экран и подпись, что делать.
-class _EkranSkanera extends StatefulWidget {
-  const _EkranSkanera();
-
-  @override
-  State<_EkranSkanera> createState() => _EkranSkaneraState();
-}
-
-class _EkranSkaneraState extends State<_EkranSkanera> {
-  /// Код отдаём ОДИН раз. Камера читает один и тот же код по нескольку раз в
-  /// секунду, и без этого экран закрывался бы дважды подряд.
-  bool _otdali = false;
-
-  @override
-  Widget build(BuildContext context) {
-    return Scaffold(
-      backgroundColor: Colors.black,
-      appBar: AppBar(
-        backgroundColor: Colors.black,
-        foregroundColor: Colors.white,
-        title: const Text('Наведите на штрих-код'),
-      ),
-      body: MobileScanner(
-        onDetect: (zahvat) {
-          if (_otdali) return;
-
-          final kody = zahvat.barcodes;
-
-          if (kody.isEmpty) return;
-
-          final kod = (kody.first.rawValue ?? '').trim();
-
-          if (kod.isEmpty) return;
-
-          _otdali = true;
-
-          Navigator.of(context).pop(kod);
-        },
-      ),
-    );
   }
 }

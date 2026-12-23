@@ -18,6 +18,7 @@
 import 'dart:io';
 
 import 'package:flutter/material.dart';
+import 'package:flutter/services.dart';
 import 'package:lidle/constants.dart';
 import 'package:lidle/core/logger.dart';
 import 'package:lidle/models/filter_models.dart';
@@ -28,6 +29,7 @@ import 'package:lidle/pages/products/add_product/product_attributes_form.dart';
 import 'package:lidle/pages/products/add_product/photo_source_sheet.dart';
 import 'package:lidle/pages/products/add_product/product_clusters_screen.dart';
 import 'package:lidle/services/api/products_cabinet_api.dart';
+import 'package:lidle/widgets/scanner/skaner_koda.dart';
 import 'package:lidle/services/api/products_delivery_api.dart';
 import 'package:lidle/widgets/components/custom_checkbox.dart';
 import 'package:lidle/widgets/components/header.dart';
@@ -39,6 +41,7 @@ class ProductPositionScreen extends StatefulWidget {
     this.group,
     this.nextPosition = 1,
     this.existing,
+    this.shtrihKod,
   });
 
   final ProductPublication publication;
@@ -59,6 +62,11 @@ class ProductPositionScreen extends StatefulWidget {
   /// на первой же правке макета.
   final ProductPosition? existing;
 
+  /// Код, прочитанный сканером на экране витрины (задача 38, 23.12.2026).
+  /// Подставляется в поле штрих-кода у НОВОГО товара: человек только что
+  /// отсканировал упаковку, и вводить тот же код руками незачем.
+  final String? shtrihKod;
+
   @override
   State<ProductPositionScreen> createState() => _ProductPositionScreenState();
 }
@@ -75,6 +83,19 @@ class _ProductPositionScreenState extends State<ProductPositionScreen> {
   final _price = TextEditingController();
   final _quantity = TextEditingController();
   final _description = TextEditingController();
+
+  /*
+   * ЗАДАЧА 38 (23.12.2026): коды товара.
+   *
+   * `_shtrihKod` это код с упаковки, его читает сканер. `_nomerVMagazine`
+   * это внутренний номер товара в учётной системе магазина, тот самый, что
+   * напечатан на ценнике отдельной строкой.
+   *
+   * С артикулом продавца не путать: артикул человек показывает покупателю, а
+   * эти два покупателю не видны вовсе.
+   */
+  final _shtrihKod = TextEditingController();
+  final _nomerVMagazine = TextEditingController();
 
   final _attributes = ProductAttributesController();
 
@@ -175,11 +196,17 @@ class _ProductPositionScreenState extends State<ProductPositionScreen> {
       _brand = ProductBrand(id: brandId, name: brandName ?? '');
     }
 
+    if (widget.shtrihKod != null && widget.shtrihKod!.isNotEmpty) {
+      _shtrihKod.text = widget.shtrihKod!;
+    }
+
     if (existing != null) {
       _name.text = existing.name;
       _price.text = existing.price.toString();
       _quantity.text = '${existing.stockQuantity}';
       _description.text = existing.description;
+      _shtrihKod.text = existing.barcode;
+      _nomerVMagazine.text = existing.shopCode;
       _saved.addAll(existing.images);
       _vybranyeSluzhby.addAll(existing.deliveryProviders);
     }
@@ -197,6 +224,8 @@ class _ProductPositionScreenState extends State<ProductPositionScreen> {
     _price.dispose();
     _quantity.dispose();
     _description.dispose();
+    _shtrihKod.dispose();
+    _nomerVMagazine.dispose();
     _attributes.dispose();
     super.dispose();
   }
@@ -683,6 +712,11 @@ class _ProductPositionScreenState extends State<ProductPositionScreen> {
           colorId: _color?.id,
           attributes: _attributes.payload(),
 
+          // Коды товара (задача 38, 23.12.2026). Пустая строка здесь значит
+          // «стереть»: человек мог вписать код по ошибке.
+          barcode: _shtrihKod.text.trim(),
+          shopCode: _nomerVMagazine.text.trim(),
+
           // Службы доставки этой позиции (задача 119, 14.12.2026).
           deliveryProviders: _vybranyeSluzhby.toList(),
         );
@@ -702,6 +736,10 @@ class _ProductPositionScreenState extends State<ProductPositionScreen> {
             colorId: _color?.id,
             attributes: _attributes.payload(),
             deliveryProviders: _vybranyeSluzhby.toList(),
+
+            // Коды товара (задача 38, 23.12.2026).
+            barcode: _shtrihKod.text.trim(),
+            shopCode: _nomerVMagazine.text.trim(),
 
             // «Сохранить как новый товар»: фотографии берём у той позиции, из
             // которой делаем копию. Своих у нового цвета обычно нет, а
@@ -886,6 +924,32 @@ class _ProductPositionScreenState extends State<ProductPositionScreen> {
                   hint: 'Введите',
                   keyboard: TextInputType.number,
                   error: _errors['quantity']),
+
+              /*
+               * КОДЫ ТОВАРА (задача 38, 23.12.2026).
+               *
+               * Два поля, а не одно: на ценнике это разные числа. Штрих-код
+               * печатает производитель или сам магазин при взвешивании, а
+               * внутренний номер живёт в учётной системе магазина.
+               *
+               * Оба необязательные: у большинства товаров их нет, и
+               * заставлять продавца что-то выдумывать незачем.
+               *
+               * У штрих-кода кнопка камеры: продавец держит упаковку в
+               * руках, и переписывать тринадцать цифр глазами мучительно.
+               */
+              const SizedBox(height: 20),
+              _text('Штрих-код', _shtrihKod,
+                  hint: 'Отсканируйте или введите',
+                  bezProbelov: true,
+                  naSkaner: _otskanirovatShtrihKod,
+                  error: _errors['barcode']),
+
+              const SizedBox(height: 20),
+              _text('Номер в магазине', _nomerVMagazine,
+                  hint: 'Внутренний номер товара',
+                  bezProbelov: true,
+                  error: _errors['shop_code']),
 
               const SizedBox(height: 20),
               // Характеристики раздела: «Тип одежды», «С принтом», «Размер»,
@@ -1472,6 +1536,18 @@ class _ProductPositionScreenState extends State<ProductPositionScreen> {
     );
   }
 
+  /// Прочитать штрих-код камерой и положить в поле (задача 38, 23.12.2026).
+  Future<void> _otskanirovatShtrihKod() async {
+    final kod = await otskanirovatKod(context);
+
+    if (kod == null || kod.isEmpty || !mounted) return;
+
+    setState(() {
+      _shtrihKod.text = kod;
+      _errors.remove('barcode');
+    });
+  }
+
   Widget _text(
     String label,
     TextEditingController controller, {
@@ -1480,6 +1556,14 @@ class _ProductPositionScreenState extends State<ProductPositionScreen> {
     TextInputType keyboard = TextInputType.text,
     String? suffix,
     String? error,
+
+    /// Кнопка камеры справа от поля (задача 38, 23.12.2026). Пусто значит,
+    /// что сканировать нечего.
+    VoidCallback? naSkaner,
+
+    /// Коды пишутся слитно: пробел в них означает опечатку или случайную
+    /// вставку из буфера, а внешний сканер иногда дописывает перевод строки.
+    bool bezProbelov = false,
   }) {
     return Column(
       crossAxisAlignment: CrossAxisAlignment.start,
@@ -1499,6 +1583,9 @@ class _ProductPositionScreenState extends State<ProductPositionScreen> {
                   controller: controller,
                   maxLines: maxLines,
                   keyboardType: keyboard,
+                  inputFormatters: bezProbelov
+                      ? [FilteringTextInputFormatter.deny(RegExp(r'\s'))]
+                      : null,
                   style: const TextStyle(color: textPrimary, fontSize: 15),
                   decoration: InputDecoration(
                     border: InputBorder.none,
@@ -1509,6 +1596,23 @@ class _ProductPositionScreenState extends State<ProductPositionScreen> {
                 ),
               ),
             ),
+            if (naSkaner != null) ...[
+              const SizedBox(width: 12),
+              GestureDetector(
+                onTap: naSkaner,
+                child: Container(
+                  width: 48,
+                  height: 48,
+                  alignment: Alignment.center,
+                  decoration: BoxDecoration(
+                    color: formBackground,
+                    borderRadius: BorderRadius.circular(8),
+                  ),
+                  child: const Icon(Icons.qr_code_scanner,
+                      color: activeIconColor, size: 24),
+                ),
+              ),
+            ],
             if (suffix != null) ...[
               const SizedBox(width: 12),
               Container(

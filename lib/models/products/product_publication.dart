@@ -202,6 +202,8 @@ class ProductPosition {
     this.variants = const [],
     this.variantsCount = 0,
     this.deliveryProviders = const [],
+    this.barcode = '',
+    this.shopCode = '',
   });
 
   final int id;
@@ -258,6 +260,18 @@ class ProductPosition {
   /// же самое, что «везём чем угодно»: покупателю доставка службой тогда не
   /// предлагается.
   final List<String> deliveryProviders;
+
+  /*
+   * ЗАДАЧА 38 (23.12.2026): коды товара.
+   *
+   * `barcode` это код с упаковки, для сканера. `shopCode` это внутренний
+   * номер товара в учётной системе магазина, он же напечатан на ценнике.
+   * Пустая строка значит, что код не указан, и это нормально.
+   *
+   * Покупателю они не приходят вовсе: сервер отдаёт их только владельцу.
+   */
+  final String barcode;
+  final String shopCode;
 
   bool get isVariant => parentId != null;
   bool get hasVariants => variants.isNotEmpty || variantsCount > 0;
@@ -324,6 +338,11 @@ class ProductPosition {
                 .where((item) => item.isNotEmpty)
                 .toList()
           : const [],
+
+      // Коды товара (задача 38, 23.12.2026). Сервер отдаёт их только
+      // владельцу, покупателю приходит пусто.
+      barcode: '${data['barcode'] ?? ''}'.trim(),
+      shopCode: '${data['shop_code'] ?? ''}'.trim(),
     );
   }
 }
