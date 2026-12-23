@@ -180,20 +180,10 @@ class _CrmFeedScreenState extends State<CrmFeedScreen> {
           // сервер отдаёт список от новых к старым.
           final lastFeedId = _lastFeedId();
 
-          Navigator.pushReplacement(
-            context,
-            MaterialPageRoute(
-              builder: (_) => lastFeedId != null && _tovarnaya(lastFeedId)
-                  ? CrmFeedProductsScreen(
-                      feedId: lastFeedId,
-                      catalogName: widget.catalogName,
-                    )
-                  : CrmFeedPreviewScreen(
-                      feedId: lastFeedId,
-                      catalogId: lastFeedId == null ? widget.catalogId : null,
-                      catalogName: widget.catalogName,
-                    ),
-            ),
+          await _otkrytZagruzku(
+            lastFeedId,
+            catalogName: widget.catalogName,
+            zamenit: true,
           );
         }
       }
@@ -250,6 +240,88 @@ class _CrmFeedScreenState extends State<CrmFeedScreen> {
     }
 
     return false;
+  }
+
+  /// Знает ли экран вид этой загрузки.
+  ///
+  /// Список на экране мог устареть: человек только что загрузил файл, а
+  /// список ещё не перечитан. Тогда спрашиваем сервер, см. ниже.
+  bool _vidIzvesten(int feedId) {
+    for (final feed in _feeds) {
+      if (feed is! Map) continue;
+
+      if ('${feed['id']}' == '$feedId') return true;
+    }
+
+    return false;
+  }
+
+  /// Спросить вид загрузки у сервера.
+  ///
+  /// Так было: вид брали только из списка на экране, и сразу после загрузки
+  /// файла список ещё не содержал новую запись. Приложение не знало вид и
+  /// по умолчанию открывало экран объявлений, где товарная загрузка
+  /// показывала ноль. Поймали 23.12.2026.
+  Future<bool> _sprositVid(int feedId) async {
+    try {
+      final otvet = await ApiService.get('/me/crm-feeds');
+      final data = otvet['data'];
+
+      if (data is! List) return false;
+
+      for (final zapis in data) {
+        if (zapis is! Map) continue;
+
+        if ('${zapis['id']}' != '$feedId') continue;
+
+        return '${zapis['kind'] ?? ''}' == 'products';
+      }
+    } catch (e) {
+      log.d('Не удалось узнать вид загрузки $feedId: $e');
+    }
+
+    return false;
+  }
+
+  /// Открыть загрузку: товары или объявления, смотря что она везёт.
+  ///
+  /// Экран для человека один и тот же, открывается он отсюда же. Разное
+  /// только содержимое: у объявлений своя модерация и обработка ИИ, у
+  /// товаров ни того, ни другого не бывает.
+  Future<void> _otkrytZagruzku(
+    int? feedId, {
+    String? catalogName,
+    bool zamenit = false,
+  }) async {
+    final tovarnaya = feedId == null
+        ? false
+        : (_vidIzvesten(feedId) ? _tovarnaya(feedId) : await _sprositVid(feedId));
+
+    if (!mounted) return;
+
+    final marshrut = MaterialPageRoute(
+      builder: (_) => tovarnaya && feedId != null
+          ? CrmFeedProductsScreen(feedId: feedId, catalogName: catalogName)
+          : CrmFeedPreviewScreen(
+              feedId: feedId,
+              catalogId: feedId == null ? widget.catalogId : null,
+              catalogName: catalogName,
+            ),
+    );
+
+    if (zamenit) {
+      Navigator.pushReplacement(context, marshrut);
+
+      return;
+    }
+
+    await Navigator.push(context, marshrut);
+
+    if (!mounted) return;
+
+    // Вернулись: состав мог измениться, спрашиваем заново.
+    _loadFeeds();
+    _checkPendingModeration();
   }
 
   /// Загрузить список подключённых фидов.
@@ -884,34 +956,10 @@ class _CrmFeedScreenState extends State<CrmFeedScreen> {
     // без возврата назад и повторного выбора раздела. Теперь фид и его
     // объявления связаны напрямую.
     return GestureDetector(
-      onTap: () async {
-        await Navigator.push(
-          context,
-          MaterialPageRoute(
-            builder: (_) {
-              final nomer = id is int ? id : int.tryParse('$id');
-
-              // Товарная загрузка открывает товары, обычная объявления.
-              // Экран один и тот же по смыслу, содержимое разное.
-              return nomer != null && _tovarnaya(nomer)
-                  ? CrmFeedProductsScreen(
-                      feedId: nomer,
-                      catalogName: catalogName?.toString(),
-                    )
-                  : CrmFeedPreviewScreen(
-                      feedId: nomer,
-                      catalogName: catalogName?.toString(),
-                    );
-            },
-          ),
-        );
-
-        if (!mounted) return;
-
-        // Вернулись из объявлений: состав мог измениться, спрашиваем заново.
-        _loadFeeds();
-        _checkPendingModeration();
-      },
+      onTap: () => _otkrytZagruzku(
+        id is int ? id : int.tryParse('$id'),
+        catalogName: catalogName?.toString(),
+      ),
       child: Container(
       margin: const EdgeInsets.symmetric(horizontal: 25, vertical: 6),
       padding: const EdgeInsets.all(16),
