@@ -453,69 +453,311 @@ class _CrmFeedProductsScreenState extends State<CrmFeedProductsScreen> {
   Widget _kartochka(Map<String, dynamic> tovar) {
     final nomer = _nomer(tovar);
     final status = _status(tovar);
+    final vybran = nomer != null && _vybrany.contains(nomer);
     final nazvanie = '${tovar['name'] ?? ''}'.trim();
+    final opisanie = '${tovar['description'] ?? ''}'.trim();
     final shtrih = '${tovar['barcode'] ?? ''}'.trim();
     final vMagazine = '${tovar['shop_code'] ?? ''}'.trim();
 
     return Container(
-      margin: const EdgeInsets.only(bottom: 8),
-      padding: const EdgeInsets.all(12),
+      margin: const EdgeInsets.only(bottom: 10),
+      padding: const EdgeInsets.all(14),
       decoration: BoxDecoration(
         color: cardColor,
-        borderRadius: BorderRadius.circular(10),
+        borderRadius: BorderRadius.circular(12),
+        border: vybran ? Border.all(color: accentColor, width: 1.5) : null,
       ),
-      child: Row(
+      child: Column(
         crossAxisAlignment: CrossAxisAlignment.start,
         children: [
-          if (nomer != null)
-            Padding(
-              padding: const EdgeInsets.only(top: 2, right: 10),
-              child: CustomCheckbox(
-                value: _vybrany.contains(nomer),
-                onChanged: (znachenie) {
-                  setState(() {
-                    if (znachenie) {
-                      _vybrany.add(nomer);
-                    } else {
-                      _vybrany.remove(nomer);
+          Row(
+            crossAxisAlignment: CrossAxisAlignment.start,
+            children: [
+              if (nomer != null)
+                CustomCheckbox(
+                  value: vybran,
+                  onChanged: (znachenie) {
+                    setState(() {
+                      if (znachenie) {
+                        _vybrany.add(nomer);
+                      } else {
+                        _vybrany.remove(nomer);
+                      }
+
                       _vybranyVse = false;
-                    }
-                  });
-                },
+                    });
+                  },
+                ),
+              const SizedBox(width: 12),
+              _kartinka(tovar),
+              const SizedBox(width: 12),
+              Expanded(
+                child: Column(
+                  crossAxisAlignment: CrossAxisAlignment.start,
+                  children: [
+                    Text(
+                      nazvanie.isEmpty ? 'Без названия' : nazvanie,
+                      maxLines: 2,
+                      overflow: TextOverflow.ellipsis,
+                      style: const TextStyle(
+                        color: Colors.white,
+                        fontSize: 14,
+                        fontWeight: FontWeight.w600,
+                      ),
+                    ),
+                    const SizedBox(height: 6),
+                    Row(
+                      children: [
+                        Flexible(
+                          child: Text(
+                            _cena(tovar),
+                            maxLines: 1,
+                            overflow: TextOverflow.ellipsis,
+                            style: const TextStyle(
+                              color: Colors.white,
+                              fontSize: 16,
+                              fontWeight: FontWeight.w700,
+                            ),
+                          ),
+                        ),
+                        const SizedBox(width: 8),
+                        Text(
+                          _ostatok(tovar),
+                          style: const TextStyle(
+                            color: Colors.white54,
+                            fontSize: 12,
+                          ),
+                        ),
+                      ],
+                    ),
+                    if (opisanie.isNotEmpty) ...[
+                      const SizedBox(height: 4),
+                      Text(
+                        opisanie,
+                        maxLines: 2,
+                        overflow: TextOverflow.ellipsis,
+                        style: const TextStyle(
+                          color: Colors.white54,
+                          fontSize: 12,
+                        ),
+                      ),
+                    ],
+                    if (shtrih.isNotEmpty || vMagazine.isNotEmpty) ...[
+                      const SizedBox(height: 4),
+                      Text(
+                        [
+                          if (shtrih.isNotEmpty) 'Штрих-код: $shtrih',
+                          if (vMagazine.isNotEmpty) 'В магазине: $vMagazine',
+                        ].join('   '),
+                        style: const TextStyle(
+                          color: Colors.white38,
+                          fontSize: 12,
+                        ),
+                      ),
+                    ],
+                    const SizedBox(height: 6),
+                    _znachokStatusa(status),
+                  ],
+                ),
               ),
-            ),
-          Expanded(
-            child: Column(
-              crossAxisAlignment: CrossAxisAlignment.start,
-              children: [
-                Text(
-                  nazvanie.isEmpty ? 'Без названия' : nazvanie,
-                  style: const TextStyle(color: Colors.white, fontSize: 15),
+            ],
+          ),
+
+          // Кнопки показаны всегда, как на карточке объявления. Левая
+          // меняется по состоянию: опубликованному товару публиковаться
+          // незачем, ему нужно обратное действие.
+          const Divider(color: Colors.white24, height: 24),
+          Row(
+            children: [
+              Expanded(
+                child: _knopka(
+                  tekst: status == statusVProdazhe
+                      ? 'Снять с продажи'
+                      : 'Опубликовать',
+                  cvet: status == statusVProdazhe ? Colors.white54 : greenColor,
+                  deystvie: nomer == null || _zanyato
+                      ? null
+                      : () => _odinStatus(
+                            nomer,
+                            status == statusVProdazhe
+                                ? statusSnyat
+                                : statusVProdazhe,
+                          ),
                 ),
-                const SizedBox(height: 4),
-                Text(
-                  '${_cena(tovar)} · ${_ostatok(tovar)}',
-                  style: const TextStyle(color: Colors.white70, fontSize: 13),
+              ),
+              const SizedBox(width: 10),
+              Expanded(
+                child: _knopka(
+                  tekst: 'Удалить',
+                  cvet: redColor,
+                  deystvie: nomer == null || _zanyato
+                      ? null
+                      : () => _udalitOdin(nomer),
                 ),
-                if (shtrih.isNotEmpty || vMagazine.isNotEmpty) ...[
-                  const SizedBox(height: 4),
-                  Text(
-                    [
-                      if (shtrih.isNotEmpty) 'Штрих-код: $shtrih',
-                      if (vMagazine.isNotEmpty) 'В магазине: $vMagazine',
-                    ].join('   '),
-                    style:
-                        const TextStyle(color: Colors.white38, fontSize: 12),
-                  ),
-                ],
-                const SizedBox(height: 6),
-                _znachokStatusa(status),
-              ],
-            ),
+              ),
+            ],
           ),
         ],
       ),
     );
+  }
+
+  Widget _knopka({
+    required String tekst,
+    required Color cvet,
+    required VoidCallback? deystvie,
+  }) {
+    return GestureDetector(
+      onTap: deystvie,
+      child: Container(
+        padding: const EdgeInsets.symmetric(vertical: 12),
+        alignment: Alignment.center,
+        decoration: BoxDecoration(
+          border: Border.all(color: cvet, width: 1.5),
+          borderRadius: BorderRadius.circular(8),
+        ),
+        child: Text(
+          tekst,
+          style: TextStyle(
+            color: cvet,
+            fontSize: 14,
+            fontWeight: FontWeight.w600,
+          ),
+        ),
+      ),
+    );
+  }
+
+  /// Действие на одной карточке: тем же запросом, что и массовое.
+  Future<void> _odinStatus(int nomer, int status) async {
+    setState(() => _zanyato = true);
+
+    try {
+      await ProductsCabinetApi.massovyyStatus([nomer], status);
+
+      if (!mounted) return;
+
+      _skazat(status == statusVProdazhe
+          ? 'Товар опубликован'
+          : 'Товар снят с продажи');
+
+      await _obnovit(tiho: true);
+    } catch (e) {
+      _skazat('$e'.replaceFirst('Exception: ', ''));
+    } finally {
+      if (mounted) setState(() => _zanyato = false);
+    }
+  }
+
+  Future<void> _udalitOdin(int nomer) async {
+    final udalyat = await showDialog<bool>(
+      context: context,
+      builder: (okno) => AlertDialog(
+        backgroundColor: cardColor,
+        title: const Text('Удалить товар?',
+            style: TextStyle(color: Colors.white, fontSize: 18)),
+        content: const Text(
+          'Если товар уже есть в заказах покупателей, он останется:'
+          ' его карточка нужна в истории заказов.',
+          style: TextStyle(color: Colors.white70, fontSize: 15),
+        ),
+        actions: [
+          TextButton(
+            onPressed: () => Navigator.of(okno).pop(false),
+            child: const Text('Отмена',
+                style: TextStyle(color: Colors.white54)),
+          ),
+          TextButton(
+            onPressed: () => Navigator.of(okno).pop(true),
+            child: const Text('Удалить', style: TextStyle(color: redColor)),
+          ),
+        ],
+      ),
+    );
+
+    if (udalyat != true || !mounted) return;
+
+    setState(() => _zanyato = true);
+
+    try {
+      final itog = await ProductsCabinetApi.massovoeUdalenie([nomer]);
+
+      if (!mounted) return;
+
+      _skazat(('${itog['deleted'] ?? 0}' == '0')
+          ? 'Товар оставлен: он есть в заказах покупателей'
+          : 'Товар удалён');
+
+      await _obnovit(tiho: true);
+    } catch (e) {
+      _skazat('$e'.replaceFirst('Exception: ', ''));
+    } finally {
+      if (mounted) setState(() => _zanyato = false);
+    }
+  }
+
+
+  /// Картинка товара или заглушка на её месте.
+  ///
+  /// Заглушка нужна не для красоты: без неё карточки разной высоты и
+  /// разного вида, и глазу не за что зацепиться при беглом просмотре сотни
+  /// позиций. А товары из прайса часто приезжают вовсе без фотографий,
+  /// потому что чужие хранилища их нам не отдают.
+  Widget _kartinka(Map<String, dynamic> tovar) {
+    final ssylka = _ssylkaNaFoto(tovar);
+
+    return ClipRRect(
+      borderRadius: BorderRadius.circular(8),
+      child: SizedBox(
+        width: 56,
+        height: 56,
+        child: ssylka == null
+            ? _zaglushkaFoto()
+            : Image.network(
+                ssylka,
+                fit: BoxFit.cover,
+                errorBuilder: (_, __, ___) => _zaglushkaFoto(),
+                loadingBuilder: (_, ditya, progress) =>
+                    progress == null ? ditya : _zaglushkaFoto(),
+              ),
+      ),
+    );
+  }
+
+  Widget _zaglushkaFoto() {
+    return Container(
+      color: Colors.white10,
+      alignment: Alignment.center,
+      child: const Icon(
+        Icons.image_outlined,
+        color: Colors.white24,
+        size: 24,
+      ),
+    );
+  }
+
+  /// Первая годная ссылка на фотографию.
+  ///
+  /// Сервер отдаёт и одиночное поле, и список. У товаров из прайса там
+  /// попадаются пустые строки и чужие адреса, которые не открываются,
+  /// поэтому берём первое, что похоже на ссылку, а осечку ловит сама
+  /// картинка.
+  String? _ssylkaNaFoto(Map<String, dynamic> tovar) {
+    final odna = '${tovar['image'] ?? ''}'.trim();
+
+    if (odna.startsWith('http')) return odna;
+
+    final spisok = tovar['images'];
+
+    if (spisok is List) {
+      for (final ssylka in spisok) {
+        final tekst = '$ssylka'.trim();
+
+        if (tekst.startsWith('http')) return tekst;
+      }
+    }
+
+    return null;
   }
 
   String _cena(Map<String, dynamic> tovar) {
