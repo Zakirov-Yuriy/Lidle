@@ -1102,6 +1102,24 @@ class _SellerProfileScreenState extends State<SellerProfileScreen> {
           'sellerAvatar': widget.sellerAvatarUrl,
           'description': null,
           'isFavorited': item['is_wishlisted'] ?? false,
+          /*
+           * ПОКАЗАТЕЛИ ПОД КАРТОЧКОЙ (23.12.2026).
+           *
+           * На витрине продавца значки стояли пустыми: просмотры, переходы,
+           * отзывы, избранное и «поделились» были без чисел. Сервер их
+           * отдаёт, терялись они здесь: этот список собирается руками, поле
+           * за полем, и пяти показателей в нём просто не было.
+           *
+           * Это уже третье место, где они терялись при ручной пересборке
+           * карточки, см. mob_pokazateli-kartochki.md. Имена ключей берём с
+           * сервера как есть, включая разнобой: просмотры он отдаёт как
+           * views_count, а переходы как click_count.
+           */
+          'views_count': item['views_count'] ?? 0,
+          'click_count': item['click_count'] ?? 0,
+          'share_count': item['share_count'] ?? 0,
+          'comments_count': item['comments_count'] ?? 0,
+          'favorites_count': item['favorites_count'] ?? 0,
         };
       })
       .toList();
