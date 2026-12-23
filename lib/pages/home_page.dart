@@ -1292,11 +1292,25 @@ class _HomePageState extends State<HomePage>
   }
 
   Widget _buildLatestSection(ListingsState state, AuthState authState) {
+    /*
+     * ЗДЕСЬ БОЛЬШЕ НЕ ПЕРЕЗАГРУЖАЕМ ЛЕНТУ (23.12.2026).
+     *
+     * Было так: пока открыта карточка объявления, блок переходит в
+     * «объявление загружено», и главная под ней просила у сервера ОБЫЧНУЮ
+     * ленту. При возврате это затирало поисковую выдачу: в строке поиска
+     * оставалось слово, а под ней стояла лента, будто ничего не искали.
+     *
+     * Особенно заметно было на системной кнопке «назад» внизу экрана: она
+     * показывает главную ещё до того, как возврат доведён до конца, запрос
+     * успевает уйти и приходит уже поверх восстановленной выдачи. Поймала
+     * Анна на слове «талаковка».
+     *
+     * Теперь состояние карточки обрабатывается там же, где и остальные
+     * чужие состояния: главная показывает то, что показывала до ухода,
+     * и ничего не просит у сервера. Эта ветка оставлена на случай, если
+     * сюда всё же придут с таким состоянием, и просто рисует ожидание.
+     */
     if (state is AdvertLoaded) {
-      // Если состояние AdvertLoaded (после возврата с деталей), перезагружаем объявления
-      WidgetsBinding.instance.addPostFrameCallback((_) {
-        context.read<ListingsBloc>().add(LoadListingsEvent());
-      });
       // Показываем индикатор загрузки
       return Padding(
         padding: const EdgeInsets.only(bottom: 110.0),
@@ -1571,8 +1585,7 @@ class _HomePageState extends State<HomePage>
      * текста. Их по-прежнему собирает `_buildLatestSection`: там нечего
      * растягивать на куски, и переписывать её ради шести плиток незачем.
      */
-    if (state is AdvertLoaded ||
-        state is ListingsInitial ||
+    if (state is ListingsInitial ||
         state is ListingsLoading ||
         state is ListingsError) {
       return [
@@ -1593,25 +1606,46 @@ class _HomePageState extends State<HomePage>
      * всё равно под карточкой не видна, зато список не разбирается и не
      * собирается заново.
      */
+    /*
+     * ПОД КАРТОЧКОЙ ЛЕЖИТ ТО ЖЕ, ЧТО ЧЕЛОВЕК ОСТАВИЛ (23.12.2026).
+     *
+     * Если он искал, то выдача по его слову, а не обычная лента. Иначе
+     * возврат системной кнопкой «назад» показывал ленту при заполненной
+     * строке поиска: главная успевала нарисоваться раньше, чем возврат
+     * восстанавливал выдачу.
+     *
+     * Берём сохранённую выдачу у самого блока: она там лежит целиком, со
+     * всеми догруженными страницами, и просить сервер заново не нужно.
+     */
+    final bloc = context.read<ListingsBloc>();
+    final iskomoe = _searchQuery.trim();
+
+    final ListingsSearchResults? sohranennyyPoisk =
+        (iskomoe.isNotEmpty && bloc.lastSearchState?.query.trim() == iskomoe)
+            ? bloc.lastSearchState
+            : null;
+
+    // Поисковое состояние отдельной переменной: внутри замыканий ниже на
+    // сужение типа по `state is ...` полагаться не стоит.
+    final ListingsSearchResults? searchState = state is ListingsSearchResults
+        ? state
+        : sohranennyyPoisk;
+
     final listings = (state is ListingsLoaded)
         ? state.listings
         : (state is ListingsSearchResults)
             ? state.searchResults
             : (state is ListingsFiltered)
                 ? state.filteredListings
-                : (_lentaPriUhode?.listings ?? <Listing>[]);
-
-    // Поисковое состояние отдельной переменной: внутри замыканий ниже на
-    // сужение типа по `state is ...` полагаться не стоит.
-    final ListingsSearchResults? searchState =
-        state is ListingsSearchResults ? state : null;
+                : (searchState?.searchResults ??
+                    _lentaPriUhode?.listings ??
+                    <Listing>[]);
 
     // Компании и магазины, найденные по той же строке (задача 28,
     // 24.09.2026): человек ищет «ZAC» и должен увидеть саму компанию.
-    final companies =
-        state is ListingsSearchResults && _searchQuery.trim().isNotEmpty
-            ? state.companies
-            : const <CompanySearchItem>[];
+    final companies = (searchState != null && iskomoe.isNotEmpty)
+        ? searchState.companies
+        : const <CompanySearchItem>[];
 
     final vysotaPlitki = _vysotaPlitki(context);
 
