@@ -42,6 +42,21 @@ class _EkranSkaneraState extends State<EkranSkanera> {
   /// Код отдаём ОДИН раз, см. пояснение в шапке файла.
   bool _otdali = false;
 
+  /// Поле ручного ввода.
+  ///
+  /// Живёт вместе с экраном, а не с окном ввода. Так было: контроллер
+  /// создавался на время окна и убирался сразу после того, как человек
+  /// нажал «Найти». Но окно в этот момент ещё доигрывает закрытие и
+  /// успевает нарисовать поле снова, уже с убранным контроллером, отчего
+  /// на мгновение вспыхивал красный экран ошибки.
+  final TextEditingController _ruchnoyKod = TextEditingController();
+
+  @override
+  void dispose() {
+    _ruchnoyKod.dispose();
+    super.dispose();
+  }
+
   /// Отдать код наверх, откуда бы он ни взялся.
   void _otdat(String kod) {
     if (_otdali) return;
@@ -61,7 +76,7 @@ class _EkranSkaneraState extends State<EkranSkanera> {
   /// одно слитное число, и пробел в нём означает опечатку или случайную
   /// вставку из буфера.
   Future<void> _vvestiRukami() async {
-    final pole = TextEditingController();
+    _ruchnoyKod.clear();
 
     final kod = await showDialog<String>(
       context: context,
@@ -72,7 +87,7 @@ class _EkranSkaneraState extends State<EkranSkanera> {
           style: TextStyle(color: Colors.white, fontSize: 17),
         ),
         content: TextField(
-          controller: pole,
+          controller: _ruchnoyKod,
           autofocus: true,
           keyboardType: TextInputType.number,
           inputFormatters: [FilteringTextInputFormatter.deny(RegExp(r'\s'))],
@@ -91,15 +106,14 @@ class _EkranSkaneraState extends State<EkranSkanera> {
                 style: TextStyle(color: Colors.white70)),
           ),
           TextButton(
-            onPressed: () => Navigator.of(dialogContext).pop(pole.text),
+            onPressed: () =>
+                Navigator.of(dialogContext).pop(_ruchnoyKod.text),
             child: const Text('Найти',
                 style: TextStyle(color: Color(0xFF00B7FF))),
           ),
         ],
       ),
     );
-
-    pole.dispose();
 
     if (!mounted || kod == null) return;
 
