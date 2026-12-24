@@ -1664,7 +1664,7 @@ class _ProductDetailsScreenState extends State<ProductDetailsScreen> {
     // Монета показывается ПОСЛЕ окна отправки: иначе человек увидит её
     // за чужим окном и не поймёт, что произошло.
     if (itog != null && itog.nachisleno > 0) {
-      await pokazatMonetuVKoshelek(context, skolko: itog.nachisleno);
+      pokazatMonetuVKoshelek(context, skolko: itog.nachisleno);
     }
   }
 

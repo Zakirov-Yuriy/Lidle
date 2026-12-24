@@ -3,58 +3,68 @@
 // ============================================================
 //
 // ЗАДАЧА 132 (24.12.2026). Человек поделился карточкой, ему начислили
-// монету. Показываем это: монета взлетает, уменьшается и уходит в кошелёк,
-// рядом всплывает «плюс один». Через секунду экран сам закрывается, и
-// человек остаётся там, где был.
+// монету. Показываем это: монета падает сверху, подпрыгивает, как настоящая,
+// и уходит в кошелёк. Выбор заказчика из трёх вариантов.
 //
-// ПОВЕРХ ЗАТЕМНЁННОГО ЭКРАНА, а не на своей подложке. Своя подложка
-// читается как переход в другое место, а человек никуда не уходил: он
-// только что отправил ссылку и ждёт возврата к карточке.
+// УЛЕТАЕТ ВПРАВО ВНИЗ, к значку профиля в нижнем меню: кошелёк человека
+// живёт там, в карточке «ФИНАНСЫ». Полёт вверх выглядел бы красиво, но увёл
+// бы монету в пустоту.
 //
-// ПРОПУСКАЕТСЯ НАЖАТИЕМ. Анимация приятна один раз, а человек делится
-// десятками карточек. Заставлять его ждать секунду каждый раз неуважительно.
+// ПОКАЗЫВАЕМ НАЛОЖЕНИЕМ, А НЕ ЭКРАНОМ. Так было: монета открывалась
+// отдельным экраном поверх всего. Пока человек был в почте, этот экран
+// успевал открыться и перехватывал возврат: приложение возвращалось на
+// него, а он к тому времени уже отыграл и оставался пустым. Человек видел
+// черноту вместо карточки, с которой делился. Поймали 24.12.2026.
+//
+// Наложение живёт поверх текущего экрана и навигацию не трогает вовсе,
+// поэтому возврат из почты всегда приводит на карточку.
+//
+// ПРОПУСКАЕТСЯ НАЖАТИЕМ: анимация приятна один раз, а делятся люди
+// десятками карточек.
 
 import 'package:flutter/material.dart';
 
 import 'moneta_lidle.dart';
 
-/// Показать полёт монеты. Ждать окончания не нужно: экран закроется сам.
-Future<void> pokazatMonetuVKoshelek(
-  BuildContext context, {
-  int skolko = 1,
-}) {
-  return Navigator.of(context, rootNavigator: true).push(
-    PageRouteBuilder(
-      opaque: false,
-      barrierColor: Colors.black54,
-      barrierDismissible: true,
-      transitionDuration: const Duration(milliseconds: 160),
-      pageBuilder: (_, __, ___) => _OknoMonety(skolko: skolko),
+/// Показать полёт монеты. Ждать окончания не нужно: наложение снимет себя
+/// само.
+void pokazatMonetuVKoshelek(BuildContext context, {int skolko = 1}) {
+  final sloy = Overlay.maybeOf(context, rootOverlay: true);
+
+  // Экран мог уже закрыться, пока человек был в чужом приложении. Тогда
+  // показывать некуда, и это не повод ругаться.
+  if (sloy == null) return;
+
+  late final OverlayEntry zapis;
+
+  zapis = OverlayEntry(
+    builder: (_) => _PoletMonety(
+      skolko: skolko,
+      kogdaKonchitsya: () {
+        if (zapis.mounted) zapis.remove();
+      },
     ),
   );
+
+  sloy.insert(zapis);
 }
 
-class _OknoMonety extends StatefulWidget {
+class _PoletMonety extends StatefulWidget {
   final int skolko;
+  final VoidCallback kogdaKonchitsya;
 
-  const _OknoMonety({required this.skolko});
+  const _PoletMonety({required this.skolko, required this.kogdaKonchitsya});
 
   @override
-  State<_OknoMonety> createState() => _OknoMonetyState();
+  State<_PoletMonety> createState() => _PoletMonetyState();
 }
 
-class _OknoMonetyState extends State<_OknoMonety>
+class _PoletMonetyState extends State<_PoletMonety>
     with SingleTickerProviderStateMixin {
   late final AnimationController _hod;
 
-  /// Подъём монеты и уход в кошелёк.
-  late final Animation<double> _polet;
-
-  /// Уменьшение к концу пути: монета «улетает» в кошелёк.
-  late final Animation<double> _razmer;
-
-  /// Исчезновение в самом конце.
-  late final Animation<double> _vidimost;
+  /// Уже сняли наложение: второй раз снимать нельзя.
+  bool _snyali = false;
 
   @override
   void initState() {
@@ -62,26 +72,8 @@ class _OknoMonetyState extends State<_OknoMonety>
 
     _hod = AnimationController(
       vsync: this,
-      duration: const Duration(milliseconds: 1150),
-    );
-
-    _polet = CurvedAnimation(
-      parent: _hod,
-      curve: const Interval(0.15, 1, curve: Curves.easeInBack),
-    );
-
-    _razmer = Tween<double>(begin: 1, end: 0.35).animate(
-      CurvedAnimation(
-        parent: _hod,
-        curve: const Interval(0.35, 1, curve: Curves.easeIn),
-      ),
-    );
-
-    _vidimost = Tween<double>(begin: 1, end: 0).animate(
-      CurvedAnimation(parent: _hod, curve: const Interval(0.82, 1)),
-    );
-
-    _hod.forward().whenComplete(_zakryt);
+      duration: const Duration(milliseconds: 1500),
+    )..forward().whenComplete(_snyat);
   }
 
   @override
@@ -90,69 +82,138 @@ class _OknoMonetyState extends State<_OknoMonety>
     super.dispose();
   }
 
-  void _zakryt() {
-    if (!mounted) return;
+  void _snyat() {
+    if (_snyali) return;
 
-    Navigator.of(context).maybePop();
+    _snyali = true;
+
+    widget.kogdaKonchitsya();
+  }
+
+  /// Падение сверху, подскок и уход в кошелёк.
+  ///
+  /// Высота считается в долях экрана, чтобы на маленьком телефоне монета не
+  /// улетала за край, а на большом не еле двигалась.
+  Offset _gde(Size ekran) {
+    final t = _hod.value;
+
+    // Падение: сверху за край экрана до середины.
+    if (t < 0.28) {
+      final dolya = Curves.easeIn.transform(t / 0.28);
+
+      return Offset(0, -ekran.height * 0.75 * (1 - dolya));
+    }
+
+    // Подскок: вверх и обратно, как настоящая монета о стол.
+    if (t < 0.45) {
+      final dolya = (t - 0.28) / 0.17;
+      final podskok = -36 * (4 * dolya * (1 - dolya));
+
+      return Offset(0, podskok);
+    }
+
+    // Короткая остановка: человек успевает разглядеть монету и число.
+    if (t < 0.62) return Offset.zero;
+
+    // Уход в кошелёк: вправо вниз, к значку профиля в нижнем меню.
+    final dolya = Curves.easeInCubic.transform((t - 0.62) / 0.38);
+
+    return Offset(
+      ekran.width * 0.38 * dolya,
+      ekran.height * 0.42 * dolya,
+    );
+  }
+
+  double _razmer() {
+    final t = _hod.value;
+
+    if (t < 0.62) return 1;
+
+    // К концу пути монета уменьшается: так читается, что она улетает вдаль,
+    // а не просто сползает вбок.
+    return 1 - 0.78 * Curves.easeInCubic.transform((t - 0.62) / 0.38);
+  }
+
+  double _vidimost() {
+    final t = _hod.value;
+
+    if (t < 0.08) return t / 0.08;
+
+    if (t < 0.88) return 1;
+
+    return (1 - (t - 0.88) / 0.12).clamp(0, 1).toDouble();
+  }
+
+  /// Затемнение: появляется с монетой и уходит вместе с ней.
+  double _zatemnenie() {
+    final t = _hod.value;
+
+    if (t < 0.12) return (t / 0.12) * 0.55;
+
+    if (t < 0.72) return 0.55;
+
+    return (0.55 * (1 - (t - 0.72) / 0.28)).clamp(0, 0.55).toDouble();
   }
 
   @override
   Widget build(BuildContext context) {
-    final vysota = MediaQuery.sizeOf(context).height;
+    final ekran = MediaQuery.sizeOf(context);
 
-    return GestureDetector(
-      // Нажатие в любом месте пропускает показ.
-      onTap: _zakryt,
-      behavior: HitTestBehavior.opaque,
-      child: Material(
-        color: Colors.transparent,
-        child: Stack(
-          alignment: Alignment.center,
-          children: [
-            AnimatedBuilder(
-              animation: _hod,
-              builder: (_, __) {
-                // Путь: от середины экрана вверх, к кошельку. Кошелёк живёт
-                // в профиле, то есть вверху справа по ощущению человека,
-                // поэтому монета уходит туда же.
-                final podem = -vysota * 0.28 * _polet.value;
-                final vbok = 70 * _polet.value;
+    return Positioned.fill(
+      child: GestureDetector(
+        onTap: _snyat,
+        behavior: HitTestBehavior.opaque,
+        child: AnimatedBuilder(
+          animation: _hod,
+          builder: (_, __) {
+            final smeshchenie = _gde(ekran);
 
-                return Transform.translate(
-                  offset: Offset(vbok, podem),
-                  child: Transform.scale(
-                    scale: _razmer.value,
-                    child: Opacity(
-                      opacity: _vidimost.value.clamp(0, 1),
-                      child: Column(
-                        mainAxisSize: MainAxisSize.min,
-                        children: [
-                          const MonetaLidle(razmer: 96),
-                          const SizedBox(height: 14),
-                          Text(
-                            '+${widget.skolko}',
-                            style: const TextStyle(
-                              color: Color(0xFFF6C64B),
-                              fontSize: 30,
-                              fontWeight: FontWeight.w800,
-                            ),
-                          ),
-                          const SizedBox(height: 6),
-                          const Text(
-                            'Монета за то, что поделились',
-                            style: TextStyle(
-                              color: Colors.white70,
-                              fontSize: 14,
-                            ),
-                          ),
-                        ],
+            return Material(
+              color: Colors.black.withValues(alpha: _zatemnenie()),
+              child: Stack(
+                alignment: Alignment.center,
+                children: [
+                  Transform.translate(
+                    offset: smeshchenie,
+                    child: Transform.scale(
+                      scale: _razmer(),
+                      child: Opacity(
+                        opacity: _vidimost(),
+                        child: Column(
+                          mainAxisSize: MainAxisSize.min,
+                          children: [
+                            const MonetaLidle(razmer: 110),
+
+                            // Подпись держится только на месте, пока монета
+                            // стоит: в полёте она бы размазалась.
+                            if (_hod.value > 0.28 && _hod.value < 0.72) ...[
+                              const SizedBox(height: 16),
+                              Text(
+                                '+${widget.skolko}',
+                                style: const TextStyle(
+                                  color: Color(0xFFF6C64B),
+                                  fontSize: 32,
+                                  fontWeight: FontWeight.w800,
+                                ),
+                              ),
+                              const SizedBox(height: 4),
+                              const Text(
+                                'Монета за то, что поделились',
+                                style: TextStyle(
+                                  color: Colors.white70,
+                                  fontSize: 14,
+                                ),
+                              ),
+                            ],
+                          ],
+                        ),
                       ),
                     ),
                   ),
-                );
-              },
-            ),
-          ],
+                ],
+              ),
+            );
+          },
         ),
       ),
     );

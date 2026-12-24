@@ -2100,7 +2100,7 @@ class _MiniPropertyDetailsScreenState extends State<MiniPropertyDetailsScreen> {
     // Монету показываем ПОСЛЕ окна отправки: иначе она окажется за чужим
     // окном, и человек её не увидит.
     if (itog != null && itog.nachisleno > 0) {
-      await pokazatMonetuVKoshelek(context, skolko: itog.nachisleno);
+      pokazatMonetuVKoshelek(context, skolko: itog.nachisleno);
     }
   }
 
