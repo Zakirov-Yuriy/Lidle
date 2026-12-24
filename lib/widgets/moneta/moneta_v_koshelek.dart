@@ -23,6 +23,7 @@
 // десятками карточек.
 
 import 'package:flutter/material.dart';
+import 'package:lidle/services/zvuk_monety.dart';
 
 import 'moneta_lidle.dart';
 
@@ -69,6 +70,10 @@ class _PoletMonetyState extends State<_PoletMonety>
   @override
   void initState() {
     super.initState();
+
+    // Звук начинаем сразу: он короткий, и к моменту, когда монета
+    // стукнется о середину экрана, как раз отыграют первые ноты.
+    ZvukMonety.igrat();
 
     _hod = AnimationController(
       vsync: this,
