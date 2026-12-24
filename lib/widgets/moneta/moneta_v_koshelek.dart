@@ -72,7 +72,10 @@ class _PoletMonetyState extends State<_PoletMonety>
 
     _hod = AnimationController(
       vsync: this,
-      duration: const Duration(milliseconds: 1500),
+      // Две с половиной секунды, а не полторы (правка 24.12.2026).
+      // Полутора секунд не хватало: монета пролетала, и человек не успевал
+      // её разглядеть. Дольше всего она теперь просто стоит на месте.
+      duration: const Duration(milliseconds: 2500),
     )..forward().whenComplete(_snyat);
   }
 
@@ -98,25 +101,26 @@ class _PoletMonetyState extends State<_PoletMonety>
     final t = _hod.value;
 
     // Падение: сверху за край экрана до середины.
-    if (t < 0.28) {
-      final dolya = Curves.easeIn.transform(t / 0.28);
+    if (t < 0.22) {
+      final dolya = Curves.easeIn.transform(t / 0.22);
 
       return Offset(0, -ekran.height * 0.75 * (1 - dolya));
     }
 
     // Подскок: вверх и обратно, как настоящая монета о стол.
-    if (t < 0.45) {
-      final dolya = (t - 0.28) / 0.17;
+    if (t < 0.36) {
+      final dolya = (t - 0.22) / 0.14;
       final podskok = -36 * (4 * dolya * (1 - dolya));
 
       return Offset(0, podskok);
     }
 
-    // Короткая остановка: человек успевает разглядеть монету и число.
-    if (t < 0.62) return Offset.zero;
+    // Остановка: самая длинная часть показа. Ради неё всё и затевалось,
+    // человек должен успеть разглядеть монету и число.
+    if (t < 0.72) return Offset.zero;
 
     // Уход в кошелёк: вправо вниз, к значку профиля в нижнем меню.
-    final dolya = Curves.easeInCubic.transform((t - 0.62) / 0.38);
+    final dolya = Curves.easeInCubic.transform((t - 0.72) / 0.28);
 
     return Offset(
       ekran.width * 0.38 * dolya,
@@ -127,11 +131,11 @@ class _PoletMonetyState extends State<_PoletMonety>
   double _razmer() {
     final t = _hod.value;
 
-    if (t < 0.62) return 1;
+    if (t < 0.72) return 1;
 
     // К концу пути монета уменьшается: так читается, что она улетает вдаль,
     // а не просто сползает вбок.
-    return 1 - 0.78 * Curves.easeInCubic.transform((t - 0.62) / 0.38);
+    return 1 - 0.78 * Curves.easeInCubic.transform((t - 0.72) / 0.28);
   }
 
   double _vidimost() {
@@ -148,11 +152,11 @@ class _PoletMonetyState extends State<_PoletMonety>
   double _zatemnenie() {
     final t = _hod.value;
 
-    if (t < 0.12) return (t / 0.12) * 0.55;
+    if (t < 0.10) return (t / 0.10) * 0.55;
 
-    if (t < 0.72) return 0.55;
+    if (t < 0.80) return 0.55;
 
-    return (0.55 * (1 - (t - 0.72) / 0.28)).clamp(0, 0.55).toDouble();
+    return (0.55 * (1 - (t - 0.80) / 0.20)).clamp(0, 0.55).toDouble();
   }
 
   @override
@@ -186,7 +190,7 @@ class _PoletMonetyState extends State<_PoletMonety>
 
                             // Подпись держится только на месте, пока монета
                             // стоит: в полёте она бы размазалась.
-                            if (_hod.value > 0.28 && _hod.value < 0.72) ...[
+                            if (_hod.value > 0.22 && _hod.value < 0.78) ...[
                               const SizedBox(height: 16),
                               Text(
                                 '+${widget.skolko}',
