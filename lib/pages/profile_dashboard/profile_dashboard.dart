@@ -1348,21 +1348,35 @@ class _ProfileDashboardState extends State<ProfileDashboard>
                                                     SupportScreen.routeName),
                                           ),
                                         ),
-                                        if (!kGooglePlayBuild) ...[
-                                          const SizedBox(width: 10),
-                                          Expanded(
-                                            child: _FinanceCard(
-                                              balance: 0,
-                                              monety: _monety,
-                                              onTap: () => Navigator.of(context)
-                                                  .pushNamed(
-                                                      IstoriyaMonetScreen
-                                                          .routeName)
-                                                  .then((_) =>
-                                                      _zagruzitMonety()),
-                                            ),
+                                        /*
+                                         * КАРТОЧКА ЕСТЬ В ОБЕИХ СБОРКАХ
+                                         * (правка 24.12.2026).
+                                         *
+                                         * Раньше в сборке для Google Play
+                                         * её прятали целиком: там был
+                                         * денежный баланс, а к деньгам у
+                                         * площадки свои требования.
+                                         *
+                                         * Монеты это не деньги, а внутренние
+                                         * бонусы за то, что человек делится
+                                         * карточками. Поэтому в такой сборке
+                                         * карточка называется «БОНУСЫ» и
+                                         * показывает только их, без строки
+                                         * баланса.
+                                         */
+                                        const SizedBox(width: 10),
+                                        Expanded(
+                                          child: _FinanceCard(
+                                            balance: 0,
+                                            monety: _monety,
+                                            onTap: () => Navigator.of(context)
+                                                .pushNamed(
+                                                    IstoriyaMonetScreen
+                                                        .routeName)
+                                                .then((_) =>
+                                                    _zagruzitMonety()),
                                           ),
-                                        ],
+                                        ),
                                       ],
                                     ),
                                   ),
@@ -1920,11 +1934,13 @@ class _FinanceCard extends StatelessWidget {
           mainAxisAlignment: MainAxisAlignment.center,
           mainAxisSize: MainAxisSize.min,
           children: [
-            const Text(
-              'ФИНАНСЫ',
+            // В сборке для Google Play карточка называется иначе: денег
+            // в ней нет, только внутренние бонусы.
+            Text(
+              kGooglePlayBuild ? 'БОНУСЫ' : 'ФИНАНСЫ',
               maxLines: 1,
               overflow: TextOverflow.ellipsis,
-              style: TextStyle(
+              style: const TextStyle(
                 color: Colors.white,
                 fontWeight: FontWeight.w600,
                 fontSize: 12,
@@ -1932,29 +1948,33 @@ class _FinanceCard extends StatelessWidget {
               ),
             ),
             const SizedBox(height: 2),
-            Row(
-              children: [
-                const Text(
-                  'Баланс: ',
-                  style: TextStyle(
-                    color: textSecondary,
-                    fontSize: 11,
-                    fontWeight: FontWeight.w400,
-                    height: 1.0,
+
+            // Денежный баланс только в обычной сборке.
+            if (!kGooglePlayBuild) ...[
+              Row(
+                children: [
+                  const Text(
+                    'Баланс: ',
+                    style: TextStyle(
+                      color: textSecondary,
+                      fontSize: 11,
+                      fontWeight: FontWeight.w400,
+                      height: 1.0,
+                    ),
                   ),
-                ),
-                Text(
-                  '$balance',
-                  style: const TextStyle(
-                    color: Color(0xFF4CD964),
-                    fontSize: 11,
-                    fontWeight: FontWeight.w600,
-                    height: 1.0,
+                  Text(
+                    '$balance',
+                    style: const TextStyle(
+                      color: Color(0xFF4CD964),
+                      fontSize: 11,
+                      fontWeight: FontWeight.w600,
+                      height: 1.0,
+                    ),
                   ),
-                ),
-              ],
-            ),
-            const SizedBox(height: 2),
+                ],
+              ),
+              const SizedBox(height: 2),
+            ],
 
             // Монеты ЛИДЛЕ своей строкой: это отдельный счёт, а не рубли,
             // и ставить их в один ряд с балансом значит сбивать с толку.
