@@ -1901,56 +1901,76 @@ class _FinanceCard extends StatelessWidget {
         border: Border.all(color: const Color(0xFF474747)),
       ),
       child: Padding(
-        padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 4),
+        /*
+         * ТРИ СТРОКИ В ПРЕЖНЕЙ ВЫСОТЕ (задача 132, 24.12.2026).
+         *
+         * Высота ряда карточек задана жёстко, сорок восемь точек, и
+         * расширять её нельзя: рядом стоит «Поддержка ЛИДЛЕ», и разъехавшись
+         * они перестанут смотреться парой.
+         *
+         * Поэтому ужаты отступы: поля сверху и снизу вдвое, промежуток под
+         * заголовком убран, а у каждой строки задана высота строки ровно по
+         * букве (`height: 1`). Без неё шрифт добавляет к каждой строке свой
+         * воздух сверху и снизу, и три строки не помещаются, даже когда
+         * сумма размеров проходит.
+         */
+        padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 2),
         child: Column(
           crossAxisAlignment: CrossAxisAlignment.start,
           mainAxisAlignment: MainAxisAlignment.center,
+          mainAxisSize: MainAxisSize.min,
           children: [
-            const Padding(
-              padding: EdgeInsets.only(bottom: 1.0),
-              child: Text(
-                'ФИНАНСЫ',
-                maxLines: 1,
-                overflow: TextOverflow.ellipsis,
-                style: TextStyle(
-                  color: Colors.white,
-                  fontWeight: FontWeight.w600,
-                  fontSize: 14,
-                ),
+            const Text(
+              'ФИНАНСЫ',
+              maxLines: 1,
+              overflow: TextOverflow.ellipsis,
+              style: TextStyle(
+                color: Colors.white,
+                fontWeight: FontWeight.w600,
+                fontSize: 12,
+                height: 1.0,
               ),
             ),
-            /*
-             * БАЛАНС И МОНЕТЫ В ОДНОЙ СТРОКЕ (задача 132, 24.12.2026).
-             *
-             * Высота этого ряда карточек задана жёстко, сорок восемь точек,
-             * и третья строка в него не помещается: сначала монеты встали
-             * отдельной строкой и вылезли за край на семнадцать точек.
-             *
-             * Поэтому баланс и монеты стоят рядом, через разделитель.
-             * Монета своим видом сразу говорит, что это другой счёт, а не
-             * рубли, так что слово «монеты» не нужно.
-             */
+            const SizedBox(height: 2),
             Row(
               children: [
                 const Text(
                   'Баланс: ',
                   style: TextStyle(
                     color: textSecondary,
-                    fontSize: 12,
+                    fontSize: 11,
                     fontWeight: FontWeight.w400,
+                    height: 1.0,
                   ),
                 ),
                 Text(
                   '$balance',
                   style: const TextStyle(
                     color: Color(0xFF4CD964),
-                    fontSize: 12,
+                    fontSize: 11,
                     fontWeight: FontWeight.w600,
+                    height: 1.0,
                   ),
                 ),
-                const SizedBox(width: 8),
-                const MonetaLidle(razmer: 15),
+              ],
+            ),
+            const SizedBox(height: 2),
+
+            // Монеты ЛИДЛЕ своей строкой: это отдельный счёт, а не рубли,
+            // и ставить их в один ряд с балансом значит сбивать с толку.
+            Row(
+              children: [
+                const MonetaLidle(razmer: 12),
                 const SizedBox(width: 4),
+                const Text(
+                  'Монеты: ',
+                  style: TextStyle(
+                    color: textSecondary,
+                    fontSize: 11,
+                    fontWeight: FontWeight.w400,
+                    height: 1.0,
+                  ),
+                ),
                 Flexible(
                   child: Text(
                     '$monety',
@@ -1958,8 +1978,9 @@ class _FinanceCard extends StatelessWidget {
                     overflow: TextOverflow.ellipsis,
                     style: const TextStyle(
                       color: Color(0xFFF6C64B),
-                      fontSize: 12,
+                      fontSize: 11,
                       fontWeight: FontWeight.w600,
+                      height: 1.0,
                     ),
                   ),
                 ),
