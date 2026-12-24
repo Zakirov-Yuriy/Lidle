@@ -1,4 +1,5 @@
 import 'package:flutter/material.dart';
+import 'package:lidle/widgets/moneta/moneta_lidle.dart';
 import 'package:flutter_svg/flutter_svg.dart';
 import 'package:share_plus/share_plus.dart';
 import 'package:flutter_bloc/flutter_bloc.dart';
@@ -2238,8 +2239,29 @@ class _MiniPropertyDetailsScreenState extends State<MiniPropertyDetailsScreen> {
     return Container(
       padding: const EdgeInsets.only(left: 25, right: 25, bottom: 50),
       color: Colors.transparent,
-      child: Row(
+      child: Column(
+        mainAxisSize: MainAxisSize.min,
         children: [
+          /*
+           * МОНЕТА ЛИДЛЕ (задача 132, 24.12.2026).
+           *
+           * Стоит ровно над кнопкой «Поделиться» и крутится сама. Нажатий
+           * не ловит: это пока украшение, которое притягивает взгляд к
+           * кнопке. Смысл появится, когда к делению ссылками привяжут
+           * начисление.
+           *
+           * Ширина отступа справа подобрана так, чтобы монета села по
+           * середине квадратной кнопки: сама кнопка 43 точки.
+           */
+          const Align(
+            alignment: Alignment.centerRight,
+            child: Padding(
+              padding: EdgeInsets.only(right: 2, bottom: 4),
+              child: MonetaLidle(razmer: 38),
+            ),
+          ),
+          Row(
+            children: [
           Expanded(
             child: GestureDetector(
               onTap: _loadAndShowPhoneDialog,
@@ -2285,6 +2307,8 @@ class _MiniPropertyDetailsScreenState extends State<MiniPropertyDetailsScreen> {
           // Внизу она нужна потому, что значок в шапке уезжает вверх при
           // прокрутке, а этот ряд закреплён и виден всегда.
           ShareActionButton(onTap: _shareAdvert),
+            ],
+          ),
         ],
       ),
     );

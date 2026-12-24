@@ -1,4 +1,5 @@
 import 'package:flutter/material.dart';
+import 'package:lidle/widgets/moneta/moneta_lidle.dart';
 import 'package:share_plus/share_plus.dart';
 import 'package:lidle/widgets/components/favorite_heart.dart';
 import 'package:lidle/constants.dart';
@@ -1676,8 +1677,26 @@ class _ProductDetailsScreenState extends State<ProductDetailsScreen> {
 
     return Padding(
       padding: EdgeInsets.fromLTRB(25, 0, 25, estKorzina ? 8 : 50),
-      child: Row(
+      child: Column(
+        mainAxisSize: MainAxisSize.min,
         children: [
+          /*
+           * МОНЕТА ЛИДЛЕ (задача 132, 24.12.2026).
+           *
+           * Стоит ровно над кнопкой «Поделиться» и крутится сама. Нажатий
+           * не ловит: это пока украшение, которое притягивает взгляд к
+           * кнопке. Смысл появится, когда к делению ссылками привяжут
+           * начисление.
+           */
+          const Align(
+            alignment: Alignment.centerRight,
+            child: Padding(
+              padding: EdgeInsets.only(right: 2, bottom: 4),
+              child: MonetaLidle(razmer: 38),
+            ),
+          ),
+          Row(
+            children: [
           Expanded(
             child: GestureDetector(
               onTap: () => _callSeller(shop!),
@@ -1717,6 +1736,8 @@ class _ProductDetailsScreenState extends State<ProductDetailsScreen> {
           ),
           const SizedBox(width: 12),
           ShareActionButton(onTap: () => _shareProduct(product)),
+            ],
+          ),
         ],
       ),
     );
