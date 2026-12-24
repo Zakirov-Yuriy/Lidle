@@ -11,6 +11,7 @@
 // Сервер в таком случае отвечает успехом и объясняет причину словами.
 
 import 'package:lidle/services/api_service.dart';
+import 'package:lidle/services/token_service.dart';
 
 /// Что ответил сервер на репост.
 class ItogReposta {
@@ -81,6 +82,13 @@ class OperaciyaSMonetami {
 }
 
 class CoinsApi {
+  /// Вошёл ли человек. Гостю монеты не начисляются.
+  static bool voshel() {
+    final token = TokenService.currentToken;
+
+    return token != null && token.isNotEmpty;
+  }
+
   /// Баланс и история.
   ///
   /// История нужна с первого дня: монеты станут деньгами, и человек вправе
@@ -119,6 +127,10 @@ class CoinsApi {
   /// начислено. Пусто, если запрос не удался: репост из-за этого отменять
   /// нельзя, человек уже нажал «Поделиться».
   static Future<ItogReposta?> podelilsya(String vid, int nomer) async {
+    // Гостю начислять некому: монеты лежат у человека, а человека нет.
+    // Спрашивать сервер в этом случае незачем, он всё равно откажет.
+    if (!voshel()) return null;
+
     try {
       final otvet = await ApiService.post(
         '/me/coins/share',

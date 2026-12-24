@@ -1,6 +1,7 @@
 import 'package:flutter/material.dart';
 import 'package:lidle/widgets/moneta/moneta_lidle.dart';
 import 'package:lidle/widgets/moneta/moneta_v_koshelek.dart';
+import 'package:lidle/widgets/moneta/skazat_pro_monetu.dart';
 import 'package:lidle/services/api/coins_api.dart';
 import 'package:flutter_svg/flutter_svg.dart';
 import 'package:share_plus/share_plus.dart';
@@ -2101,6 +2102,9 @@ class _MiniPropertyDetailsScreenState extends State<MiniPropertyDetailsScreen> {
     // окном, и человек её не увидит.
     if (itog != null && itog.nachisleno > 0) {
       pokazatMonetuVKoshelek(context, skolko: itog.nachisleno);
+    } else {
+      // Монеты не было: объясняем, если человеку есть что знать.
+      skazatProMonetu(context, itog);
     }
   }
 
