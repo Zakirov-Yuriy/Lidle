@@ -1960,10 +1960,22 @@ class _FinanceCard extends StatelessWidget {
             // и ставить их в один ряд с балансом значит сбивать с толку.
             Row(
               children: [
-                const MonetaLidle(razmer: 12),
-                const SizedBox(width: 4),
+                // Сначала слово, потом монета, потом двоеточие: так
+                // «Баланс» и «Монеты» начинаются на одном уровне слева, и
+                // строки читаются парой, а не вразнобой.
                 const Text(
-                  'Монеты: ',
+                  'Монеты',
+                  style: TextStyle(
+                    color: textSecondary,
+                    fontSize: 11,
+                    fontWeight: FontWeight.w400,
+                    height: 1.0,
+                  ),
+                ),
+                const SizedBox(width: 3),
+                const MonetaLidle(razmer: 12),
+                const Text(
+                  ': ',
                   style: TextStyle(
                     color: textSecondary,
                     fontSize: 11,
