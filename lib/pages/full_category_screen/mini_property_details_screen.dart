@@ -1,5 +1,7 @@
 import 'package:flutter/material.dart';
 import 'package:lidle/widgets/moneta/moneta_lidle.dart';
+import 'package:lidle/widgets/moneta/moneta_v_koshelek.dart';
+import 'package:lidle/services/api/coins_api.dart';
 import 'package:flutter_svg/flutter_svg.dart';
 import 'package:share_plus/share_plus.dart';
 import 'package:flutter_bloc/flutter_bloc.dart';
@@ -2053,18 +2055,11 @@ class _MiniPropertyDetailsScreenState extends State<MiniPropertyDetailsScreen> {
 
   }
 
-  void _shareAdvert() {
-    final advertisementUrl = _generateAdvertisementUrl(widget.listing);
-    final textToShare =
-        '${widget.listing.title}\n'
-        'Цена: ${_formatPriceWithRuble(widget.listing.price)}\n'
-        'Адрес: ${widget.listing.location}\n\n'
-        'Присоединяйся к LIDLE!\n'
-        '$advertisementUrl';
-
+  Future<void> _shareAdvert() async {
     // 📤 Регистрируем «поделились» для статистики (дедуп по дню на бэке).
     // Некритично: ошибки глушим внутри shareAdvert, ответ не ждём.
     final advertIdForShare = int.tryParse(_listing.id);
+
     if (advertIdForShare != null) {
       ApiService.shareAdvert(
         advertIdForShare,
@@ -2072,7 +2067,51 @@ class _MiniPropertyDetailsScreenState extends State<MiniPropertyDetailsScreen> {
       );
     }
 
-    Share.share(textToShare);
+    /*
+     * МОНЕТА ЗА РЕПОСТ (задача 132, 24.12.2026).
+     *
+     * Сервер отдаёт метку для ссылки и говорит, начислена ли монета.
+     * Ответа ждём: метка нужна в самом тексте сообщения, по ней считаются
+     * переходы, а переход это вторая монета.
+     *
+     * Запрос не прошёл, значит делимся обычной ссылкой. Человек уже нажал
+     * «Поделиться», и отменять его действие из-за монеты неправильно.
+     */
+    final itog = advertIdForShare == null
+        ? null
+        : await CoinsApi.podelilsya('advert', advertIdForShare);
+
+    final ssylka = _sMetkoy(
+      _generateAdvertisementUrl(widget.listing),
+      itog?.kod,
+    );
+
+    final textToShare =
+        '${widget.listing.title}\n'
+        'Цена: ${_formatPriceWithRuble(widget.listing.price)}\n'
+        'Адрес: ${widget.listing.location}\n\n'
+        'Присоединяйся к LIDLE!\n'
+        '$ssylka';
+
+    await Share.share(textToShare);
+
+    if (!mounted) return;
+
+    // Монету показываем ПОСЛЕ окна отправки: иначе она окажется за чужим
+    // окном, и человек её не увидит.
+    if (itog != null && itog.nachisleno > 0) {
+      await pokazatMonetuVKoshelek(context, skolko: itog.nachisleno);
+    }
+  }
+
+  /// Добавить метку к ссылке. Пусто означает, что сервер не ответил, и
+  /// тогда ссылка остаётся обычной.
+  String _sMetkoy(String ssylka, String? metka) {
+    if (metka == null || metka.isEmpty) return ssylka;
+
+    final razdelitel = ssylka.contains('?') ? '&' : '?';
+
+    return '$ssylka${razdelitel}l=$metka';
   }
 
   /// 🔗 Блок «Поделиться объявлением».

@@ -1,4 +1,6 @@
 import 'package:flutter/material.dart';
+import 'package:lidle/services/api/coins_api.dart';
+import 'package:lidle/widgets/moneta/moneta_v_koshelek.dart';
 import 'package:lidle/widgets/moneta/moneta_lidle.dart';
 import 'package:share_plus/share_plus.dart';
 import 'package:lidle/widgets/components/favorite_heart.dart';
@@ -1629,18 +1631,54 @@ class _ProductDetailsScreenState extends State<ProductDetailsScreen> {
   /// Тот же текст и та же ссылка, что в карточке «Поделиться товаром»: два
   /// разных текста об одном товаре сбивали бы с толку того, кому его
   /// переслали.
-  void _shareProduct(ProductItem product) {
+  Future<void> _shareProduct(ProductItem product) async {
     // Засчитываем репост (задача 94, 25.11.2026). Тот же счётчик, что у
     // кнопки в карточке «Поделиться товаром»: это одно и то же действие,
     // просто из двух мест.
     ApiService.shareProduct(product.id, token: TokenService.currentToken);
 
-    Share.share(
+    /*
+     * МОНЕТА ЗА РЕПОСТ (задача 132, 24.12.2026).
+     *
+     * Сервер отдаёт метку для ссылки и говорит, начислил ли монету. Метку
+     * подставляем в ссылку: по ней считаются переходы, а переход это
+     * вторая монета.
+     *
+     * Ответа ЖДЁМ, потому что метка нужна в самом тексте сообщения. Если
+     * запрос не прошёл, делимся обычной ссылкой: человек уже нажал
+     * «Поделиться», и отменять его действие из-за монеты неправильно.
+     */
+    final itog = await CoinsApi.podelilsya('product', product.id);
+
+    final ssylka = _sSsylkoyMetka(_productUrl(product), itog?.kod);
+
+    await Share.share(
       '${product.name}\n'
       'Цена: ${product.priceLabel}\n\n'
       'Присоединяйся к LIDLE!\n'
-      '${_productUrl(product)}',
+      '$ssylka',
     );
+
+    if (!mounted) return;
+
+    // Монета показывается ПОСЛЕ окна отправки: иначе человек увидит её
+    // за чужим окном и не поймёт, что произошло.
+    if (itog != null && itog.nachisleno > 0) {
+      await pokazatMonetuVKoshelek(context, skolko: itog.nachisleno);
+    }
+  }
+
+  /// Добавить метку к ссылке.
+  ///
+  /// Метка короткая и номера человека не содержит: ссылка уходит в чужие
+  /// руки. Пустая метка означает, что сервер не ответил, и тогда ссылка
+  /// остаётся обычной.
+  String _sSsylkoyMetka(String ssylka, String? metka) {
+    if (metka == null || metka.isEmpty) return ssylka;
+
+    final razdelitel = ssylka.contains('?') ? '&' : '?';
+
+    return '$ssylka${razdelitel}l=$metka';
   }
 
   /// Закреплённый ряд связи с продавцом (правка 20.11.2026).

@@ -1,0 +1,214 @@
+// ============================================================
+// История монет ЛИДЛЕ
+// ============================================================
+//
+// ЗАДАЧА 132 (24.12.2026). Монеты станут деньгами или скидкой, поэтому
+// история нужна с первого дня: человек вправе видеть, откуда взялся его
+// баланс. Без неё первый же спор не разрешить.
+
+import 'package:flutter/material.dart';
+import 'package:lidle/services/api/coins_api.dart';
+import 'package:lidle/widgets/moneta/moneta_lidle.dart';
+
+class IstoriyaMonetScreen extends StatefulWidget {
+  static const routeName = '/monety';
+
+  const IstoriyaMonetScreen({super.key});
+
+  @override
+  State<IstoriyaMonetScreen> createState() => _IstoriyaMonetScreenState();
+}
+
+class _IstoriyaMonetScreenState extends State<IstoriyaMonetScreen> {
+  static const Color fon = Color(0xFF243241);
+  static const Color kartochka = Color(0xFF1F2C3A);
+  static const Color akcent = Color(0xFF00B7FF);
+  static const Color zoloto = Color(0xFFF6C64B);
+
+  bool _zagruzka = true;
+  int _balans = 0;
+  int _segodnya = 0;
+  List<OperaciyaSMonetami> _istoriya = const [];
+
+  @override
+  void initState() {
+    super.initState();
+    _obnovit();
+  }
+
+  Future<void> _obnovit() async {
+    if (mounted) setState(() => _zagruzka = true);
+
+    try {
+      final itog = await CoinsApi.vzyatBalans();
+
+      if (!mounted) return;
+
+      setState(() {
+        _balans = itog.balans;
+        _segodnya = itog.segodnya;
+        _istoriya = itog.istoriya;
+        _zagruzka = false;
+      });
+    } catch (_) {
+      if (!mounted) return;
+
+      setState(() => _zagruzka = false);
+    }
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    return Scaffold(
+      backgroundColor: fon,
+      appBar: AppBar(
+        backgroundColor: fon,
+        foregroundColor: Colors.white,
+        elevation: 0,
+        title: const Text('Монеты ЛИДЛЕ', style: TextStyle(fontSize: 17)),
+      ),
+      body: SafeArea(
+        child: Column(
+          children: [
+            _shapka(),
+            Expanded(
+              child: _zagruzka
+                  ? const Center(
+                      child: CircularProgressIndicator(color: akcent))
+                  : RefreshIndicator(
+                      onRefresh: _obnovit,
+                      color: akcent,
+                      child: _istoriya.isEmpty
+                          ? _pusto()
+                          : ListView.builder(
+                              padding: const EdgeInsets.fromLTRB(16, 4, 16, 24),
+                              itemCount: _istoriya.length,
+                              itemBuilder: (_, nomer) =>
+                                  _stroka(_istoriya[nomer]),
+                            ),
+                    ),
+            ),
+          ],
+        ),
+      ),
+    );
+  }
+
+  Widget _shapka() {
+    return Padding(
+      padding: const EdgeInsets.fromLTRB(16, 8, 16, 16),
+      child: Row(
+        children: [
+          const MonetaLidle(razmer: 52),
+          const SizedBox(width: 14),
+          Column(
+            crossAxisAlignment: CrossAxisAlignment.start,
+            children: [
+              Text(
+                '$_balans',
+                style: const TextStyle(
+                  color: zoloto,
+                  fontSize: 30,
+                  fontWeight: FontWeight.w700,
+                ),
+              ),
+              Text(
+                _segodnya > 0
+                    ? 'Сегодня начислено: $_segodnya'
+                    : 'Сегодня начислений не было',
+                style: const TextStyle(color: Colors.white54, fontSize: 13),
+              ),
+            ],
+          ),
+        ],
+      ),
+    );
+  }
+
+  Widget _stroka(OperaciyaSMonetami zapis) {
+    final nachislenie = zapis.skolko >= 0;
+
+    return Container(
+      margin: const EdgeInsets.only(bottom: 8),
+      padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 12),
+      decoration: BoxDecoration(
+        color: kartochka,
+        borderRadius: BorderRadius.circular(10),
+      ),
+      child: Row(
+        children: [
+          Expanded(
+            child: Column(
+              crossAxisAlignment: CrossAxisAlignment.start,
+              children: [
+                Text(
+                  zapis.prichinaSlovami.isEmpty
+                      ? 'Начисление'
+                      : zapis.prichinaSlovami,
+                  style: const TextStyle(color: Colors.white, fontSize: 15),
+                ),
+                const SizedBox(height: 3),
+                Text(
+                  _kogda(zapis.kogda),
+                  style: const TextStyle(color: Colors.white38, fontSize: 12),
+                ),
+              ],
+            ),
+          ),
+          Text(
+            nachislenie ? '+${zapis.skolko}' : '${zapis.skolko}',
+            style: TextStyle(
+              color: nachislenie ? zoloto : const Color(0xFFFF6B6B),
+              fontSize: 16,
+              fontWeight: FontWeight.w700,
+            ),
+          ),
+        ],
+      ),
+    );
+  }
+
+  /// Дата человеческими словами, без библиотеки: нам нужны только день,
+  /// месяц и время.
+  String _kogda(DateTime? vremya) {
+    if (vremya == null) return '';
+
+    const mesyacy = [
+      'января', 'февраля', 'марта', 'апреля', 'мая', 'июня',
+      'июля', 'августа', 'сентября', 'октября', 'ноября', 'декабря',
+    ];
+
+    final mestnoe = vremya.toLocal();
+    final chasy = mestnoe.hour.toString().padLeft(2, '0');
+    final minuty = mestnoe.minute.toString().padLeft(2, '0');
+
+    return '${mestnoe.day} ${mesyacy[mestnoe.month - 1]}, $chasy:$minuty';
+  }
+
+  Widget _pusto() {
+    return ListView(
+      children: const [
+        SizedBox(height: 120),
+        Icon(Icons.savings_outlined, color: Colors.white24, size: 64),
+        SizedBox(height: 16),
+        Center(
+          child: Text(
+            'Монет пока нет',
+            style: TextStyle(color: Colors.white, fontSize: 17),
+          ),
+        ),
+        SizedBox(height: 8),
+        Padding(
+          padding: EdgeInsets.symmetric(horizontal: 40),
+          child: Text(
+            'Делитесь объявлениями и товарами с друзьями: за каждую'
+            ' отправку начисляется монета, и ещё одна, когда по вашей'
+            ' ссылке кто-то перейдёт.',
+            textAlign: TextAlign.center,
+            style: TextStyle(color: Colors.white54, fontSize: 14),
+          ),
+        ),
+      ],
+    );
+  }
+}

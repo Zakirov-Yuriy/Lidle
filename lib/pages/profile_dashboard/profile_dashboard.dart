@@ -1,6 +1,9 @@
 import 'dart:io';
 
 import 'package:flutter/material.dart';
+import 'package:lidle/services/api/coins_api.dart';
+import 'package:lidle/widgets/moneta/moneta_lidle.dart';
+import 'package:lidle/pages/profile_dashboard/coins/istoriya_monet_screen.dart';
 import 'package:flutter/services.dart' show rootBundle;
 import 'package:flutter_svg/flutter_svg.dart';
 import 'package:flutter_bloc/flutter_bloc.dart';
@@ -285,6 +288,9 @@ class _ProfileDashboardState extends State<ProfileDashboard>
   static void invalidatePriceOffersCache() =>
       AppCacheService().invalidate(CacheKeys.profilePriceOffersCount);
 
+  /// Монеты ЛИДЛЕ, показываются в карточке «ФИНАНСЫ».
+  int _monety = 0;
+
   @override
   void initState() {
     super.initState();
@@ -314,6 +320,26 @@ class _ProfileDashboardState extends State<ProfileDashboard>
     _loadActivePurchases();
     // 🏪 Подтягиваем актуальное название компании (магазина) с сервера
     _loadCompanyName();
+
+    // Монеты ЛИДЛЕ (задача 132, 24.12.2026).
+    _zagruzitMonety();
+  }
+
+  /// Сколько у человека монет.
+  ///
+  /// Молча: монеты это приятное дополнение, и если запрос не прошёл, в
+  /// карточке просто останется прежнее число. Ронять из-за них весь экран
+  /// профиля было бы несоразмерно.
+  Future<void> _zagruzitMonety() async {
+    try {
+      final itog = await CoinsApi.vzyatBalans();
+
+      if (!mounted) return;
+
+      setState(() => _monety = itog.balans);
+    } catch (_) {
+      // Молчим намеренно, см. пояснение выше.
+    }
   }
 
   /// Подтягивает актуальное название компании (GET /companies/{myId} → data.name)
@@ -1324,8 +1350,17 @@ class _ProfileDashboardState extends State<ProfileDashboard>
                                         ),
                                         if (!kGooglePlayBuild) ...[
                                           const SizedBox(width: 10),
-                                          const Expanded(
-                                            child: _FinanceCard(balance: 0),
+                                          Expanded(
+                                            child: _FinanceCard(
+                                              balance: 0,
+                                              monety: _monety,
+                                              onTap: () => Navigator.of(context)
+                                                  .pushNamed(
+                                                      IstoriyaMonetScreen
+                                                          .routeName)
+                                                  .then((_) =>
+                                                      _zagruzitMonety()),
+                                            ),
                                           ),
                                         ],
                                       ],
@@ -1845,11 +1880,21 @@ class _FinanceCard extends StatelessWidget {
   /// Баланс в рублях.
   final int balance;
 
-  const _FinanceCard({this.balance = 0});
+  /// Монеты ЛИДЛЕ (задача 132, 24.12.2026). Начисляются за то, что человек
+  /// делится карточкой, и за переходы по его ссылке.
+  final int monety;
+
+  /// Нажатие на карточку открывает историю монет.
+  final VoidCallback? onTap;
+
+  const _FinanceCard({this.balance = 0, this.monety = 0, this.onTap});
 
   @override
   Widget build(BuildContext context) {
-    return Container(
+    return GestureDetector(
+      onTap: onTap,
+      behavior: HitTestBehavior.opaque,
+      child: Container(
       decoration: BoxDecoration(
         color: primaryBackground,
         borderRadius: BorderRadius.circular(9),
@@ -1894,8 +1939,39 @@ class _FinanceCard extends StatelessWidget {
                 ),
               ],
             ),
+
+            /*
+             * МОНЕТЫ ЛИДЛЕ (задача 132, 24.12.2026).
+             *
+             * Стоят прямо под балансом, со своей крутящейся монетой: так
+             * человек видит, что это отдельный счёт, а не рубли. Нажатие
+             * на карточку открывает историю начислений.
+             */
+            Row(
+              children: [
+                const MonetaLidle(razmer: 16),
+                const SizedBox(width: 5),
+                const Text(
+                  'Монеты: ',
+                  style: TextStyle(
+                    color: textSecondary,
+                    fontSize: 12,
+                    fontWeight: FontWeight.w400,
+                  ),
+                ),
+                Text(
+                  '$monety',
+                  style: const TextStyle(
+                    color: Color(0xFFF6C64B),
+                    fontSize: 12,
+                    fontWeight: FontWeight.w600,
+                  ),
+                ),
+              ],
+            ),
           ],
         ),
+      ),
       ),
     );
   }

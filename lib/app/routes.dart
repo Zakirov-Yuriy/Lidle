@@ -8,6 +8,7 @@
 // ============================================================
 
 import 'package:flutter/material.dart';
+import 'package:lidle/pages/profile_dashboard/coins/istoriya_monet_screen.dart';
 import 'package:lidle/pages/profile_menu/settings/contact_data/contact_data_screen.dart';
 import 'package:lidle/pages/profile_menu/settings/contact_data/company_contact_data_screen.dart';
 import 'package:lidle/pages/profile_menu/settings/privacy_settings/privacy_settings_screen.dart';
@@ -95,6 +96,9 @@ class AppRoutes {
         const ConnectContactsScreen(),
     SettingsScreen.routeName: (context) => const SettingsScreen(),
     '/crm_feed': (context) => const CrmFeedScreen(),
+
+    // Монеты ЛИДЛЕ (задача 132, 24.12.2026): история начислений.
+    IstoriyaMonetScreen.routeName: (context) => const IstoriyaMonetScreen(),
     '/contact_data': (context) => ContactDataScreen(),
     '/company_contact_data': (context) => const CompanyContactDataScreen(),
     '/privacy_settings': (context) => const PrivacySettingsScreen(),
