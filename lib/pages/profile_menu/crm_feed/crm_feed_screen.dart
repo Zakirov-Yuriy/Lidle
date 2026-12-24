@@ -17,6 +17,7 @@
 import 'package:lidle/services/my_adverts_service.dart';
 import 'package:lidle/pages/profile_menu/crm_feed/crm_feed_preview_screen.dart';
 import 'package:lidle/pages/profile_menu/crm_feed/crm_feed_products_screen.dart';
+import 'package:lidle/pages/profile_menu/crm_feed/crm_feed_catalog_dialog.dart';
 
 import 'package:flutter/material.dart';
 import 'package:file_picker/file_picker.dart';
@@ -57,6 +58,50 @@ class _CrmFeedScreenState extends State<CrmFeedScreen> {
   List<dynamic> _feeds = [];
   bool _isLoading = true;
   bool _isSubmitting = false;
+
+  /*
+   * РАЗДЕЛ, ВЫБРАННЫЙ ПРЯМО ЗДЕСЬ (24.12.2026).
+   *
+   * На этот экран приходят двумя путями. Через плюсик в нижнем меню раздел
+   * выбирают заранее, и он приезжает в `widget.catalogId`. А через
+   * настройки экран открывается без раздела вовсе, и файл уходил на сервер
+   * ни к чему не привязанным.
+   *
+   * Чем это плохо: вид загрузки сервер определяет по разделу. Нет раздела,
+   * значит загрузка считается объявлениями, даже если в файле товары. Так у
+   * нас две загрузки и ушли в объявления, а человек не понял, куда делись
+   * его товары.
+   *
+   * Теперь, если раздела нет, спрашиваем его перед отправкой, тем же
+   * экраном выбора, что и при заходе через плюсик. Выбранное запоминаем на
+   * время работы с экраном: подряд грузят обычно в один раздел.
+   */
+  int? _vybrannyyRazdel;
+  String? _imyaVybrannogo;
+
+  /// Раздел, с которым работаем: пришедший снаружи или выбранный здесь.
+  int? get _razdel => widget.catalogId ?? _vybrannyyRazdel;
+
+  String? get _imyaRazdela => widget.catalogName ?? _imyaVybrannogo;
+
+  /// Спросить раздел, если его ещё нет.
+  ///
+  /// Возвращает false, если человек ушёл назад, ничего не выбрав. Это
+  /// осознанный отказ, а не ошибка: просто не грузим.
+  Future<bool> _ubeditsyaVRazdele() async {
+    if (_razdel != null) return true;
+
+    final vybor = await CrmFeedCatalogDialog.show(context);
+
+    if (vybor == null || !mounted) return false;
+
+    setState(() {
+      _vybrannyyRazdel = vybor.id;
+      _imyaVybrannogo = vybor.name;
+    });
+
+    return true;
+  }
   String? _error;
 
   /// Если включено — ИИ изменит заголовок и описание импортируемых объявлений.
@@ -182,7 +227,7 @@ class _CrmFeedScreenState extends State<CrmFeedScreen> {
 
           await _otkrytZagruzku(
             lastFeedId,
-            catalogName: widget.catalogName,
+            catalogName: _imyaRazdela,
             zamenit: true,
           );
         }
@@ -423,6 +468,11 @@ class _CrmFeedScreenState extends State<CrmFeedScreen> {
     }
 
     try {
+      // Раздел спрашиваем ДО отправки, см. пояснение у `_ubeditsyaVRazdele`.
+      if (!await _ubeditsyaVRazdele()) return;
+
+      if (!mounted) return;
+
       setState(() => _isSubmitting = true);
 
       // Токен не передаём — ApiService сам возьмёт актуальный и обновит при 401.
@@ -433,9 +483,9 @@ class _CrmFeedScreenState extends State<CrmFeedScreen> {
           'is_active': true,
           'archive_missing': true,
           'ai_rewrite': _aiRewrite,
-          // Раздел, выбранный перед входом сюда (07.10.2026). Сервер
-          // сохранит его и вернёт в списке фидов названием.
-          if (widget.catalogId != null) 'catalog_id': widget.catalogId,
+          // Раздел: выбранный до входа сюда или спрошенный только что.
+          // Сервер сохранит его и вернёт в списке загрузок названием.
+          if (_razdel != null) 'catalog_id': _razdel,
         },
       );
 
@@ -525,6 +575,13 @@ class _CrmFeedScreenState extends State<CrmFeedScreen> {
 
       final filePath = result.files.single.path!;
 
+      // Раздел спрашиваем ПОСЛЕ выбора файла, но ДО отправки: человек уже
+      // решился грузить, и вопрос про раздел выглядит продолжением, а не
+      // препятствием на входе.
+      if (!await _ubeditsyaVRazdele()) return;
+
+      if (!mounted) return;
+
       setState(() => _isSubmitting = true);
 
       final token = await TokenService.getCurrentToken();
@@ -534,8 +591,8 @@ class _CrmFeedScreenState extends State<CrmFeedScreen> {
         fieldName: 'file',
         token: token,
         fields: {
-          // Раздел, выбранный перед входом сюда (07.10.2026).
-          if (widget.catalogId != null) 'catalog_id': '${widget.catalogId}',
+          // Раздел: выбранный до входа сюда или спрошенный только что.
+          if (_razdel != null) 'catalog_id': '${_razdel}',
         },
       );
 
