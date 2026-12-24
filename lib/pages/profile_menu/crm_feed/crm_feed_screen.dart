@@ -390,12 +390,21 @@ class _CrmFeedScreenState extends State<CrmFeedScreen> {
 
       final response = await ApiService.get(path);
 
+      // Экран мог закрыться, пока шёл запрос: сразу после загрузки файла мы
+      // уходим на экран загруженного, и этот список уже некому показывать.
+      // Без проверки Flutter ругается, что состояние меняют у мёртвого
+      // экрана. Поймали 24.12.2026.
+      if (!mounted) return;
+
       setState(() {
         _feeds = (response['data'] as List?) ?? [];
         _isLoading = false;
       });
     } catch (e) {
       log.d('Ошибка загрузки фидов CRM: $e');
+
+      if (!mounted) return;
+
       setState(() {
         _error = 'Не удалось загрузить список фидов';
         _isLoading = false;
@@ -431,28 +440,22 @@ class _CrmFeedScreenState extends State<CrmFeedScreen> {
         ],
       ),
     );
-    if (mounted) {
-      // Ждём возврата и спрашиваем заново (20.10.2026).
-      //
-      // Проверка незавершённых объявлений жила только в `initState`, то есть
-      // срабатывала один раз, при создании экрана. Человек уходил к
-      // объявлениям, возвращался назад, и плашка больше не появлялась, хотя
-      // объявления на модерации никуда не делись.
-      await Navigator.push(
-        context,
-        MaterialPageRoute(
-          builder: (context) => CrmFeedPreviewScreen(
-            catalogId: widget.catalogId,
-            catalogName: widget.catalogName,
-          ),
-        ),
-      );
+    if (!mounted) return;
 
-      if (!mounted) return;
-
-      _loadFeeds();
-      _checkPendingModeration();
-    }
+    /*
+     * ОТКРЫВАЕМ ИМЕННО ТУ ЗАГРУЗКУ, КОТОРУЮ ТОЛЬКО ЧТО СДЕЛАЛИ
+     * (правка 24.12.2026).
+     *
+     * Так было: эта плашка открывала объявления по разделу экрана. При
+     * заходе через настройки раздела нет вовсе, и человек попадал в общий
+     * список всего, что у него висит на модерации. Загрузил одежду, а
+     * увидел стеллажи, подключённые неделю назад.
+     *
+     * Теперь открываем свою загрузку по её номеру, и экран выбирается по
+     * её виду: товары или объявления. Список загрузок перед этим уже
+     * перечитан, так что номер свежий.
+     */
+    await _otkrytZagruzku(_lastFeedId(), catalogName: _imyaRazdela);
   }
 
   /// Подключить фид по ссылке.
