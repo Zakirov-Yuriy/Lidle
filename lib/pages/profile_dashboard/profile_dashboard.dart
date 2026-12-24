@@ -1919,6 +1919,17 @@ class _FinanceCard extends StatelessWidget {
                 ),
               ),
             ),
+            /*
+             * БАЛАНС И МОНЕТЫ В ОДНОЙ СТРОКЕ (задача 132, 24.12.2026).
+             *
+             * Высота этого ряда карточек задана жёстко, сорок восемь точек,
+             * и третья строка в него не помещается: сначала монеты встали
+             * отдельной строкой и вылезли за край на семнадцать точек.
+             *
+             * Поэтому баланс и монеты стоят рядом, через разделитель.
+             * Монета своим видом сразу говорит, что это другой счёт, а не
+             * рубли, так что слово «монеты» не нужно.
+             */
             Row(
               children: [
                 const Text(
@@ -1937,34 +1948,19 @@ class _FinanceCard extends StatelessWidget {
                     fontWeight: FontWeight.w600,
                   ),
                 ),
-              ],
-            ),
-
-            /*
-             * МОНЕТЫ ЛИДЛЕ (задача 132, 24.12.2026).
-             *
-             * Стоят прямо под балансом, со своей крутящейся монетой: так
-             * человек видит, что это отдельный счёт, а не рубли. Нажатие
-             * на карточку открывает историю начислений.
-             */
-            Row(
-              children: [
-                const MonetaLidle(razmer: 16),
-                const SizedBox(width: 5),
-                const Text(
-                  'Монеты: ',
-                  style: TextStyle(
-                    color: textSecondary,
-                    fontSize: 12,
-                    fontWeight: FontWeight.w400,
-                  ),
-                ),
-                Text(
-                  '$monety',
-                  style: const TextStyle(
-                    color: Color(0xFFF6C64B),
-                    fontSize: 12,
-                    fontWeight: FontWeight.w600,
+                const SizedBox(width: 8),
+                const MonetaLidle(razmer: 15),
+                const SizedBox(width: 4),
+                Flexible(
+                  child: Text(
+                    '$monety',
+                    maxLines: 1,
+                    overflow: TextOverflow.ellipsis,
+                    style: const TextStyle(
+                      color: Color(0xFFF6C64B),
+                      fontSize: 12,
+                      fontWeight: FontWeight.w600,
+                    ),
                   ),
                 ),
               ],
