@@ -352,7 +352,7 @@ class _CrmFeedProductsScreenState extends State<CrmFeedProductsScreen> {
                 child: Text(
                   _idetZagruzka
                       ? 'Загрузка, товаров пока: ${_tovary.length}'
-                      : 'Загружено товаров: ${_tovary.length}',
+                      : 'Всего в этой загрузке товаров: ${_tovary.length}',
                   style: const TextStyle(color: Colors.white54, fontSize: 13),
                 ),
               ),
@@ -360,13 +360,24 @@ class _CrmFeedProductsScreenState extends State<CrmFeedProductsScreen> {
           ),
         ),
 
-        // Итог от сервера: сколько создано, обновлено, пропущено и почему.
-        // Человек иначе не узнает, что часть строк прайса не прошла.
+        /*
+         * ИТОГ ОТНОСИТСЯ К ПОСЛЕДНЕМУ ФАЙЛУ, А СЧЁТЧИК ВЫШЕ КО ВСЕЙ
+         * ЗАГРУЗКЕ (правка 24.12.2026).
+         *
+         * Прайс обновляют регулярно, и второй файл сервер подкладывает в ту
+         * же запись загрузки, а не заводит новую. Поэтому в списке лежит
+         * всё, что эта загрузка привозила за свою жизнь, а итог говорит
+         * только про последний файл.
+         *
+         * Так было: рядом стояли «Загружено товаров: 9» и «без изменений
+         * 5», и человек не понимал, откуда взялись лишние четыре. Теперь
+         * подписано, что к чему относится.
+         */
         if (_itog != null)
           Padding(
             padding: const EdgeInsets.fromLTRB(16, 0, 16, 8),
             child: Text(
-              _itog!,
+              'Последний файл: ${_itog!}',
               style: const TextStyle(color: Colors.white38, fontSize: 12),
             ),
           ),
