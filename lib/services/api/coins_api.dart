@@ -42,15 +42,30 @@ class OperaciyaSMonetami {
   final String prichinaSlovami;
   final DateTime? kogda;
 
+  /// Артикул карточки, буква плюс номер: А3864 или Т1330. Тот же, что в
+  /// поиске, см. задачу 126. По нему человек узнаёт, чем он делился.
+  final String? artikul;
+
+  /// Название карточки. Может быть пустым: карточку с тех пор могли снять.
+  final String? nazvanie;
+
   const OperaciyaSMonetami({
     required this.id,
     required this.skolko,
     required this.prichina,
     required this.prichinaSlovami,
     this.kogda,
+    this.artikul,
+    this.nazvanie,
   });
 
   factory OperaciyaSMonetami.izOtveta(Map<String, dynamic> raw) {
+    String? nePusto(dynamic znachenie) {
+      final tekst = '${znachenie ?? ''}'.trim();
+
+      return tekst.isEmpty ? null : tekst;
+    }
+
     return OperaciyaSMonetami(
       id: raw['id'] is int ? raw['id'] as int : int.tryParse('${raw['id']}') ?? 0,
       skolko: raw['amount'] is int
@@ -59,6 +74,8 @@ class OperaciyaSMonetami {
       prichina: '${raw['reason'] ?? ''}',
       prichinaSlovami: '${raw['reason_text'] ?? ''}',
       kogda: DateTime.tryParse('${raw['created_at'] ?? ''}'),
+      artikul: nePusto(raw['target_artikul']),
+      nazvanie: nePusto(raw['target_name']),
     );
   }
 }

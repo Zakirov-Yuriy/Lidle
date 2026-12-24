@@ -147,6 +147,57 @@ class _IstoriyaMonetScreenState extends State<IstoriyaMonetScreen> {
                       : zapis.prichinaSlovami,
                   style: const TextStyle(color: Colors.white, fontSize: 15),
                 ),
+
+                /*
+                 * ЧЕМ ИМЕННО ПОДЕЛИЛИСЬ (правка 24.12.2026).
+                 *
+                 * Раньше все строки выглядели одинаково, «Поделился
+                 * карточкой», и человек не мог понять, за что ему начислено.
+                 * Теперь показываем артикул, тот же, что в поиске, и
+                 * название карточки, если оно есть.
+                 *
+                 * Название может отсутствовать: карточку могли снять с
+                 * публикации или удалить. Артикул при этом остаётся, и по
+                 * нему всё равно видно, о чём речь.
+                 */
+                if (zapis.artikul != null || zapis.nazvanie != null) ...[
+                  const SizedBox(height: 3),
+                  Row(
+                    children: [
+                      if (zapis.artikul != null) ...[
+                        Container(
+                          padding: const EdgeInsets.symmetric(
+                              horizontal: 6, vertical: 2),
+                          decoration: BoxDecoration(
+                            color: akcent.withValues(alpha: 0.15),
+                            borderRadius: BorderRadius.circular(4),
+                          ),
+                          child: Text(
+                            zapis.artikul!,
+                            style: const TextStyle(
+                              color: akcent,
+                              fontSize: 11,
+                              fontWeight: FontWeight.w600,
+                            ),
+                          ),
+                        ),
+                        const SizedBox(width: 6),
+                      ],
+                      if (zapis.nazvanie != null)
+                        Expanded(
+                          child: Text(
+                            zapis.nazvanie!,
+                            maxLines: 1,
+                            overflow: TextOverflow.ellipsis,
+                            style: const TextStyle(
+                              color: Colors.white70,
+                              fontSize: 12,
+                            ),
+                          ),
+                        ),
+                    ],
+                  ),
+                ],
                 const SizedBox(height: 3),
                 Text(
                   _kogda(zapis.kogda),
