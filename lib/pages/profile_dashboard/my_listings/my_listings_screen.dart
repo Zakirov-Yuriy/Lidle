@@ -472,13 +472,46 @@ class _MyListingsScreenState extends State<MyListingsScreen> {
   /// текущий выбор каталога/категории, если он остаётся доступным, иначе берёт
   /// первый. Меняет ТОЛЬКО поля состояния — вызывать внутри setState, без
   /// сетевых загрузок.
+  /// Есть ли в этой вкладке товары.
+  ///
+  /// Товары лежат отдельно от метаданных объявлений, и список каталогов
+  /// пересчитывается только по объявлениям. Поэтому каталог, где у человека
+  /// есть товары, но нет объявлений нужного состояния, из списка выпадал, а
+  /// выбор перескакивал на чужой каталог: выбрал одежду, нажал «На
+  /// модерации», оказался в недвижимости. Поймали 25.12.2026.
+  bool _estTovaryVoVkladke(int tab) {
+    switch (tab) {
+      case 0:
+        return _tovaryVProdazhe.isNotEmpty;
+      case 1:
+        return _tovarySnyatye.isNotEmpty;
+      case 3:
+        return _tovaryZhdut.isNotEmpty;
+      case 4:
+        return _tovaryIzZagruzok.isNotEmpty;
+      default:
+        return false;
+    }
+  }
+
   void _recomputeVisibleForTab(int tab) {
     // На вкладках без фильтра сужать список чипсов незачем: показываем все
     // каталоги человека, иначе выбор скакал бы при каждом переходе между
     // вкладками, а влиять ему всё равно не на что.
-    final catalogs = _unfilteredTab(tab)
+    var catalogs = _unfilteredTab(tab)
         ? _advertMetaCatalogs
         : _catalogsForTab(tab);
+
+    // Выбранный каталог выпал из списка, но товары в этой вкладке есть,
+    // значит выпал он только из-за объявлений. Оставляем выбор человека:
+    // уводить его в чужой раздел, когда он смотрит свои товары, нельзя.
+    if (!_unfilteredTab(tab) &&
+        _selectedCatalogId != null &&
+        _estTovaryVoVkladke(tab) &&
+        !catalogs.any((c) => c.catalogId == _selectedCatalogId)) {
+      catalogs = _advertMetaCatalogs;
+    }
+
     _visibleCatalogs = catalogs;
 
     if (catalogs.isEmpty) {
@@ -499,9 +532,19 @@ class _MyListingsScreenState extends State<MyListingsScreen> {
     _selectedCatalogIndex = catalogIdx;
     _selectedCatalogId = catalogs[catalogIdx].catalogId;
 
-    final categories = _unfilteredTab(tab)
+    var categories = _unfilteredTab(tab)
         ? catalogs[catalogIdx].categories
         : _categoriesInCatalogForTab(catalogs[catalogIdx], tab);
+
+    // То же самое с категориями: выбранная могла выпасть из-за объявлений,
+    // а товары в ней есть.
+    if (!_unfilteredTab(tab) &&
+        _selectedCategoryId != null &&
+        _estTovaryVoVkladke(tab) &&
+        !categories.any((c) => c.categoryId == _selectedCategoryId)) {
+      categories = catalogs[catalogIdx].categories;
+    }
+
     _advertMetaCategories = categories;
 
     if (categories.isEmpty) {
