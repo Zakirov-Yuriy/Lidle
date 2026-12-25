@@ -56,6 +56,12 @@ class _PravkaTovaraScreenState extends State<PravkaTovaraScreen> {
     _nomerVMagazine = TextEditingController(text: tekst('shop_code'));
     _kodMarkirovki = TextEditingController(text: tekst('marking_code'));
 
+    // Подсказка про архив появляется и исчезает по мере ввода: без этого
+    // она показывалась только тем, у кого код уже был вписан раньше.
+    _kodMarkirovki.addListener(() {
+      if (mounted) setState(() {});
+    });
+
     // Цена приходит числом, и хвост с нулями человеку не нужен.
     final cena = widget.tovar['price'];
     final chislo = cena is num ? cena : num.tryParse('${cena ?? ''}');
