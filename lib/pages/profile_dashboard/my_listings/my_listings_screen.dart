@@ -1,4 +1,6 @@
 import 'package:flutter/material.dart';
+import 'package:lidle/services/api/products_cabinet_api.dart';
+import 'package:lidle/pages/products/product_details_screen.dart';
 import 'package:flutter_bloc/flutter_bloc.dart';
 import 'package:lidle/pages/profile_dashboard/my_listings/new_listing_notifier.dart';
 import 'package:lidle/pages/add_listing/feed_payment_screen.dart';
@@ -91,6 +93,28 @@ class _MyListingsScreenState extends State<MyListingsScreen> {
   String? _errorMessage;
 
   // Реальные объявления с API
+  /*
+   * ТОВАРЫ В ОБЩЕМ СПИСКЕ (решение заказчика, 25.12.2026).
+   *
+   * Экран построен вокруг объявления: вкладки, каталоги, категории,
+   * сортировки. Товары живут отдельной частью площадки, у них свои разделы
+   * и свои состояния. Поэтому они не подмешиваются в списки объявлений, а
+   * лежат рядом и дорисовываются в конце каждой вкладки.
+   *
+   * Так ничего из работающего не трогается, а человек видит всё в одном
+   * месте, как и просили.
+   *
+   * Состояния товара и вкладки:
+   *   в продаже (1)        вкладка «Активные»
+   *   снят с продажи (2)   вкладка «Неактивные»
+   *   ждёт публикации (0)  вкладка «На модерации»
+   *
+   * Архива у товаров пока нет: он появится вместе с честным знаком.
+   */
+  List<Map<String, dynamic>> _tovaryVProdazhe = [];
+  List<Map<String, dynamic>> _tovarySnyatye = [];
+  List<Map<String, dynamic>> _tovaryZhdut = [];
+
   List<UserAdvert> _activeListings = [];
   List<UserAdvert> _inactiveListings = [];
   List<UserAdvert> _archiveListings = [];
@@ -154,6 +178,7 @@ class _MyListingsScreenState extends State<MyListingsScreen> {
     _loadTabCounts(); // общие счётчики вкладок (видны всегда)
     _loadCrmListings();
     _loadManualListings();
+    _zagruzitTovary();
     if (!_metadataLoaded) {
       _isLoadingMetadata = true;
       _loadAdvertMetadata().then((_) {
@@ -620,6 +645,31 @@ class _MyListingsScreenState extends State<MyListingsScreen> {
       }
     } catch (e) {
       if (mounted) setState(() => _manualLoading = false);
+    }
+  }
+
+  /// Свои товары для вкладок.
+  ///
+  /// Тремя запросами разом, по одному на состояние. Молча: экран построен
+  /// вокруг объявлений, и если товары не достались, человек увидит экран без
+  /// них, а не ошибку во весь экран.
+  Future<void> _zagruzitTovary() async {
+    try {
+      final itogi = await Future.wait([
+        ProductsCabinetApi.moiTovary(1),
+        ProductsCabinetApi.moiTovary(2),
+        ProductsCabinetApi.moiTovary(0),
+      ]);
+
+      if (!mounted) return;
+
+      setState(() {
+        _tovaryVProdazhe = itogi[0];
+        _tovarySnyatye = itogi[1];
+        _tovaryZhdut = itogi[2];
+      });
+    } catch (_) {
+      // Молчим намеренно, см. пояснение выше.
     }
   }
 
@@ -1813,7 +1863,10 @@ class _MyListingsScreenState extends State<MyListingsScreen> {
     // из фида отдельно доступны на вкладке «CRM».
     final filteredListings = _activeListings;
 
-    if (filteredListings.isEmpty) {
+    // Пусто только тогда, когда нет ни объявлений, ни товаров: иначе человек
+    // с одними товарами видел бы надпись «Активные пусты» над своим же
+    // списком.
+    if (filteredListings.isEmpty && _tovaryVProdazhe.isEmpty) {
       return _emptyTab(
         'assets/messages/non.png',
         'Активные пусты',
@@ -1842,6 +1895,10 @@ class _MyListingsScreenState extends State<MyListingsScreen> {
             _listingCard(filteredListings[i], 0),
             if (i < filteredListings.length - 1) const SizedBox(height: 10),
           ],
+
+          // Товары в продаже: дорисовываются следом за объявлениями.
+          ..._tovaryVkladki(_tovaryVProdazhe),
+
           // Индикатор подгрузки
           if (_isLoadingMore) ...[
             const SizedBox(height: 16),
@@ -1868,7 +1925,8 @@ class _MyListingsScreenState extends State<MyListingsScreen> {
   Widget _inactiveTab() {
     final filteredListings = _inactiveListings;
 
-    if (filteredListings.isEmpty) {
+    // Пусто только когда нет ни объявлений, ни снятых товаров.
+    if (filteredListings.isEmpty && _tovarySnyatye.isEmpty) {
       return _emptyTab(
         'assets/messages/non.png',
         'Неактивные пусты',
@@ -1897,6 +1955,10 @@ class _MyListingsScreenState extends State<MyListingsScreen> {
             _listingCard(filteredListings[i], 1),
             if (i < filteredListings.length - 1) const SizedBox(height: 10),
           ],
+
+          // Товары, снятые с продажи.
+          ..._tovaryVkladki(_tovarySnyatye),
+
           // Индикатор подгрузки
           if (_isLoadingMore) ...[
             const SizedBox(height: 16),
@@ -2063,7 +2125,8 @@ class _MyListingsScreenState extends State<MyListingsScreen> {
   Widget _moderationTab() {
     final filteredListings = _moderationListings;
 
-    if (filteredListings.isEmpty) {
+    // Пусто только когда нет ни объявлений, ни товаров, ждущих публикации.
+    if (filteredListings.isEmpty && _tovaryZhdut.isEmpty) {
       return _emptyTab(
         'assets/messages/non.png',
         'На модерации пусто',
@@ -2092,6 +2155,10 @@ class _MyListingsScreenState extends State<MyListingsScreen> {
             _listingCard(filteredListings[i], 3),
             if (i < filteredListings.length - 1) const SizedBox(height: 10),
           ],
+
+          // Товары, ждущие публикации: приехали прайсом и ещё не выставлены.
+          ..._tovaryVkladki(_tovaryZhdut),
+
           // Индикатор подгрузки
           if (_isLoadingMore) ...[
             const SizedBox(height: 16),
@@ -3002,6 +3069,182 @@ class _MyListingsScreenState extends State<MyListingsScreen> {
   // ─────────────────────────────────────────────
   // EMPTY TAB
   // ─────────────────────────────────────────────
+
+  /*
+   * КАРТОЧКА ТОВАРА В ОБЩЕМ СПИСКЕ (25.12.2026).
+   *
+   * Похожа на карточку объявления, но проще: у товара нет ни адреса, ни
+   * откликов, зато есть остаток и точка продаж. Пометка «товар» нужна,
+   * чтобы человек понимал, почему карточка ведёт себя иначе: нажатие
+   * открывает карточку товара, а не объявления.
+   */
+  Widget _kartochkaTovara(Map<String, dynamic> tovar) {
+    final nomer = tovar['id'] is int
+        ? tovar['id'] as int
+        : int.tryParse('${tovar['id']}');
+
+    final nazvanie = '${tovar['name'] ?? ''}'.trim();
+    final tochka = '${tovar['shop']?['name'] ?? ''}'.trim();
+
+    final ostatok = tovar['stock_quantity'] is int
+        ? tovar['stock_quantity'] as int
+        : int.tryParse('${tovar['stock_quantity']}');
+
+    return GestureDetector(
+      onTap: nomer == null
+          ? null
+          : () => Navigator.push(
+                context,
+                MaterialPageRoute(
+                  builder: (_) => ProductDetailsScreen(productId: nomer),
+                ),
+              ),
+      child: Container(
+        padding: const EdgeInsets.all(10),
+        decoration: BoxDecoration(
+          color: const Color(0xFF1F2C3A),
+          borderRadius: BorderRadius.circular(11),
+        ),
+        child: Row(
+          crossAxisAlignment: CrossAxisAlignment.start,
+          children: [
+            _kartinkaTovara(tovar),
+            const SizedBox(width: 10),
+            Expanded(
+              child: Column(
+                crossAxisAlignment: CrossAxisAlignment.start,
+                children: [
+                  Text(
+                    nazvanie.isEmpty ? 'Без названия' : nazvanie,
+                    maxLines: 2,
+                    overflow: TextOverflow.ellipsis,
+                    style: const TextStyle(
+                      color: Colors.white,
+                      fontSize: 14,
+                      fontWeight: FontWeight.w600,
+                    ),
+                  ),
+                  const SizedBox(height: 4),
+                  Text(
+                    _cenaTovara(tovar),
+                    style: const TextStyle(
+                      color: Colors.white,
+                      fontSize: 16,
+                      fontWeight: FontWeight.w700,
+                    ),
+                  ),
+                  const SizedBox(height: 5),
+                  Row(
+                    children: [
+                      Container(
+                        padding: const EdgeInsets.symmetric(
+                            horizontal: 6, vertical: 2),
+                        decoration: BoxDecoration(
+                          color: const Color(0xFFF6C64B).withValues(alpha: 0.16),
+                          borderRadius: BorderRadius.circular(5),
+                        ),
+                        child: const Text(
+                          'товар',
+                          style: TextStyle(
+                            color: Color(0xFFF6C64B),
+                            fontSize: 10,
+                            fontWeight: FontWeight.w600,
+                          ),
+                        ),
+                      ),
+                      const SizedBox(width: 6),
+                      Expanded(
+                        child: Text(
+                          [
+                            if (nomer != null) 'Т$nomer',
+                            if (ostatok != null) '$ostatok шт',
+                            if (tochka.isNotEmpty) tochka,
+                          ].join(' · '),
+                          maxLines: 1,
+                          overflow: TextOverflow.ellipsis,
+                          style: const TextStyle(
+                            color: Color(0xFF7F8EA1),
+                            fontSize: 11,
+                          ),
+                        ),
+                      ),
+                    ],
+                  ),
+                ],
+              ),
+            ),
+          ],
+        ),
+      ),
+    );
+  }
+
+  Widget _kartinkaTovara(Map<String, dynamic> tovar) {
+    String? ssylka;
+
+    final odna = '${tovar['image'] ?? ''}'.trim();
+
+    if (odna.startsWith('http')) {
+      ssylka = odna;
+    } else {
+      final spisok = tovar['images'];
+
+      if (spisok is List) {
+        for (final adres in spisok) {
+          final tekst = '$adres'.trim();
+
+          if (tekst.startsWith('http')) {
+            ssylka = tekst;
+            break;
+          }
+        }
+      }
+    }
+
+    Widget zaglushka() => Container(
+          color: Colors.white10,
+          alignment: Alignment.center,
+          child: const Icon(Icons.image_outlined,
+              color: Colors.white24, size: 22),
+        );
+
+    return ClipRRect(
+      borderRadius: BorderRadius.circular(8),
+      child: SizedBox(
+        width: 58,
+        height: 58,
+        child: ssylka == null
+            ? zaglushka()
+            : Image.network(
+                ssylka,
+                fit: BoxFit.cover,
+                errorBuilder: (_, __, ___) => zaglushka(),
+              ),
+      ),
+    );
+  }
+
+  String _cenaTovara(Map<String, dynamic> tovar) {
+    final cena = tovar['price'];
+    final chislo = cena is num ? cena : num.tryParse('${cena ?? ''}');
+
+    if (chislo == null) return 'цена не указана';
+
+    return '${chislo.toStringAsFixed(0)} ₽';
+  }
+
+  /// Карточки товаров в конец вкладки.
+  List<Widget> _tovaryVkladki(List<Map<String, dynamic>> tovary) {
+    if (tovary.isEmpty) return const [];
+
+    return [
+      const SizedBox(height: 10),
+      for (int i = 0; i < tovary.length; i++) ...[
+        _kartochkaTovara(tovary[i]),
+        if (i < tovary.length - 1) const SizedBox(height: 10),
+      ],
+    ];
+  }
 
   Widget _emptyTab(String imagePath, String title, String description) {
     return Center(
