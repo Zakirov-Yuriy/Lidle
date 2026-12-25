@@ -37,6 +37,7 @@ import 'dart:convert';
 import 'package:flutter/material.dart';
 
 import 'package:lidle/core/logger.dart';
+import 'package:lidle/pages/profile_dashboard/profile_dashboard.dart';
 import 'package:lidle/main.dart' show navigatorKey;
 import 'package:lidle/models/message_model.dart';
 import 'package:lidle/pages/bookings/my_bookings_screen.dart';
@@ -46,7 +47,6 @@ import 'package:lidle/pages/products/order_details_screen.dart';
 import 'package:lidle/pages/profile_dashboard/offers/price_offers_empty_page.dart';
 import 'package:lidle/pages/profile_dashboard/responses/responses_empty_page.dart';
 import 'package:lidle/pages/profile_dashboard/reviews/reviews_empty_page.dart';
-import 'package:lidle/pages/profile_dashboard/my_listings/my_listings_screen.dart';
 import 'package:lidle/pages/products/product_reviews_screen.dart';
 import 'package:lidle/services/api/chat_api.dart';
 import 'package:lidle/services/orders_service.dart';
@@ -221,11 +221,13 @@ class PushRouter {
        * ЕЖЕДНЕВНАЯ СТАТИСТИКА (задача 107, 15.12.2026).
        *
        * Чисел в уведомлении нет сознательно, человек идёт смотреть их на
-       * экран. Ведём в «Мои объявления»: там у каждого объявления свои
-       * показатели, и оттуда же открывается подробная статистика.
+       * экран.
        */
       case 'daily_stats':
-        _push(const MyListingsScreen());
+        // С 25.12.2026 ведём в кабинет и сразу открываем окно сводки.
+        // Раньше открывался список объявлений: показатели там разбросаны по
+        // карточкам, и ответа на вопрос «что вчера было» человек не получал.
+        _push(const ProfileDashboard(pokazatStatistiku: true));
 
         return;
 

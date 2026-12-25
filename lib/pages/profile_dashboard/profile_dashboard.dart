@@ -3,6 +3,7 @@ import 'dart:io';
 import 'package:flutter/material.dart';
 import 'package:lidle/services/api/coins_api.dart';
 import 'package:lidle/services/api/products_cabinet_api.dart';
+import 'package:lidle/pages/profile_dashboard/stats/okno_statistiki.dart';
 import 'package:lidle/widgets/moneta/moneta_lidle.dart';
 import 'package:lidle/pages/profile_dashboard/coins/istoriya_monet_screen.dart';
 import 'package:flutter/services.dart' show rootBundle;
@@ -196,7 +197,14 @@ class _PurchaseEntry {
 class ProfileDashboard extends StatefulWidget {
   static const routeName = '/profile-dashboard';
 
-  const ProfileDashboard({super.key});
+  /// Сразу открыть окно «Статистика за вчера» (25.12.2026).
+  ///
+  /// Ставится при переходе из утреннего уведомления: человек нажал на
+  /// «Статистика за вчера» и должен увидеть именно её, а не экран, где её
+  /// ещё надо искать.
+  final bool pokazatStatistiku;
+
+  const ProfileDashboard({super.key, this.pokazatStatistiku = false});
 
   @override
   State<ProfileDashboard> createState() => _ProfileDashboardState();
@@ -319,6 +327,16 @@ class _ProfileDashboardState extends State<ProfileDashboard>
     }
 
     _loadActivePurchases();
+
+    // Окно статистики по переходу из уведомления. Ждём первого кадра:
+    // раньше него дерева экранов ещё нет, и показывать окно не на чем.
+    if (widget.pokazatStatistiku) {
+      WidgetsBinding.instance.addPostFrameCallback((_) {
+        if (mounted) {
+          pokazatStatistikuZaVchera(context);
+        }
+      });
+    }
     // 🏪 Подтягиваем актуальное название компании (магазина) с сервера
     _loadCompanyName();
 
@@ -1116,6 +1134,25 @@ class _ProfileDashboardState extends State<ProfileDashboard>
                                           onTap: () => Navigator.of(
                                             context,
                                           ).pushNamed(ReviewsEmptyPage.routeName),
+                                        ),
+
+                                        // Статистика за вчера (25.12.2026).
+                                        //
+                                        // Третья карточка в том же ряду:
+                                        // сюда же ведёт утреннее
+                                        // уведомление, но человек вправе
+                                        // открыть сводку и сам, в любой
+                                        // момент, а не только по нажатию на
+                                        // уведомление, которое легко
+                                        // смахнуть.
+                                        SizedBox(width: 10),
+                                        _QuickCard(
+                                          iconPath:
+                                              'assets/profile_dashboard/stats-bars.svg',
+                                          title: 'Статистика',
+                                          subtitle: 'за вчера',
+                                          onTap: () =>
+                                              pokazatStatistikuZaVchera(context),
                                         ),
                                       ],
                                     ),
