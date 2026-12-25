@@ -146,6 +146,14 @@ class _MyListingsScreenState extends State<MyListingsScreen> {
   /// кончился ручной ввод штрих-кода 23.12.2026.
   final TextEditingController _ostatokVozvrata = TextEditingController();
 
+  /// Какая страница товаров уже загружена, по вкладкам (25.12.2026).
+  ///
+  /// Ключ это номер вкладки: 0 активные, 1 неактивные, 2 архив, 3 модерация,
+  /// 4 CRM. Товары подгружаются по мере прокрутки, как объявления: на вкладке
+  /// CRM их шесть с лишним сотен, и показывать первые пятьдесят значит
+  /// обещать в подписи то, чего человек не долистает.
+  final Map<int, int> _stranicaTovarov = {0: 1, 1: 1, 2: 1, 3: 1, 4: 1};
+
   List<UserAdvert> _activeListings = [];
   List<UserAdvert> _inactiveListings = [];
   List<UserAdvert> _archiveListings = [];
@@ -334,7 +342,15 @@ class _MyListingsScreenState extends State<MyListingsScreen> {
 
   /// Достигнут ли конец списка для текущей вкладки.
   bool _currentTabIsLastPage() {
-    switch (_currentTab) {
+    // Кончиться должны И объявления, И товары: подгрузка идёт сначала по
+    // объявлениям, потом по товарам (25.12.2026).
+    return _obyavleniyaKonchilis(_currentTab) &&
+        _tovaryKonchilis(_currentTab);
+  }
+
+  /// Кончились ли страницы ОБЪЯВЛЕНИЙ этой вкладки.
+  bool _obyavleniyaKonchilis(int tab) {
+    switch (tab) {
       case 0:
         return _activeIsLastPage;
       case 1:
@@ -512,6 +528,120 @@ class _MyListingsScreenState extends State<MyListingsScreen> {
   /// есть товары, но нет объявлений нужного состояния, из списка выпадал, а
   /// выбор перескакивал на чужой каталог: выбрал одежду, нажал «На
   /// модерации», оказался в недвижимости. Поймали 25.12.2026.
+  /// Список товаров этой вкладки. Пустой, если во вкладке товаров не бывает.
+  List<Map<String, dynamic>> _spisokTovarov(int tab) {
+    switch (tab) {
+      case 0:
+        return _tovaryVProdazhe;
+      case 1:
+        return _tovarySnyatye;
+      case 2:
+        return _tovaryVArhive;
+      case 3:
+        return _tovaryZhdut;
+      case 4:
+        return _tovaryIzZagruzok;
+      default:
+        return const [];
+    }
+  }
+
+  /// Сколько ВСЕГО товаров в этой вкладке, по ответу сервера.
+  int _vsegoTovarov(int tab) {
+    switch (tab) {
+      case 0:
+        return _vsegoVProdazhe;
+      case 1:
+        return _vsegoSnyatyh;
+      case 2:
+        return _vsegoVArhive;
+      case 3:
+        return _vsegoZhdut;
+      case 4:
+        return _vsegoIzZagruzok;
+      default:
+        return 0;
+    }
+  }
+
+  /// Все ли товары этой вкладки уже на экране.
+  bool _tovaryKonchilis(int tab) {
+    return _spisokTovarov(tab).length >= _vsegoTovarov(tab);
+  }
+
+  /// Положить подгруженную страницу товаров в нужный список.
+  void _dobavitTovary(int tab, List<Map<String, dynamic>> pribylo) {
+    switch (tab) {
+      case 0:
+        _tovaryVProdazhe = [..._tovaryVProdazhe, ...pribylo];
+        break;
+      case 1:
+        _tovarySnyatye = [..._tovarySnyatye, ...pribylo];
+        break;
+      case 2:
+        _tovaryVArhive = [..._tovaryVArhive, ...pribylo];
+        break;
+      case 3:
+        _tovaryZhdut = [..._tovaryZhdut, ...pribylo];
+        break;
+      case 4:
+        _tovaryIzZagruzok = [..._tovaryIzZagruzok, ...pribylo];
+        break;
+    }
+  }
+
+  /// Подгрузить следующую страницу ТОВАРОВ текущей вкладки (25.12.2026).
+  ///
+  /// Зовётся, когда объявления во вкладке кончились: сначала человек
+  /// пролистывает объявления, потом идут товары, и порядок на экране такой
+  /// же, как порядок загрузки.
+  Future<void> _podgruzitTovary(int tab) async {
+    final sleduyushchaya = (_stranicaTovarov[tab] ?? 1) + 1;
+
+    final itog = await ProductsCabinetApi.moiTovary(
+      switch (tab) {
+        0 => 1,
+        1 => 2,
+        2 => 3,
+        3 => 0,
+        _ => null,
+      },
+      stranica: sleduyushchaya,
+
+      // Отбор тот же, что при первой загрузке, иначе вторая страница
+      // придёт из другого набора. Та же причина, что у объявлений в CRM.
+      razdel: tab == 4 ? null : _selectedCategoryId,
+      tolkoIzZagruzok: tab == 4,
+    );
+
+    if (!mounted) return;
+
+    setState(() {
+      _stranicaTovarov[tab] = sleduyushchaya;
+      _dobavitTovary(tab, itog.tovary);
+
+      // Число всего берём свежее: пока человек листал, товар могли завести
+      // или снять.
+      switch (tab) {
+        case 0:
+          _vsegoVProdazhe = itog.vsego;
+          break;
+        case 1:
+          _vsegoSnyatyh = itog.vsego;
+          break;
+        case 2:
+          _vsegoVArhive = itog.vsego;
+          break;
+        case 3:
+          _vsegoZhdut = itog.vsego;
+          break;
+        case 4:
+          _vsegoIzZagruzok = itog.vsego;
+          break;
+      }
+    });
+  }
+
   bool _estTovaryVoVkladke(int tab) {
     switch (tab) {
       case 0:
@@ -763,6 +893,10 @@ class _MyListingsScreenState extends State<MyListingsScreen> {
       if (!mounted) return;
 
       setState(() {
+        // Полная перезагрузка: счёт страниц начинается заново, иначе
+        // подгрузка продолжила бы с середины прежнего набора.
+        _stranicaTovarov.updateAll((_, __) => 1);
+
         _tovaryVProdazhe = itogi[0].tovary;
         _tovarySnyatye = itogi[1].tovary;
         _tovaryZhdut = itogi[2].tovary;
@@ -1220,6 +1354,26 @@ class _MyListingsScreenState extends State<MyListingsScreen> {
     if (_isLoadingMore || _currentTabIsLastPage()) return;
 
     final int tab = _currentTab;
+
+    // Объявления кончились, но товары ещё есть: дальше листаем их.
+    if (_obyavleniyaKonchilis(tab) && !_tovaryKonchilis(tab)) {
+      if (mounted) {
+        setState(() => _isLoadingMore = true);
+      }
+
+      try {
+        await _podgruzitTovary(tab);
+      } catch (_) {
+        // Список построен вокруг объявлений, и ронять его из-за товаров
+        // нельзя: не достали страницу, значит просто не дорисовали.
+      } finally {
+        if (mounted) {
+          setState(() => _isLoadingMore = false);
+        }
+      }
+
+      return;
+    }
 
     try {
       final token = HiveService.getUserData('token') as String?;

@@ -775,6 +775,10 @@ class ProductsCabinetApi {
     int skolko = 50,
     int? razdel,
     bool tolkoIzZagruzok = false,
+
+    /// Какую страницу просим. Список кабинета подгружает товары по мере
+    /// прокрутки, как и объявления (25.12.2026).
+    int stranica = 1,
   }) async {
     try {
       // Раздел тот же, что у объявлений: справочник один, просто у товаров
@@ -790,7 +794,8 @@ class ProductsCabinetApi {
       final poSostoyaniyu = status == null ? '' : '&status=$status';
 
       final otvet = await ApiService.get(
-        '/me/products?per_page=$skolko&page=1$poSostoyaniyu$poRazdelu$izZagruzok',
+        '/me/products?per_page=$skolko&page=$stranica'
+        '$poSostoyaniyu$poRazdelu$izZagruzok',
       );
 
       final data = otvet['data'];
