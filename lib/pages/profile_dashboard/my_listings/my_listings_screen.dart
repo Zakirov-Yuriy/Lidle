@@ -137,6 +137,15 @@ class _MyListingsScreenState extends State<MyListingsScreen> {
   List<Map<String, dynamic>> _tovaryVArhive = [];
   int _vsegoVArhive = 0;
 
+  /// Поле «сколько привезли» для возврата из архива.
+  ///
+  /// ЖИВЁТ В СОСТОЯНИИ ЭКРАНА, а не внутри окна. Созданное на время окна и
+  /// уничтоженное сразу после нажатия, оно роняло приложение: окно в этот
+  /// момент ещё доигрывает анимацию закрытия и продолжает рисовать поле уже
+  /// уничтоженным управлением. Поймали 25.12.2026, и это второй раз: тем же
+  /// кончился ручной ввод штрих-кода 23.12.2026.
+  final TextEditingController _ostatokVozvrata = TextEditingController();
+
   List<UserAdvert> _activeListings = [];
   List<UserAdvert> _inactiveListings = [];
   List<UserAdvert> _archiveListings = [];
@@ -216,6 +225,7 @@ class _MyListingsScreenState extends State<MyListingsScreen> {
   void dispose() {
     _outerScrollController.removeListener(_onOuterScroll);
     _outerScrollController.dispose();
+    _ostatokVozvrata.dispose();
     super.dispose();
   }
 
@@ -3500,10 +3510,7 @@ class _MyListingsScreenState extends State<MyListingsScreen> {
   /// кончился, и вернуть его с нулём значит отправить обратно тем же
   /// правилом, не дав человеку понять, что произошло.
   Future<void> _vernutTovarIzArhiva(int nomer) async {
-    // Управление держим здесь, а не в построителе окна: созданное на время
-    // диалога и сразу уничтоженное даёт красную вспышку на время анимации
-    // закрытия. Обжигались 23.12.2026 на ручном вводе кода.
-    final pole = TextEditingController();
+    _ostatokVozvrata.clear();
 
     final skolko = await showDialog<int>(
       context: context,
@@ -3524,7 +3531,7 @@ class _MyListingsScreenState extends State<MyListingsScreen> {
             ),
             const SizedBox(height: 12),
             TextField(
-              controller: pole,
+              controller: _ostatokVozvrata,
               autofocus: true,
               keyboardType: TextInputType.number,
               inputFormatters: [FilteringTextInputFormatter.digitsOnly],
@@ -3546,7 +3553,7 @@ class _MyListingsScreenState extends State<MyListingsScreen> {
           ),
           TextButton(
             onPressed: () {
-              final chislo = int.tryParse(pole.text.trim()) ?? 0;
+              final chislo = int.tryParse(_ostatokVozvrata.text.trim()) ?? 0;
 
               Navigator.pop(context, chislo > 0 ? chislo : null);
             },
@@ -3558,8 +3565,6 @@ class _MyListingsScreenState extends State<MyListingsScreen> {
         ],
       ),
     );
-
-    pole.dispose();
 
     if (skolko == null || !mounted) return;
 
