@@ -217,9 +217,14 @@ class PhoneDialog extends StatelessWidget {
     // выходил за экран; список номеров делаем прокручиваемым.
     final maxHeight = MediaQuery.of(context).size.height * 0.7;
 
-    // Показываем только два последних номера.
+    // Показываем ПЕРВЫЕ два номера (25.12.2026).
+    //
+    // Раньше брались два последних, и у продавца с длинным списком покупатель
+    // видел одни номера, а сам продавец в своих контактных данных другие: тот
+    // экран показывает первые два. Человек звонил по номеру, который продавец
+    // у себя вовсе не видел.
     final visibleNumbers = phoneNumbers.length > 2
-        ? phoneNumbers.sublist(phoneNumbers.length - 2)
+        ? phoneNumbers.sublist(0, 2)
         : phoneNumbers;
     return Dialog(
       backgroundColor: primaryBackground,

@@ -918,6 +918,43 @@ class _ContactDataScreenState extends State<ContactDataScreen>
         }
       }
 
+      /*
+       * ПУСТОЕ ПОЛЕ ЗНАЧИТ «УДАЛИТЬ НОМЕР» (25.12.2026).
+       *
+       * Раньше пустое поле не значило ничего: условие ниже пропускало его, и
+       * человек, стерев номер и нажав «Сохранить», получал прежний номер
+       * обратно при следующем открытии экрана. Удалить свой телефон было
+       * нельзя вовсе.
+       *
+       * Сервер при удалении подставляет в объявления первый оставшийся
+       * номер, а последний удалять отказывается и говорит почему.
+       */
+      final telefonnyeOshibki = <String>[];
+
+      Future<void> udalitTelefon(int id, String chto) async {
+        try {
+          final otvet = await ContactService.deletePhone(id: id, token: token);
+
+          if (otvet['success'] == false) {
+            telefonnyeOshibki.add(
+              '$chto: ${otvet['message'] ?? 'не удалось удалить'}',
+            );
+          }
+        } catch (e) {
+          telefonnyeOshibki.add(
+            '$chto: ${'$e'.replaceFirst('Exception: ', '')}',
+          );
+        }
+      }
+
+      if (updatedPhone1.isEmpty && _phone1Id != null) {
+        await udalitTelefon(_phone1Id!, 'Телефон 1');
+      }
+
+      if (updatedPhone2.isEmpty && _phone2Id != null) {
+        await udalitTelefon(_phone2Id!, 'Телефон 2');
+      }
+
       // Обновляем или добавляем первый телефон
       if (updatedPhone1.isNotEmpty) {
         try {
@@ -1152,6 +1189,10 @@ class _ContactDataScreenState extends State<ContactDataScreen>
           if (nameError != null) nameError,
           ...addressErrors,
           ...messengerErrors,
+
+          // Отказ сервера на удаление номера человек должен видеть: иначе
+          // экран скажет «сохранено», а номер останется на месте.
+          ...telefonnyeOshibki,
         ];
 
         if (saveErrors.isEmpty) {
