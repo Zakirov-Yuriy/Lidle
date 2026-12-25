@@ -116,6 +116,12 @@ class _MyListingsScreenState extends State<MyListingsScreen> {
   List<Map<String, dynamic>> _tovarySnyatye = [];
   List<Map<String, dynamic>> _tovaryZhdut = [];
 
+  /// Вкладка «CRM»: товары, приехавшие загрузкой, в продаже.
+  ///
+  /// Эта вкладка про происхождение, а не про состояние: там лежит всё, что
+  /// пришло из файлов и фидов. Товары из прайса туда же и относятся.
+  List<Map<String, dynamic>> _tovaryIzZagruzok = [];
+
   List<UserAdvert> _activeListings = [];
   List<UserAdvert> _inactiveListings = [];
   List<UserAdvert> _archiveListings = [];
@@ -656,10 +662,18 @@ class _MyListingsScreenState extends State<MyListingsScreen> {
   /// них, а не ошибку во весь экран.
   Future<void> _zagruzitTovary() async {
     try {
+      // Раздел берём тот же, что выбран для объявлений. Не выбран, значит
+      // показываем все свои товары: так же ведёт себя и список объявлений.
+      final razdel = _selectedCategoryId;
+
       final itogi = await Future.wait([
-        ProductsCabinetApi.moiTovary(1),
-        ProductsCabinetApi.moiTovary(2),
-        ProductsCabinetApi.moiTovary(0),
+        ProductsCabinetApi.moiTovary(1, razdel: razdel),
+        ProductsCabinetApi.moiTovary(2, razdel: razdel),
+        ProductsCabinetApi.moiTovary(0, razdel: razdel),
+
+        // Вкладка «CRM» живёт без отбора по разделу, как и у объявлений:
+        // там показывают всё пришедшее из файлов и фидов.
+        ProductsCabinetApi.moiTovary(1, tolkoIzZagruzok: true),
       ]);
 
       if (!mounted) return;
@@ -668,6 +682,7 @@ class _MyListingsScreenState extends State<MyListingsScreen> {
         _tovaryVProdazhe = itogi[0];
         _tovarySnyatye = itogi[1];
         _tovaryZhdut = itogi[2];
+        _tovaryIzZagruzok = itogi[3];
       });
     } catch (_) {
       // Молчим намеренно, см. пояснение выше.
@@ -799,6 +814,9 @@ class _MyListingsScreenState extends State<MyListingsScreen> {
 
   /// Загрузить объявления по всему каталогу (все страницы)
   Future<void> _loadListingsByCatalog(int catalogId) async {
+    // Сменили каталог, значит сменился и раздел: товары пересобираем.
+    _zagruzitTovary();
+
     try {
       final token = HiveService.getUserData('token') as String?;
       if (token == null) {
@@ -914,6 +932,10 @@ class _MyListingsScreenState extends State<MyListingsScreen> {
 
   /// Загрузить объявления по выбранной категории (первая страница) - для фильтрации
   Future<void> _loadListingsByCategory(int categoryId) async {
+    // Товары отбираются по тому же разделу, поэтому перезагружаем их вместе
+    // с объявлениями: иначе в новом разделе остались бы прежние товары.
+    _zagruzitTovary();
+
     try {
       final token = HiveService.getUserData('token') as String?;
       if (token == null) {
@@ -1060,21 +1082,25 @@ class _MyListingsScreenState extends State<MyListingsScreen> {
     }
   }
 
-  /// Полное количество объявлений во вкладке (meta.total с сервера).
+  /// Сколько всего в этой вкладке, с учётом товаров.
+  ///
+  /// Число объявлений приходит с сервера, товары добавляем своим числом:
+  /// иначе подпись на вкладке не совпадает с тем, что человек видит в
+  /// списке, и это сразу читается как ошибка.
   int _tabTotal(int tab) {
     switch (tab) {
       case 4:
-        return _crmTotal;
+        return _crmTotal + _tovaryIzZagruzok.length;
       case 5:
         return _manualTotal;
       case 0:
-        return _activeTotal;
+        return _activeTotal + _tovaryVProdazhe.length;
       case 1:
-        return _inactiveTotal;
+        return _inactiveTotal + _tovarySnyatye.length;
       case 2:
         return _archiveTotal;
       case 3:
-        return _moderationTotal;
+        return _moderationTotal + _tovaryZhdut.length;
       default:
         return 0;
     }
@@ -2050,7 +2076,8 @@ class _MyListingsScreenState extends State<MyListingsScreen> {
 
     final filteredListings = _crmListings;
 
-    if (filteredListings.isEmpty) {
+    // Пусто только когда нет ни объявлений из фида, ни товаров из загрузок.
+    if (filteredListings.isEmpty && _tovaryIzZagruzok.isEmpty) {
       return _emptyTab(
         'assets/messages/non.png',
         'CRM пусто',
@@ -2069,6 +2096,11 @@ class _MyListingsScreenState extends State<MyListingsScreen> {
           _listingCard(filteredListings[i], 0),
           if (i < filteredListings.length - 1) const SizedBox(height: 10),
         ],
+
+        // Товары, приехавшие загрузкой: эта вкладка про происхождение, а
+        // не про состояние, и прайс сюда относится так же, как фид.
+        ..._tovaryVkladki(_tovaryIzZagruzok),
+
         if (_isLoadingMore) ..._loadingMoreIndicator(),
       ],
     );
