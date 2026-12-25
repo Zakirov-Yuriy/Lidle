@@ -472,6 +472,14 @@ class _MyListingsScreenState extends State<MyListingsScreen> {
   /// текущий выбор каталога/категории, если он остаётся доступным, иначе берёт
   /// первый. Меняет ТОЛЬКО поля состояния — вызывать внутри setState, без
   /// сетевых загрузок.
+  /// Человек сам выбрал каталог в чипсах.
+  ///
+  /// Пока не выбрал, на «Активных» первым встаёт каталог недвижимости
+  /// (12.10.2026, решение заказчика). После его выбора правило молчит:
+  /// иначе каждый переход на «Активные» утаскивал бы из выбранного раздела
+  /// в недвижимость. Поймали 25.12.2026.
+  bool _chelovekVybralKatalog = false;
+
   /// Есть ли в этой вкладке товары.
   ///
   /// Товары лежат отдельно от метаданных объявлений, и список каталогов
@@ -575,8 +583,9 @@ class _MyListingsScreenState extends State<MyListingsScreen> {
 
       // На «Активных» первым показываем каталог недвижимости (12.10.2026,
       // решение заказчика): это основной раздел площадки, и открывать вкладку
-      // на случайном каталоге незачем.
-      if (tab == 0) {
+      // на случайном каталоге незачем. Но только пока человек не выбрал
+      // каталог сам: его выбор важнее умолчания.
+      if (tab == 0 && !_chelovekVybralKatalog) {
         _preferRealEstate(tab);
       }
     });
@@ -803,7 +812,7 @@ class _MyListingsScreenState extends State<MyListingsScreen> {
 
             // То же правило, что и при переключении вкладки вручную: на
             // «Активных» первым идёт каталог недвижимости (12.10.2026).
-            if (_currentTab == 0) {
+            if (_currentTab == 0 && !_chelovekVybralKatalog) {
               _preferRealEstate(_currentTab);
             }
 
@@ -823,7 +832,7 @@ class _MyListingsScreenState extends State<MyListingsScreen> {
                   _currentTab = t;
                   _recomputeVisibleForTab(t);
 
-                  if (t == 0) {
+                  if (t == 0 && !_chelovekVybralKatalog) {
                     _preferRealEstate(t);
                   }
                 });
@@ -1596,6 +1605,9 @@ class _MyListingsScreenState extends State<MyListingsScreen> {
                                               _currentTab,
                                             );
                                         setState(() {
+                                          // Выбор человека: дальше не уводим
+                                          // его в недвижимость на «Активных».
+                                          _chelovekVybralKatalog = true;
                                           _selectedCatalogIndex = index;
                                           _selectedCatalogId =
                                               _visibleCatalogs[index].catalogId;
