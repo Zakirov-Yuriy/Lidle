@@ -40,6 +40,7 @@ class _PravkaTovaraScreenState extends State<PravkaTovaraScreen> {
   late final TextEditingController _opisanie;
   late final TextEditingController _shtrihKod;
   late final TextEditingController _nomerVMagazine;
+  late final TextEditingController _kodMarkirovki;
 
   bool _sohranyaem = false;
 
@@ -53,6 +54,7 @@ class _PravkaTovaraScreenState extends State<PravkaTovaraScreen> {
     _opisanie = TextEditingController(text: tekst('description'));
     _shtrihKod = TextEditingController(text: tekst('barcode'));
     _nomerVMagazine = TextEditingController(text: tekst('shop_code'));
+    _kodMarkirovki = TextEditingController(text: tekst('marking_code'));
 
     // Цена приходит числом, и хвост с нулями человеку не нужен.
     final cena = widget.tovar['price'];
@@ -73,6 +75,7 @@ class _PravkaTovaraScreenState extends State<PravkaTovaraScreen> {
     _opisanie.dispose();
     _shtrihKod.dispose();
     _nomerVMagazine.dispose();
+    _kodMarkirovki.dispose();
     super.dispose();
   }
 
@@ -125,6 +128,7 @@ class _PravkaTovaraScreenState extends State<PravkaTovaraScreen> {
         // человек мог вписать его по ошибке.
         barcode: _shtrihKod.text.trim(),
         shopCode: _nomerVMagazine.text.trim(),
+        markingCode: _kodMarkirovki.text.trim(),
       );
 
       if (!mounted) return;
@@ -156,6 +160,16 @@ class _PravkaTovaraScreenState extends State<PravkaTovaraScreen> {
     setState(() => _shtrihKod.text = kod);
   }
 
+  /// Код маркировки читается тем же сканером: он печатается квадратом из
+  /// точек, а форматы мы сканеру не ограничивали.
+  Future<void> _otskanirovatMarkirovku() async {
+    final kod = await otskanirovatKod(context);
+
+    if (kod == null || !mounted) return;
+
+    setState(() => _kodMarkirovki.text = kod);
+  }
+
   @override
   Widget build(BuildContext context) {
     return Scaffold(
@@ -181,6 +195,24 @@ class _PravkaTovaraScreenState extends State<PravkaTovaraScreen> {
               naSkaner: _otskanirovat,
             ),
             _pole('Номер в магазине', _nomerVMagazine, bezProbelov: true),
+            _pole(
+              'Код маркировки, честный знак',
+              _kodMarkirovki,
+              bezProbelov: true,
+              naSkaner: _otskanirovatMarkirovku,
+            ),
+
+            // Предупреждение видно только у маркированного товара: остальным
+            // оно ни к чему, а правило неочевидное.
+            if (_kodMarkirovki.text.trim().isNotEmpty)
+              const Padding(
+                padding: EdgeInsets.only(bottom: 14),
+                child: Text(
+                  'У товара с кодом маркировки карточка уходит в архив, '
+                  'когда остаток доходит до нуля. Из архива её можно вернуть.',
+                  style: TextStyle(color: Colors.white70, fontSize: 12),
+                ),
+              ),
 
             const SizedBox(height: 10),
             GestureDetector(

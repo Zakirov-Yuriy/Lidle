@@ -1,4 +1,5 @@
 import 'package:flutter/material.dart';
+import 'package:flutter/services.dart' show FilteringTextInputFormatter;
 import 'package:lidle/services/api/products_cabinet_api.dart';
 import 'package:lidle/pages/products/product_details_screen.dart';
 import 'package:lidle/pages/products/pravka_tovara_screen.dart';
@@ -128,6 +129,13 @@ class _MyListingsScreenState extends State<MyListingsScreen> {
   int _vsegoSnyatyh = 0;
   int _vsegoZhdut = 0;
   int _vsegoIzZagruzok = 0;
+
+  /// Товары в архиве (25.12.2026, честный знак).
+  ///
+  /// Маркированный товар кончился, карточка ушла с витрины, но осталась:
+  /// код маркировки привязан к проданной упаковке, и терять след нельзя.
+  List<Map<String, dynamic>> _tovaryVArhive = [];
+  int _vsegoVArhive = 0;
 
   List<UserAdvert> _activeListings = [];
   List<UserAdvert> _inactiveListings = [];
@@ -500,6 +508,8 @@ class _MyListingsScreenState extends State<MyListingsScreen> {
         return _tovaryVProdazhe.isNotEmpty;
       case 1:
         return _tovarySnyatye.isNotEmpty;
+      case 2:
+        return _tovaryVArhive.isNotEmpty;
       case 3:
         return _tovaryZhdut.isNotEmpty;
       case 4:
@@ -735,6 +745,9 @@ class _MyListingsScreenState extends State<MyListingsScreen> {
         // состоянию: загруженное прайсом попадает туда целиком, хоть в
         // продаже, хоть ждущее публикации, хоть снятое (25.12.2026).
         ProductsCabinetApi.moiTovary(null, tolkoIzZagruzok: true),
+
+        // Архив: кончившиеся маркированные товары (25.12.2026).
+        ProductsCabinetApi.moiTovary(3, razdel: razdel),
       ]);
 
       if (!mounted) return;
@@ -749,6 +762,9 @@ class _MyListingsScreenState extends State<MyListingsScreen> {
         _vsegoSnyatyh = itogi[1].vsego;
         _vsegoZhdut = itogi[2].vsego;
         _vsegoIzZagruzok = itogi[3].vsego;
+
+        _tovaryVArhive = itogi[4].tovary;
+        _vsegoVArhive = itogi[4].vsego;
       });
     } catch (_) {
       // Молчим намеренно, см. пояснение выше.
@@ -1164,7 +1180,7 @@ class _MyListingsScreenState extends State<MyListingsScreen> {
       case 1:
         return _inactiveTotal + _vsegoSnyatyh;
       case 2:
-        return _archiveTotal;
+        return _archiveTotal + _vsegoVArhive;
       case 3:
         return _moderationTotal + _vsegoZhdut;
       default:
@@ -2081,7 +2097,8 @@ class _MyListingsScreenState extends State<MyListingsScreen> {
   Widget _archiveTab() {
     final filteredListings = _archiveListings;
 
-    if (filteredListings.isEmpty) {
+    // Пусто только когда нет ни объявлений, ни товаров в архиве.
+    if (filteredListings.isEmpty && _tovaryVArhive.isEmpty) {
       return _emptyTab(
         'assets/messages/non.png',
         'Архив пуст',
@@ -2110,6 +2127,10 @@ class _MyListingsScreenState extends State<MyListingsScreen> {
             _listingCard(filteredListings[i], 2),
             if (i < filteredListings.length - 1) const SizedBox(height: 10),
           ],
+
+          // Товары, ушедшие в архив (25.12.2026).
+          ..._tovaryVkladki(_tovaryVArhive),
+
           // Индикатор подгрузки
           if (_isLoadingMore) ...[
             const SizedBox(height: 16),
@@ -3189,6 +3210,10 @@ class _MyListingsScreenState extends State<MyListingsScreen> {
     final tochka = '${tovar['shop']?['name'] ?? ''}'.trim();
     final vProdazhe = '${tovar['status'] ?? ''}' == '1';
 
+    // Архив: маркированный товар кончился (25.12.2026). Кнопки у такой
+    // карточки другие, и пометка тоже своя.
+    final vArhive = '${tovar['status'] ?? ''}' == '3';
+
     final ostatok = tovar['stock_quantity'] is int
         ? tovar['stock_quantity'] as int
         : int.tryParse('${tovar['stock_quantity']}');
@@ -3264,6 +3289,34 @@ class _MyListingsScreenState extends State<MyListingsScreen> {
                             ),
                           ),
                           const SizedBox(width: 6),
+
+                          // Пометка архива (25.12.2026): вкладка «Архив»
+                          // говорит об этом сама, а вот в «CRM» и в поиске
+                          // архивная карточка стоит рядом с обычными.
+                          if (vArhive) ...[
+                            Container(
+                              padding: const EdgeInsets.symmetric(
+                                horizontal: 6,
+                                vertical: 2,
+                              ),
+                              decoration: BoxDecoration(
+                                color: const Color(
+                                  0xFF7F8EA1,
+                                ).withValues(alpha: 0.18),
+                                borderRadius: BorderRadius.circular(5),
+                              ),
+                              child: const Text(
+                                'в архиве',
+                                style: TextStyle(
+                                  color: Color(0xFFBCC7D4),
+                                  fontSize: 10,
+                                  fontWeight: FontWeight.w600,
+                                ),
+                              ),
+                            ),
+                            const SizedBox(width: 6),
+                          ],
+
                           Expanded(
                             child: Text(
                               [
@@ -3356,13 +3409,22 @@ class _MyListingsScreenState extends State<MyListingsScreen> {
                 child: _actionButton(
                   // Снятый товар предлагаем вернуть в продажу: кнопка всегда
                   // показывает обратное тому, в каком он сейчас состоянии.
-                  vProdazhe ? 'Деактивировать' : 'Активировать',
-                  vProdazhe
-                      ? const Color(0xFFE3E335)
-                      : const Color(0xFF00D084),
+                  // Архивный возвращается отдельно, с новым остатком: он
+                  // кончился, и вернуть его с нулём значит тут же отправить
+                  // обратно в архив.
+                  vArhive
+                      ? 'Вернуть в продажу'
+                      : (vProdazhe ? 'Деактивировать' : 'Активировать'),
+                  vArhive
+                      ? const Color(0xFF00D084)
+                      : (vProdazhe
+                            ? const Color(0xFFE3E335)
+                            : const Color(0xFF00D084)),
                   onPressed: nomer == null
                       ? null
-                      : () => _pereklyuchitTovar(nomer, vProdazhe),
+                      : () => vArhive
+                            ? _vernutTovarIzArhiva(nomer)
+                            : _pereklyuchitTovar(nomer, vProdazhe),
                 ),
               ),
               const SizedBox(width: 10),
@@ -3432,6 +3494,100 @@ class _MyListingsScreenState extends State<MyListingsScreen> {
   }
 
   /// Снять с продажи или вернуть в неё.
+  /// Вернуть карточку из архива, спросив новый остаток (25.12.2026).
+  ///
+  /// Остаток спрашиваем обязательно: товар ушёл в архив именно потому, что
+  /// кончился, и вернуть его с нулём значит отправить обратно тем же
+  /// правилом, не дав человеку понять, что произошло.
+  Future<void> _vernutTovarIzArhiva(int nomer) async {
+    // Управление держим здесь, а не в построителе окна: созданное на время
+    // диалога и сразу уничтоженное даёт красную вспышку на время анимации
+    // закрытия. Обжигались 23.12.2026 на ручном вводе кода.
+    final pole = TextEditingController();
+
+    final skolko = await showDialog<int>(
+      context: context,
+      builder: (context) => AlertDialog(
+        backgroundColor: formBackground,
+        title: const Text(
+          'Вернуть в продажу',
+          style: TextStyle(color: Colors.white, fontSize: 17),
+        ),
+        content: Column(
+          mainAxisSize: MainAxisSize.min,
+          crossAxisAlignment: CrossAxisAlignment.start,
+          children: [
+            const Text(
+              'Сколько единиц привезли? Карточка вернётся на витрину с этим '
+              'остатком.',
+              style: TextStyle(color: Colors.white70, fontSize: 13),
+            ),
+            const SizedBox(height: 12),
+            TextField(
+              controller: pole,
+              autofocus: true,
+              keyboardType: TextInputType.number,
+              inputFormatters: [FilteringTextInputFormatter.digitsOnly],
+              style: const TextStyle(color: Colors.white),
+              decoration: const InputDecoration(
+                hintText: 'Например, 10',
+                hintStyle: TextStyle(color: Colors.white38),
+              ),
+            ),
+          ],
+        ),
+        actions: [
+          TextButton(
+            onPressed: () => Navigator.pop(context),
+            child: const Text(
+              'Отмена',
+              style: TextStyle(color: Colors.white70),
+            ),
+          ),
+          TextButton(
+            onPressed: () {
+              final chislo = int.tryParse(pole.text.trim()) ?? 0;
+
+              Navigator.pop(context, chislo > 0 ? chislo : null);
+            },
+            child: const Text(
+              'Вернуть',
+              style: TextStyle(color: Color(0xFF00B7FF)),
+            ),
+          ),
+        ],
+      ),
+    );
+
+    pole.dispose();
+
+    if (skolko == null || !mounted) return;
+
+    try {
+      await ProductsCabinetApi.vernutIzArhiva(nomer, skolko);
+
+      if (!mounted) return;
+
+      ScaffoldMessenger.of(context).showSnackBar(
+        const SnackBar(
+          content: Text('Товар снова в продаже'),
+          behavior: SnackBarBehavior.floating,
+        ),
+      );
+
+      await _zagruzitTovary();
+    } catch (e) {
+      if (!mounted) return;
+
+      ScaffoldMessenger.of(context).showSnackBar(
+        SnackBar(
+          content: Text('$e'.replaceFirst('Exception: ', '')),
+          behavior: SnackBarBehavior.floating,
+        ),
+      );
+    }
+  }
+
   Future<void> _pereklyuchitTovar(int nomer, bool seychasVProdazhe) async {
     try {
       await ProductsCabinetApi.massovyyStatus(

@@ -593,6 +593,17 @@ class ProductsCabinetApi {
     /// «стереть код». Поэтому шлём всё, что не `null`, включая пустое.
     String? barcode,
     String? shopCode,
+
+    /// Код маркировки «Честный знак» (25.12.2026). Пустая строка так же
+    /// значит «стереть код».
+    String? markingCode,
+
+    /// Состояние товара: 1 в продаже, 2 снят, 3 в архиве.
+    ///
+    /// Нужен, чтобы вернуть карточку из архива: кончившийся маркированный
+    /// товар уходит туда сам, а обратно его выводит продавец, указав новый
+    /// остаток.
+    int? status,
   }) async {
     final otvet = await ApiService.put('/me/products/$productId', {
       if (name != null) 'name': name,
@@ -610,6 +621,8 @@ class ProductsCabinetApi {
       if (deliveryProviders != null) 'delivery_providers': deliveryProviders,
       if (barcode != null) 'barcode': barcode,
       if (shopCode != null) 'shop_code': shopCode,
+      if (markingCode != null) 'marking_code': markingCode,
+      if (status != null) 'status': status,
     });
 
     _proveritOtvet(otvet, 'Не получилось сохранить позицию');
@@ -804,6 +817,14 @@ class ProductsCabinetApi {
       // нельзя: не достали, значит показываем без них.
       return const SpisokTovarov([], 0);
     }
+  }
+
+  /// Вернуть карточку из архива в продажу (25.12.2026).
+  ///
+  /// Остаток обязателен: товар ушёл в архив именно потому, что кончился, и
+  /// вернуть его с нулём значит тут же отправить обратно.
+  static Future<void> vernutIzArhiva(int productId, int ostatok) async {
+    await updatePosition(productId, stockQuantity: ostatok, status: 1);
   }
 
   /// Сколько у человека товаров в этом состоянии.
