@@ -757,8 +757,8 @@ class ProductsCabinetApi {
   /// показывались все, какой бы раздел ни был выбран, и человек, открыв
   /// недвижимость, видел под гаражами свои футболки. Теперь раздел
   /// передаётся, и в чужом разделе товаров просто нет.
-  static Future<List<Map<String, dynamic>>> moiTovary(
-    int status, {
+  static Future<SpisokTovarov> moiTovary(
+    int? status, {
     int skolko = 50,
     int? razdel,
     bool tolkoIzZagruzok = false,
@@ -772,20 +772,37 @@ class ProductsCabinetApi {
       // Вкладка «CRM»: то, что приехало загрузкой, а не заведено руками.
       final izZagruzok = tolkoIzZagruzok ? '&only_feed=1' : '';
 
+      // Состояние может быть не задано: вкладка «CRM» показывает всё
+      // пришедшее загрузкой, и в продаже, и ждущее публикации, и снятое.
+      final poSostoyaniyu = status == null ? '' : '&status=$status';
+
       final otvet = await ApiService.get(
-        '/me/products?status=$status$poRazdelu$izZagruzok'
-        '&per_page=$skolko&page=1',
+        '/me/products?per_page=$skolko&page=1$poSostoyaniyu$poRazdelu$izZagruzok',
       );
 
       final data = otvet['data'];
 
-      if (data is! List) return [];
+      if (data is! List) return const SpisokTovarov([], 0);
 
-      return data.whereType<Map>().map(Map<String, dynamic>.from).toList();
+      final spisok = data
+          .whereType<Map>()
+          .map(Map<String, dynamic>.from)
+          .toList();
+
+      // Сколько ВСЕГО таких товаров, а не сколько влезло на страницу.
+      // Подпись вкладки обещает общее число, и складывать её из длины
+      // списка нельзя: страница отдаёт пятьдесят позиций, а их может быть
+      // пятьсот. Поймали 25.12.2026.
+      final meta = otvet['meta'];
+      final vsego = meta is Map && meta['total'] is int
+          ? meta['total'] as int
+          : spisok.length;
+
+      return SpisokTovarov(spisok, vsego);
     } catch (_) {
       // Экран построен вокруг объявлений, и ронять его из-за товаров
       // нельзя: не достали, значит показываем без них.
-      return [];
+      return const SpisokTovarov([], 0);
     }
   }
 
@@ -846,4 +863,16 @@ class ProductsCabinetApi {
         ? Map<String, dynamic>.from(data)
         : {'deleted': 0, 'kept': 0};
   }
+}
+
+/// Страница товаров и общее их число.
+///
+/// Список это то, что показываем, `vsego` это то, что пишем в подписи
+/// вкладки: на экране пятьдесят карточек, а товаров у человека может быть
+/// в десять раз больше.
+class SpisokTovarov {
+  final List<Map<String, dynamic>> tovary;
+  final int vsego;
+
+  const SpisokTovarov(this.tovary, this.vsego);
 }

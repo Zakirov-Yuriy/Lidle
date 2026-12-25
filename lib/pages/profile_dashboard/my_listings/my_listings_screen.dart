@@ -122,6 +122,13 @@ class _MyListingsScreenState extends State<MyListingsScreen> {
   /// пришло из файлов и фидов. Товары из прайса туда же и относятся.
   List<Map<String, dynamic>> _tovaryIzZagruzok = [];
 
+  // Сколько ВСЕГО таких товаров у человека. На экран приходит первая
+  // страница, а в подписи вкладки должно стоять общее число.
+  int _vsegoVProdazhe = 0;
+  int _vsegoSnyatyh = 0;
+  int _vsegoZhdut = 0;
+  int _vsegoIzZagruzok = 0;
+
   List<UserAdvert> _activeListings = [];
   List<UserAdvert> _inactiveListings = [];
   List<UserAdvert> _archiveListings = [];
@@ -724,17 +731,24 @@ class _MyListingsScreenState extends State<MyListingsScreen> {
         ProductsCabinetApi.moiTovary(0, razdel: razdel),
 
         // Вкладка «CRM» живёт без отбора по разделу, как и у объявлений:
-        // там показывают всё пришедшее из файлов и фидов.
-        ProductsCabinetApi.moiTovary(1, tolkoIzZagruzok: true),
+        // там показывают всё пришедшее из файлов и фидов. И БЕЗ отбора по
+        // состоянию: загруженное прайсом попадает туда целиком, хоть в
+        // продаже, хоть ждущее публикации, хоть снятое (25.12.2026).
+        ProductsCabinetApi.moiTovary(null, tolkoIzZagruzok: true),
       ]);
 
       if (!mounted) return;
 
       setState(() {
-        _tovaryVProdazhe = itogi[0];
-        _tovarySnyatye = itogi[1];
-        _tovaryZhdut = itogi[2];
-        _tovaryIzZagruzok = itogi[3];
+        _tovaryVProdazhe = itogi[0].tovary;
+        _tovarySnyatye = itogi[1].tovary;
+        _tovaryZhdut = itogi[2].tovary;
+        _tovaryIzZagruzok = itogi[3].tovary;
+
+        _vsegoVProdazhe = itogi[0].vsego;
+        _vsegoSnyatyh = itogi[1].vsego;
+        _vsegoZhdut = itogi[2].vsego;
+        _vsegoIzZagruzok = itogi[3].vsego;
       });
     } catch (_) {
       // Молчим намеренно, см. пояснение выше.
@@ -1142,17 +1156,17 @@ class _MyListingsScreenState extends State<MyListingsScreen> {
   int _tabTotal(int tab) {
     switch (tab) {
       case 4:
-        return _crmTotal + _tovaryIzZagruzok.length;
+        return _crmTotal + _vsegoIzZagruzok;
       case 5:
         return _manualTotal;
       case 0:
-        return _activeTotal + _tovaryVProdazhe.length;
+        return _activeTotal + _vsegoVProdazhe;
       case 1:
-        return _inactiveTotal + _tovarySnyatye.length;
+        return _inactiveTotal + _vsegoSnyatyh;
       case 2:
         return _archiveTotal;
       case 3:
-        return _moderationTotal + _tovaryZhdut.length;
+        return _moderationTotal + _vsegoZhdut;
       default:
         return 0;
     }
