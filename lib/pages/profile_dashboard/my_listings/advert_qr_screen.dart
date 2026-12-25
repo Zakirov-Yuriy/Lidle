@@ -19,12 +19,19 @@ import 'package:lidle/services/token_service.dart';
 import 'package:qr_flutter/qr_flutter.dart';
 
 class AdvertQrScreen extends StatefulWidget {
+  /// Товар, а не объявление (25.12.2026). От этого зависит адрес ссылки:
+  /// у объявления он `/advertisements/…`, у товара `/products/…`. Экран
+  /// один, потому что всё остальное, картинка кода, сохранение и отправка,
+  /// у них одинаковое.
+  final bool tovar;
+
   final int advertId;
   final String advertTitle;
   final String advertPrice;
 
   const AdvertQrScreen({
     super.key,
+    this.tovar = false,
     required this.advertId,
     required this.advertTitle,
     required this.advertPrice,
@@ -90,7 +97,13 @@ class _AdvertQrScreenState extends State<AdvertQrScreen> {
   /// чтобы ссылка вела на тот же сервер, где реально есть объявление, а не
   /// всегда на прод. Формат: {домен}/ru/advertisements/{id}-{slug}
   String _getAdvertUrl() {
+    // У товара свой раздел на сайте и свой вид ссылки, без слага.
+    if (widget.tovar) {
+      return '${AppConfig().websiteUrl}/products/${widget.advertId}';
+    }
+
     final slug = _generateSlugFromTitle(widget.advertTitle);
+
     return '${AppConfig().websiteUrl}/advertisements/${widget.advertId}-$slug';
   }
 
@@ -98,12 +111,21 @@ class _AdvertQrScreenState extends State<AdvertQrScreen> {
   /// На бэке дедупа для шеринга нет — считается каждый шеринг. Некритично:
   /// ошибки глушим внутри shareAdvert, ответ не ждём.
   void _registerShare() {
-    if (widget.advertId > 0) {
-      ApiService.shareAdvert(
+    if (widget.advertId <= 0) return;
+
+    if (widget.tovar) {
+      ApiService.shareProduct(
         widget.advertId,
         token: TokenService.currentToken,
       );
+
+      return;
     }
+
+    ApiService.shareAdvert(
+      widget.advertId,
+      token: TokenService.currentToken,
+    );
   }
 
   /// Функция для поделиться ссылкой на объявление

@@ -1,6 +1,7 @@
 import 'package:flutter/material.dart';
 import 'package:lidle/services/api/products_cabinet_api.dart';
 import 'package:lidle/pages/products/product_details_screen.dart';
+import 'package:lidle/pages/products/pravka_tovara_screen.dart';
 import 'package:flutter_bloc/flutter_bloc.dart';
 import 'package:lidle/pages/profile_dashboard/my_listings/new_listing_notifier.dart';
 import 'package:lidle/pages/add_listing/feed_payment_screen.dart';
@@ -3085,98 +3086,295 @@ class _MyListingsScreenState extends State<MyListingsScreen> {
 
     final nazvanie = '${tovar['name'] ?? ''}'.trim();
     final tochka = '${tovar['shop']?['name'] ?? ''}'.trim();
+    final vProdazhe = '${tovar['status'] ?? ''}' == '1';
 
     final ostatok = tovar['stock_quantity'] is int
         ? tovar['stock_quantity'] as int
         : int.tryParse('${tovar['stock_quantity']}');
 
-    return GestureDetector(
-      onTap: nomer == null
-          ? null
-          : () => Navigator.push(
-                context,
-                MaterialPageRoute(
-                  builder: (_) => ProductDetailsScreen(productId: nomer),
-                ),
-              ),
-      child: Container(
-        padding: const EdgeInsets.all(10),
-        decoration: BoxDecoration(
-          color: const Color(0xFF1F2C3A),
-          borderRadius: BorderRadius.circular(11),
-        ),
-        child: Row(
-          crossAxisAlignment: CrossAxisAlignment.start,
-          children: [
-            _kartinkaTovara(tovar),
-            const SizedBox(width: 10),
-            Expanded(
-              child: Column(
-                crossAxisAlignment: CrossAxisAlignment.start,
-                children: [
-                  Text(
-                    nazvanie.isEmpty ? 'Без названия' : nazvanie,
-                    maxLines: 2,
-                    overflow: TextOverflow.ellipsis,
-                    style: const TextStyle(
-                      color: Colors.white,
-                      fontSize: 14,
-                      fontWeight: FontWeight.w600,
-                    ),
-                  ),
-                  const SizedBox(height: 4),
-                  Text(
-                    _cenaTovara(tovar),
-                    style: const TextStyle(
-                      color: Colors.white,
-                      fontSize: 16,
-                      fontWeight: FontWeight.w700,
-                    ),
-                  ),
-                  const SizedBox(height: 5),
-                  Row(
+    int chislo(String klyuch) {
+      final znachenie = tovar[klyuch];
+
+      return znachenie is int
+          ? znachenie
+          : int.tryParse('${znachenie ?? ''}') ?? 0;
+    }
+
+    return Container(
+      padding: const EdgeInsets.all(12),
+      decoration: BoxDecoration(
+        color: formBackground,
+        borderRadius: BorderRadius.circular(12),
+      ),
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.start,
+        children: [
+          // Картинка и сведения. Нажатие открывает карточку товара, как у
+          // объявления нажатие открывает объявление.
+          GestureDetector(
+            onTap: nomer == null ? null : () => _otkrytTovar(nomer),
+            behavior: HitTestBehavior.opaque,
+            child: Row(
+              crossAxisAlignment: CrossAxisAlignment.start,
+              children: [
+                _kartinkaTovara(tovar),
+                const SizedBox(width: 12),
+                Expanded(
+                  child: Column(
+                    crossAxisAlignment: CrossAxisAlignment.start,
                     children: [
-                      Container(
-                        padding: const EdgeInsets.symmetric(
-                            horizontal: 6, vertical: 2),
-                        decoration: BoxDecoration(
-                          color: const Color(0xFFF6C64B).withValues(alpha: 0.16),
-                          borderRadius: BorderRadius.circular(5),
-                        ),
-                        child: const Text(
-                          'товар',
-                          style: TextStyle(
-                            color: Color(0xFFF6C64B),
-                            fontSize: 10,
-                            fontWeight: FontWeight.w600,
-                          ),
+                      Text(
+                        nazvanie.isEmpty ? 'Без названия' : nazvanie,
+                        maxLines: 2,
+                        overflow: TextOverflow.ellipsis,
+                        style: const TextStyle(
+                          color: Colors.white,
+                          fontSize: 14,
+                          fontWeight: FontWeight.w600,
                         ),
                       ),
-                      const SizedBox(width: 6),
-                      Expanded(
-                        child: Text(
-                          [
-                            if (nomer != null) 'Т$nomer',
-                            if (ostatok != null) '$ostatok шт',
-                            if (tochka.isNotEmpty) tochka,
-                          ].join(' · '),
-                          maxLines: 1,
-                          overflow: TextOverflow.ellipsis,
-                          style: const TextStyle(
-                            color: Color(0xFF7F8EA1),
-                            fontSize: 11,
-                          ),
+                      const SizedBox(height: 4),
+                      Text(
+                        _cenaTovara(tovar),
+                        style: const TextStyle(
+                          color: Colors.white,
+                          fontSize: 16,
+                          fontWeight: FontWeight.w700,
                         ),
+                      ),
+                      const SizedBox(height: 5),
+                      Row(
+                        children: [
+                          Container(
+                            padding: const EdgeInsets.symmetric(
+                                horizontal: 6, vertical: 2),
+                            decoration: BoxDecoration(
+                              color: const Color(0xFFF6C64B)
+                                  .withValues(alpha: 0.16),
+                              borderRadius: BorderRadius.circular(5),
+                            ),
+                            child: const Text(
+                              'товар',
+                              style: TextStyle(
+                                color: Color(0xFFF6C64B),
+                                fontSize: 10,
+                                fontWeight: FontWeight.w600,
+                              ),
+                            ),
+                          ),
+                          const SizedBox(width: 6),
+                          Expanded(
+                            child: Text(
+                              [
+                                if (nomer != null) 'Т$nomer',
+                                if (ostatok != null) '$ostatok шт',
+                                if (tochka.isNotEmpty) tochka,
+                              ].join(' · '),
+                              maxLines: 1,
+                              overflow: TextOverflow.ellipsis,
+                              style: const TextStyle(
+                                color: Color(0xFF7F8EA1),
+                                fontSize: 11,
+                              ),
+                            ),
+                          ),
+                        ],
                       ),
                     ],
                   ),
-                ],
-              ),
+                ),
+              ],
             ),
-          ],
-        ),
+          ),
+
+          const Divider(color: Color(0xFF3A4A5E), height: 20),
+
+          /*
+           * ПОКАЗАТЕЛИ И КОД (25.12.2026).
+           *
+           * Те же, что у объявления, но без звонков и контактов: у товара
+           * их не бывает, покупатель кладёт его в корзину, а не звонит по
+           * каждой позиции. Показывать пустые строки значит обещать то,
+           * чего не будет.
+           */
+          Row(
+            crossAxisAlignment: CrossAxisAlignment.start,
+            children: [
+              Expanded(
+                child: Column(
+                  crossAxisAlignment: CrossAxisAlignment.start,
+                  children: [
+                    _pokazatelTovara('Просмотров', chislo('views_count')),
+                    _pokazatelTovara('Переходов', chislo('click_count')),
+                    _pokazatelTovara('Поделились', chislo('share_count')),
+                    _pokazatelTovara('Отзывы', chislo('comments_count')),
+                    _pokazatelTovara('Избранные', chislo('favorites_count')),
+                  ],
+                ),
+              ),
+              const SizedBox(width: 12),
+              if (nomer != null)
+                GestureDetector(
+                  onTap: () => Navigator.push(
+                    context,
+                    MaterialPageRoute(
+                      builder: (context) => AdvertQrScreen(
+                        tovar: true,
+                        advertId: nomer,
+                        advertTitle: nazvanie.isEmpty ? 'Товар' : nazvanie,
+                        advertPrice: _cenaTovara(tovar).replaceAll(' руб.', ''),
+                      ),
+                    ),
+                  ),
+                  child: Container(
+                    padding: const EdgeInsets.all(10),
+                    decoration: BoxDecoration(
+                      color: const Color(0xFF1C2836),
+                      borderRadius: BorderRadius.circular(10),
+                    ),
+                    child: const Column(
+                      children: [
+                        Icon(Icons.qr_code_2, color: Colors.white, size: 30),
+                        SizedBox(height: 4),
+                        Text(
+                          'QR код',
+                          style: TextStyle(color: Colors.white, fontSize: 11),
+                        ),
+                      ],
+                    ),
+                  ),
+                ),
+            ],
+          ),
+
+          const SizedBox(height: 12),
+
+          Row(
+            children: [
+              Expanded(
+                child: _actionButton(
+                  // Снятый товар предлагаем вернуть в продажу: кнопка всегда
+                  // показывает обратное тому, в каком он сейчас состоянии.
+                  vProdazhe ? 'Деактивировать' : 'Активировать',
+                  vProdazhe
+                      ? const Color(0xFFE3E335)
+                      : const Color(0xFF00D084),
+                  onPressed: nomer == null
+                      ? null
+                      : () => _pereklyuchitTovar(nomer, vProdazhe),
+                ),
+              ),
+              const SizedBox(width: 10),
+              Expanded(
+                child: _actionButton(
+                  'Редактировать',
+                  const Color(0xFF00B7FF),
+                  onPressed: () => _pravitTovar(tovar),
+                ),
+              ),
+            ],
+          ),
+
+          const SizedBox(height: 10),
+
+          Row(
+            children: [
+              Expanded(
+                child: _actionButton(
+                  'Наружная реклама',
+                  Colors.white,
+                  onPressed: () => Navigator.push(
+                    context,
+                    MaterialPageRoute(
+                      builder: (context) => const OutdoorAdvertisingScreen(),
+                    ),
+                  ),
+                ),
+              ),
+              const SizedBox(width: 10),
+              Expanded(
+                child: _actionButton(
+                  'Внутренняя реклама',
+                  Colors.white,
+                  onPressed: () => Navigator.push(
+                    context,
+                    MaterialPageRoute(
+                      builder: (context) => const IndoorAdvertisingScreen(),
+                    ),
+                  ),
+                ),
+              ),
+            ],
+          ),
+        ],
       ),
     );
+  }
+
+  /// Строка показателя. Ноль не показываем, как и у объявления: пустое
+  /// место после двоеточия читается спокойнее, чем частокол нулей.
+  Widget _pokazatelTovara(String podpis, int znachenie) {
+    return Padding(
+      padding: const EdgeInsets.only(bottom: 4),
+      child: Text(
+        '$podpis: ${znachenie == 0 ? '' : znachenie}',
+        style: const TextStyle(color: Colors.white54, fontSize: 13),
+      ),
+    );
+  }
+
+  void _otkrytTovar(int nomer) {
+    Navigator.push(
+      context,
+      MaterialPageRoute(builder: (_) => ProductDetailsScreen(productId: nomer)),
+    );
+  }
+
+  /// Снять с продажи или вернуть в неё.
+  Future<void> _pereklyuchitTovar(int nomer, bool seychasVProdazhe) async {
+    try {
+      await ProductsCabinetApi.massovyyStatus(
+        [nomer],
+        seychasVProdazhe ? 2 : 1,
+      );
+
+      if (!mounted) return;
+
+      ScaffoldMessenger.of(context).showSnackBar(
+        SnackBar(
+          content: Text(seychasVProdazhe
+              ? 'Товар снят с продажи'
+              : 'Товар снова в продаже'),
+          behavior: SnackBarBehavior.floating,
+        ),
+      );
+
+      await _zagruzitTovary();
+    } catch (e) {
+      if (!mounted) return;
+
+      ScaffoldMessenger.of(context).showSnackBar(
+        SnackBar(
+          content: Text('$e'.replaceFirst('Exception: ', '')),
+          behavior: SnackBarBehavior.floating,
+        ),
+      );
+    }
+  }
+
+  /// Правка товара.
+  ///
+  /// Короткой формой, а не полной формой позиции: товар из прайса не
+  /// принадлежит витрине, и полная форма для него просто не откроется.
+  Future<void> _pravitTovar(Map<String, dynamic> tovar) async {
+    final izmenili = await Navigator.push<bool>(
+      context,
+      MaterialPageRoute(builder: (_) => PravkaTovaraScreen(tovar: tovar)),
+    );
+
+    if (izmenili == true && mounted) {
+      await _zagruzitTovary();
+    }
   }
 
   Widget _kartinkaTovara(Map<String, dynamic> tovar) {
