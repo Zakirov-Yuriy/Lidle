@@ -2,6 +2,7 @@ import 'dart:io';
 
 import 'package:flutter/material.dart';
 import 'package:lidle/services/api/coins_api.dart';
+import 'package:lidle/services/api/products_cabinet_api.dart';
 import 'package:lidle/widgets/moneta/moneta_lidle.dart';
 import 'package:lidle/pages/profile_dashboard/coins/istoriya_monet_screen.dart';
 import 'package:flutter/services.dart' show rootBundle;
@@ -782,8 +783,19 @@ class _ProfileDashboardState extends State<ProfileDashboard>
         statusId: activeStatus,
       );
 
-      final totalCount =
+      final obyavleniya =
           response.meta?.total ?? response.total ?? response.data.length;
+
+      // Товары в продаже считаем вместе с объявлениями (25.12.2026).
+      //
+      // На экране «Все объявления» товары теперь лежат в тех же вкладках,
+      // значит и цифра в кабинете должна их учитывать, иначе она обещает
+      // одно, а список показывает другое. Берём только состояние «в
+      // продаже», как и у объявлений: счётчик отвечает на вопрос «сколько
+      // сейчас работает».
+      final tovary = await ProductsCabinetApi.skolkoTovarov(1);
+
+      final totalCount = obyavleniya + tovary;
 
       // Есть объявления — значит, есть и магазин: пункт в нижнем меню должен
       // появиться сразу после первой публикации, а не со следующего запуска.

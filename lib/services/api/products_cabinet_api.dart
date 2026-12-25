@@ -789,6 +789,30 @@ class ProductsCabinetApi {
     }
   }
 
+  /// Сколько у человека товаров в этом состоянии.
+  ///
+  /// Берём `meta.total` первой страницы и просим одну позицию: сами карточки
+  /// для цифры не нужны, а выкачивать ради неё весь список незачем. Так же
+  /// устроен счётчик объявлений в кабинете.
+  static Future<int> skolkoTovarov(int status) async {
+    try {
+      final otvet = await ApiService.get(
+        '/me/products?status=$status&per_page=1&page=1',
+      );
+
+      final meta = otvet['meta'];
+
+      if (meta is Map && meta['total'] is int) {
+        return meta['total'] as int;
+      }
+
+      return 0;
+    } catch (_) {
+      // Счётчик не повод ронять кабинет.
+      return 0;
+    }
+  }
+
   /// Опубликовать или снять с продажи сразу несколько товаров.
   ///
   /// ОДНИМ запросом, а не по товару на запрос: ограничитель сервера пускает
