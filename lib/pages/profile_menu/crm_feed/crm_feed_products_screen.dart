@@ -352,7 +352,7 @@ class _CrmFeedProductsScreenState extends State<CrmFeedProductsScreen> {
                 child: Text(
                   _idetZagruzka
                       ? 'Загрузка, товаров пока: ${_tovary.length}'
-                      : 'Всего в этой загрузке товаров: ${_tovary.length}',
+                      : 'Ждут публикации: ${_tovary.length}',
                   style: const TextStyle(color: Colors.white54, fontSize: 13),
                 ),
               ),
@@ -582,18 +582,15 @@ class _CrmFeedProductsScreenState extends State<CrmFeedProductsScreen> {
             children: [
               Expanded(
                 child: _knopka(
-                  tekst: status == statusVProdazhe
-                      ? 'Снять с продажи'
-                      : 'Опубликовать',
-                  cvet: status == statusVProdazhe ? Colors.white54 : greenColor,
+                  // На этом экране лежит только то, что ждёт публикации,
+                  // поэтому кнопка у всех одна: опубликовать. Опубликованный
+                  // товар отсюда исчезает и живёт дальше в общем списке
+                  // товаров продавца.
+                  tekst: 'Опубликовать',
+                  cvet: greenColor,
                   deystvie: nomer == null || _zanyato
                       ? null
-                      : () => _odinStatus(
-                            nomer,
-                            status == statusVProdazhe
-                                ? statusSnyat
-                                : statusVProdazhe,
-                          ),
+                      : () => _odinStatus(nomer, statusVProdazhe),
                 ),
               ),
               const SizedBox(width: 10),
@@ -818,7 +815,7 @@ class _CrmFeedProductsScreenState extends State<CrmFeedProductsScreen> {
         const SizedBox(height: 16),
         const Center(
           child: Text(
-            'Товары загружаются',
+            'Здесь пусто',
             style: TextStyle(color: Colors.white, fontSize: 17),
           ),
         ),
@@ -826,8 +823,9 @@ class _CrmFeedProductsScreenState extends State<CrmFeedProductsScreen> {
         const Padding(
           padding: EdgeInsets.symmetric(horizontal: 40),
           child: Text(
-            'Разбор файла занимает время. Потяните вниз, чтобы обновить'
-            ' список.',
+            'Либо товары ещё разбираются, это занимает время, либо вы уже'
+            ' всё опубликовали. Опубликованные лежат в общем списке ваших'
+            ' товаров.',
             textAlign: TextAlign.center,
             style: TextStyle(color: Colors.white54, fontSize: 14),
           ),

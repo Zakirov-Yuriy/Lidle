@@ -707,14 +707,29 @@ class ProductsCabinetApi {
   // Поэтому и понадобился отбор по номеру загрузки: иначе показать их в
   // приложении было нечем.
 
-  /// Товары, которые привезла загрузка. Листаем сами: страницы по сто.
-  static Future<List<Map<String, dynamic>>> tovaryZagruzki(int feedId) async {
+  /// Товары, которые привезла загрузка и которые ещё ждут публикации.
+  ///
+  /// ТОЛЬКО НЕОПУБЛИКОВАННЫЕ (решение заказчика, 25.12.2026). Экран
+  /// устроен как у объявлений из фида: человек смотрит, что приехало,
+  /// отмечает нужное и публикует, а опубликованное с экрана исчезает. Их
+  /// место дальше в общем списке товаров продавца.
+  ///
+  /// [vse] показывает всё, что привезла загрузка, включая опубликованное:
+  /// пригодится, если понадобится полный состав.
+  static Future<List<Map<String, dynamic>>> tovaryZagruzki(
+    int feedId, {
+    bool tolkoZhdushchie = true,
+  }) async {
     final List<Map<String, dynamic>> vse = [];
     int stranica = 1;
 
+    // Статус 0 это «ждёт публикации», тот самый, с которым товары приезжают
+    // из прайса.
+    final otbor = tolkoZhdushchie ? '&status=0' : '';
+
     while (true) {
       final otvet = await ApiService.get(
-        '/me/products?feed_id=$feedId&per_page=100&page=$stranica',
+        '/me/products?feed_id=$feedId$otbor&per_page=100&page=$stranica',
       );
 
       final data = otvet['data'];
