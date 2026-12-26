@@ -53,6 +53,7 @@ import 'package:lidle/widgets/dialogs/place_search_dialog.dart';
 import 'package:lidle/services/places_service.dart';
 import 'package:lidle/widgets/forms/required_fields.dart';
 import 'package:lidle/services/company_contact_service.dart';
+import 'package:lidle/services/contact_service.dart';
 import 'package:lidle/services/user_service.dart';
 import 'package:lidle/services/token_service.dart';
 import 'package:lidle/services/address_service.dart';
@@ -941,41 +942,38 @@ class _CompanyContactDataScreenState extends State<CompanyContactDataScreen>
         if (err != null) errors.add(err);
       }
 
-      // Телефон 1: скаляр + коллекция (первый элемент).
-      //
-      // Порядок в коллекции — по возрастанию id, то есть первым приходит
-      // добавленный первым. Поля формы раскладываются позиционно, поэтому
-      // «Телефон 1» и «Телефон 2» остаются на своих местах после перезагрузки.
-      if (phone1.isNotEmpty) {
+      /*
+       * ТЕЛЕФОНЫ ОДНИМ ЗАПРОСОМ (26.12.2026).
+       *
+       * Номера у человека и у его компании это одна и та же пара: экраны
+       * разные, телефон один. Поэтому обе ячейки уходят вместе, той же
+       * ручкой, что и на экране личных контактов.
+       *
+       * Раньше здесь было до трёх запросов подряд, и между ними порядок
+       * слотов на сервере успевал перестроиться: стёртый номер возвращался,
+       * а исправленный уезжал на чужое место.
+       */
+      if (phone1.trim().isEmpty && phone2.trim().isEmpty) {
+        errors.add(
+          'Первый номер телефона обязателен: по нему вам звонят покупатели',
+        );
+      } else {
         try {
-          await CompanyContactService.changePhone(phone: phone1, token: token);
-        } catch (e) {
-          log.d('❌ Ошибка сохранения телефона компании (скаляр): $e');
-        }
-        final err = await _saveSingle(
-          value: phone1,
-          existingId: _phone1Id,
-          create: () => CompanyContactService.addPhone(phone: phone1, token: token),
-          update: (id) =>
-              CompanyContactService.updatePhone(id: id, phone: phone1, token: token),
-          label: 'Телефон 1',
-          onId: (id) => _phone1Id = id,
-        );
-        if (err != null) errors.add(err);
-      }
+          final otvet = await ContactService.sohranitNomera(
+            phone1: phone1,
+            phone2: phone2,
+            dlyaKompanii: true,
+            token: token,
+          );
 
-      // Телефон 2: коллекция (второй элемент).
-      if (phone2.isNotEmpty) {
-        final err = await _saveSingle(
-          value: phone2,
-          existingId: _phone2Id,
-          create: () => CompanyContactService.addPhone(phone: phone2, token: token),
-          update: (id) =>
-              CompanyContactService.updatePhone(id: id, phone: phone2, token: token),
-          label: 'Телефон 2',
-          onId: (id) => _phone2Id = id,
-        );
-        if (err != null) errors.add(err);
+          if (otvet['success'] == false) {
+            errors.add(
+              'Телефоны: ${otvet['message'] ?? 'не удалось сохранить'}',
+            );
+          }
+        } catch (e) {
+          errors.add('Телефоны: ${'$e'.replaceFirst('Exception: ', '')}');
+        }
       }
 
       // Адрес: шлём выбранный город, бэк выведет подрегион и область.

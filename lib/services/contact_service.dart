@@ -169,6 +169,31 @@ class ContactService {
     }
   }
 
+  /// Записать ОБА номера разом (26.12.2026).
+  ///
+  /// Раньше экран сохранял телефоны тремя запросами: удалить второй,
+  /// поправить первый, завести недостающий. Между запросами слоты на сервере
+  /// успевали перестроиться, и последний запрос возвращал то, что убрал
+  /// первый: стёртый номер воскресал, а исправленный уезжал на чужое место.
+  ///
+  /// Пустая строка значит «этого номера нет». Первый номер обязателен:
+  /// сервер откажет и скажет почему.
+  static Future<Map<String, dynamic>> sohranitNomera({
+    required String phone1,
+    required String phone2,
+    required bool dlyaKompanii,
+    String? token,
+  }) async {
+    final put = dlyaKompanii
+        ? '/me/settings/company/phones/slots'
+        : '/me/settings/phones/slots';
+
+    return await ApiService.put(put, {
+      'phone1': phone1.trim(),
+      'phone2': phone2.trim(),
+    }, token: token);
+  }
+
   /// Удалить телефон.
   /// [id] - ID телефона для удаления
   static Future<Map<String, dynamic>> deletePhone({

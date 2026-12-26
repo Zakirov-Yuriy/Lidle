@@ -919,26 +919,19 @@ class _ContactDataScreenState extends State<ContactDataScreen>
       }
 
       /*
-       * ПУСТОЕ ПОЛЕ ЗНАЧИТ «УДАЛИТЬ НОМЕР» (25.12.2026).
+       * ТЕЛЕФОНЫ УХОДЯТ ОДНИМ ЗАПРОСОМ (26.12.2026).
        *
-       * Раньше пустое поле не значило ничего: условие ниже пропускало его, и
-       * человек, стерев номер и нажав «Сохранить», получал прежний номер
-       * обратно при следующем открытии экрана. Удалить свой телефон было
-       * нельзя вовсе.
+       * Раньше их было три: удалить второй, поправить первый, завести
+       * недостающий. Между запросами слоты на сервере успевали
+       * перестроиться, и последний возвращал то, что убрал первый: стёртый
+       * номер воскресал, а исправленный уезжал на место второго. Теперь
+       * сервер получает обе ячейки сразу и видит картину целиком.
        *
-       * Сервер при удалении подставляет в объявления первый оставшийся
-       * номер, а последний удалять отказывается и говорит почему.
+       * Пустое поле значит «номера нет». Первый номер обязателен, и если
+       * стереть оба, сервер откажет.
        */
       final telefonnyeOshibki = <String>[];
 
-      /*
-       * ПЕРВЫЙ НОМЕР ОБЯЗАТЕЛЕН (26.12.2026, решение заказчика).
-       *
-       * По нему покупатель звонит, и карточка без телефона бесполезна.
-       * Останавливаемся здесь, не дожидаясь отказа сервера: иначе экран
-       * успел бы удалить второй номер и только потом сказать, что так
-       * нельзя.
-       */
       if (updatedPhone1.trim().isEmpty && updatedPhone2.trim().isEmpty) {
         if (mounted) {
           ScaffoldMessenger.of(context).showSnackBar(
@@ -958,84 +951,23 @@ class _ContactDataScreenState extends State<ContactDataScreen>
         return;
       }
 
-      Future<void> udalitTelefon(int id, String chto) async {
-        try {
-          final otvet = await ContactService.deletePhone(id: id, token: token);
+      try {
+        final otvet = await ContactService.sohranitNomera(
+          phone1: updatedPhone1,
+          phone2: updatedPhone2,
+          dlyaKompanii: false,
+          token: token,
+        );
 
-          if (otvet['success'] == false) {
-            telefonnyeOshibki.add(
-              '$chto: ${otvet['message'] ?? 'не удалось удалить'}',
-            );
-          }
-        } catch (e) {
+        if (otvet['success'] == false) {
           telefonnyeOshibki.add(
-            '$chto: ${'$e'.replaceFirst('Exception: ', '')}',
+            'Телефоны: ${otvet['message'] ?? 'не удалось сохранить'}',
           );
         }
-      }
-
-      if (updatedPhone1.isEmpty && _phone1Id != null) {
-        await udalitTelefon(_phone1Id!, 'Телефон 1');
-      }
-
-      if (updatedPhone2.isEmpty && _phone2Id != null) {
-        await udalitTelefon(_phone2Id!, 'Телефон 2');
-      }
-
-      // Обновляем или добавляем первый телефон
-      if (updatedPhone1.isNotEmpty) {
-        try {
-          if (_phone1Id != null) {
-            await ContactService.updatePhone(
-              id: _phone1Id!,
-              phone: updatedPhone1,
-              token: token,
-            );
-            log.d('✅ Телефон 1 обновлен (список сохраненных)');
-          } else {
-            await ContactService.addPhone(
-              phone: updatedPhone1,
-              token: token,
-            );
-            log.d('✅ Телефон 1 добавлен (список сохраненных)');
-          }
-          
-          // ✅ ВАЖНО: Обновляем основной номер телефона профиля
-          // Используем эндпоинт PUT /me/settings/phone (отдельно от списка телефонов)
-          try {
-            await ContactService.updateMainPhone(
-              phone: updatedPhone1,
-              token: token,
-            );
-            log.d('✅ Основной телефон профиля обновлен');
-          } catch (e) {
-            log.d('⚠️ Ошибка обновления основного телефона профиля: $e');
-          }
-        } catch (e) {
-          log.d('❌ Ошибка обновления телефона 1: $e');
-        }
-      }
-
-      // Обновляем или добавляем второй телефон
-      if (updatedPhone2.isNotEmpty) {
-        try {
-          if (_phone2Id != null) {
-            await ContactService.updatePhone(
-              id: _phone2Id!,
-              phone: updatedPhone2,
-              token: token,
-            );
-            log.d('✅ Телефон 2 обновлен');
-          } else {
-            await ContactService.addPhone(
-              phone: updatedPhone2,
-              token: token,
-            );
-            log.d('✅ Телефон 2 добавлен');
-          }
-        } catch (e) {
-          log.d('❌ Ошибка обновления телефона 2: $e');
-        }
+      } catch (e) {
+        telefonnyeOshibki.add(
+          'Телефоны: ${'$e'.replaceFirst('Exception: ', '')}',
+        );
       }
 
       // Адрес: шлём выбранный город, бэк выведет подрегион и область.
