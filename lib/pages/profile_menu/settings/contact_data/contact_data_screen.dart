@@ -931,6 +931,33 @@ class _ContactDataScreenState extends State<ContactDataScreen>
        */
       final telefonnyeOshibki = <String>[];
 
+      /*
+       * ПЕРВЫЙ НОМЕР ОБЯЗАТЕЛЕН (26.12.2026, решение заказчика).
+       *
+       * По нему покупатель звонит, и карточка без телефона бесполезна.
+       * Останавливаемся здесь, не дожидаясь отказа сервера: иначе экран
+       * успел бы удалить второй номер и только потом сказать, что так
+       * нельзя.
+       */
+      if (updatedPhone1.trim().isEmpty && updatedPhone2.trim().isEmpty) {
+        if (mounted) {
+          ScaffoldMessenger.of(context).showSnackBar(
+            const SnackBar(
+              content: Text(
+                'Первый номер телефона обязателен: по нему вам звонят '
+                'покупатели',
+              ),
+              backgroundColor: Colors.orange,
+              duration: Duration(seconds: 3),
+            ),
+          );
+
+          setState(() => _isLoading = false);
+        }
+
+        return;
+      }
+
       Future<void> udalitTelefon(int id, String chto) async {
         try {
           final otvet = await ContactService.deletePhone(id: id, token: token);
