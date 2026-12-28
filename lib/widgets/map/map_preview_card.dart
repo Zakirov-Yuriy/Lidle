@@ -12,7 +12,9 @@ import 'package:lidle/models/map_item.dart';
 import 'package:lidle/services/selected_city_service.dart';
 import 'package:lidle/pages/full_category_screen/map_screen.dart';
 import 'package:lidle/services/api_service.dart';
+import 'package:lidle/models/map_point.dart';
 import 'package:lidle/services/map_service.dart';
+import 'package:lidle/widgets/common/open_in_yandex_maps.dart';
 import 'package:yandex_maps_mapkit_lite/image.dart' as ymk_image;
 import 'package:yandex_maps_mapkit_lite/mapkit.dart' as ymk;
 import 'package:yandex_maps_mapkit_lite/yandex_map.dart';
@@ -343,32 +345,28 @@ class _MapPreviewCardState extends State<MapPreviewCard>
                         child: Container(color: secondaryBackground),
                       ),
 
+                    /*
+                     * «В КАРТАХ» ВМЕСТО «СМОТРЕТЬ НА КАРТЕ» (правка
+                     * заказчика 28.12.2026).
+                     *
+                     * Синяя кнопка вела на нашу же карту, туда же, куда и
+                     * нажатие по самой полосе, то есть делала то, что и
+                     * так делается. А место занимала.
+                     *
+                     * ВМЕСТО НЕЁ КНОПКА В ЯНДЕКС КАРТЫ, и она здесь не по
+                     * вкусу, а по лицензии MapKit: на карте всегда должна
+                     * быть видна кнопка перехода в Яндекс Карты.
+                     *
+                     * СЛЕВА, А НЕ СПРАВА, как стояла синяя: справа внизу
+                     * логотип Яндекса, и прежняя кнопка его закрывала,
+                     * чего то же условие не разрешает.
+                     */
                     if (!_pervayaZagruzka && _mapView != null)
                       Positioned(
-                      right: 8,
-                      bottom: 8,
-                      // Кнопка уменьшена вместе с картой (08.12.2026): на
-                      // полосе в шестьдесят точек прежняя занимала почти
-                      // всю высоту и закрывала собой метки.
-                      child: Container(
-                        padding: const EdgeInsets.symmetric(
-                          horizontal: 9,
-                          vertical: 4,
-                        ),
-                        decoration: BoxDecoration(
-                          color: activeIconColor,
-                          borderRadius: BorderRadius.circular(8),
-                        ),
-                        child: const Text(
-                          'Смотреть на карте',
-                          style: TextStyle(
-                            color: Colors.white,
-                            fontSize: 11,
-                            fontWeight: FontWeight.w700,
-                          ),
-                        ),
+                        left: 8,
+                        bottom: 8,
+                        child: OpenInYandexMaps(onTap: _otkrytVKartah),
                       ),
-                    ),
                   ],
                 ),
               ),
@@ -379,6 +377,22 @@ class _MapPreviewCardState extends State<MapPreviewCard>
         // Столько же, сколько карусель оставляет сверху.
         const SizedBox(height: 5),
       ],
+    );
+  }
+
+  /// Открыть в Яндекс Картах то место, что сейчас в середине полосы.
+  void _otkrytVKartah() {
+    final at = _map?.cameraPosition.target;
+
+    if (at == null) return;
+
+    OpenInYandexMaps.otkryt(
+      MapPoint(
+        lat: at.latitude,
+        lon: at.longitude,
+        precision: 'building',
+        radius: 0,
+      ),
     );
   }
 
