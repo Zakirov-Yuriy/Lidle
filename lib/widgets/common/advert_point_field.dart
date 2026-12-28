@@ -150,7 +150,9 @@ class _AdvertPointFieldState extends State<AdvertPointField> {
           _hint('Выберите населённый пункт, и место появится на карте')
         else ...[
           // Карта без своего заголовка: он стоит строкой выше.
-          LocationMapCard(point: point, showTitle: false),
+          // podacha: продавец ставит метку своему объявлению, и порогом
+          // бесплатных такая карта не режется (задача 135, 28.12.2026).
+          LocationMapCard(point: point, showTitle: false, podacha: true),
           const SizedBox(height: 8),
           Row(
             children: [

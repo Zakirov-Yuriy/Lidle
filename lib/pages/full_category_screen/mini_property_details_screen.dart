@@ -1382,6 +1382,13 @@ class _MiniPropertyDetailsScreenState extends State<MiniPropertyDetailsScreen> {
               // объявление от компании, на ней будет только она.
               kartaVydachi: true,
               ownerId: int.tryParse(_listing.userId ?? ''),
+              /*
+               * Номер объявления для суточного запаса карт (задача 135,
+               * 28.12.2026). Когда запас подходит к концу, карта остаётся
+               * только у оплаченных публикаций, и сервер должен знать, о
+               * каком объявлении речь.
+               */
+              advertId: int.tryParse(_listing.id),
             ),
           ],
           const SizedBox(height: 3),

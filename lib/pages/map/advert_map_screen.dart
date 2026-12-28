@@ -10,6 +10,7 @@ import 'package:flutter/gestures.dart';
 import 'package:flutter/material.dart';
 import 'package:lidle/constants.dart';
 import 'package:lidle/models/map_point.dart';
+import 'package:lidle/services/api/map_quota_api.dart';
 import 'package:lidle/services/map_service.dart';
 import 'package:yandex_maps_mapkit_lite/image.dart' as ymk_image;
 import 'package:yandex_maps_mapkit_lite/mapkit.dart' as ymk;
@@ -38,10 +39,27 @@ class AdvertMapScreen extends StatefulWidget {
 }
 
 class _AdvertMapScreenState extends State<AdvertMapScreen> {
+  /*
+   * РАЗРЕШЕНИЕ НА ПОКАЗ КАРТЫ (задача 135, 28.12.2026).
+   *
+   * Экран открывается из формы подачи, поэтому спрашиваем с пометкой
+   * подачи: такая карта режется только самым последним пределом суток.
+   */
+  bool? _razresheno;
+
   @override
   void initState() {
     super.initState();
     MapService.mapShown();
+    _sprositRazreshenie();
+  }
+
+  Future<void> _sprositRazreshenie() async {
+    final otvet = await MapQuotaApi.mozhno(podacha: true);
+
+    if (!mounted) return;
+
+    setState(() => _razresheno = otvet);
   }
 
   @override
@@ -66,6 +84,31 @@ class _AdvertMapScreenState extends State<AdvertMapScreen> {
      * обратно. Кнопка «назад» на телефоне и жест от края работают как
      * обычно, значок их не отменяет.
      */
+    /*
+     * ЭКРАН ЦЕЛИКОМ ЗАНЯТ КАРТОЙ, подменить её адресом строкой здесь
+     * нечем. Пока ждём ответ и когда отказали, показываем заглушку с
+     * кнопкой возврата, как и экран карты выдачи.
+     */
+    if (_razresheno != true) {
+      return Scaffold(
+        backgroundColor: primaryBackground,
+        appBar: AppBar(
+          backgroundColor: formBackground,
+          foregroundColor: textPrimary,
+        ),
+        body: const Center(
+          child: Padding(
+            padding: EdgeInsets.all(24),
+            child: Text(
+              'Карта сейчас недоступна',
+              style: TextStyle(color: textSecondary, fontSize: 14),
+              textAlign: TextAlign.center,
+            ),
+          ),
+        ),
+      );
+    }
+
     return Scaffold(
       backgroundColor: primaryBackground,
       body: Stack(

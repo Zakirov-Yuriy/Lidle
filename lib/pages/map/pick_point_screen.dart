@@ -8,6 +8,7 @@ import 'package:flutter/material.dart';
 import 'package:lidle/constants.dart';
 import 'package:lidle/models/map_point.dart';
 import 'package:lidle/services/api_service.dart';
+import 'package:lidle/services/api/map_quota_api.dart';
 import 'package:lidle/services/map_service.dart';
 import 'package:yandex_maps_mapkit_lite/mapkit.dart' as ymk;
 import 'package:yandex_maps_mapkit_lite/yandex_map.dart';
@@ -48,10 +49,28 @@ class _PickPointScreenState extends State<PickPointScreen> {
   String _address = '';
   bool _asking = false;
 
+  /*
+   * РАЗРЕШЕНИЕ НА ПОКАЗ КАРТЫ (задача 135, 28.12.2026).
+   *
+   * Спрашиваем с пометкой подачи: человек ставит метку своему объявлению,
+   * и такая карта режется только самым последним пределом суток, а не
+   * порогом, после которого карта остаётся лишь оплаченным публикациям.
+   */
+  bool? _razresheno;
+
   @override
   void initState() {
     super.initState();
     MapService.mapShown();
+    _sprositRazreshenie();
+  }
+
+  Future<void> _sprositRazreshenie() async {
+    final otvet = await MapQuotaApi.mozhno(podacha: true);
+
+    if (!mounted) return;
+
+    setState(() => _razresheno = otvet);
   }
 
   @override
@@ -63,6 +82,31 @@ class _PickPointScreenState extends State<PickPointScreen> {
 
   @override
   Widget build(BuildContext context) {
+    /*
+     * ЭКРАН ЦЕЛИКОМ ЗАНЯТ КАРТОЙ. Пока ждём ответ и когда отказали,
+     * показываем заглушку: адрес человек всё равно вводит строкой выше, в
+     * самой форме, и объявление без метки подать можно.
+     */
+    if (_razresheno != true) {
+      return Scaffold(
+        backgroundColor: primaryBackground,
+        appBar: AppBar(
+          backgroundColor: formBackground,
+          foregroundColor: textPrimary,
+        ),
+        body: const Center(
+          child: Padding(
+            padding: EdgeInsets.all(24),
+            child: Text(
+              'Карта сейчас недоступна, адрес можно указать строкой',
+              style: TextStyle(color: textSecondary, fontSize: 14),
+              textAlign: TextAlign.center,
+            ),
+          ),
+        ),
+      );
+    }
+
     return Scaffold(
       backgroundColor: primaryBackground,
       body: Stack(

@@ -8,6 +8,7 @@ import 'package:lidle/constants.dart';
 import 'package:lidle/models/map_point.dart';
 import 'package:lidle/pages/full_category_screen/map_screen.dart';
 import 'package:lidle/pages/map/advert_map_screen.dart';
+import 'package:lidle/services/api/map_quota_api.dart';
 import 'package:lidle/services/map_service.dart';
 import 'package:yandex_maps_mapkit_lite/mapkit.dart' as ymk;
 import 'package:yandex_maps_mapkit_lite/yandex_map.dart';
@@ -28,7 +29,7 @@ import 'package:yandex_maps_mapkit_lite/yandex_map.dart';
 /// только улица или только населённый пункт, метка врала бы: человек читает
 /// её как «вот этот подъезд». В таком случае вместо метки рисуется круг и
 /// подпись, что место показано примерно.
-class LocationMapCard extends StatelessWidget {
+class LocationMapCard extends StatefulWidget {
   const LocationMapCard({
     super.key,
     required this.point,
@@ -38,7 +39,32 @@ class LocationMapCard extends StatelessWidget {
     this.showAddress = true,
     this.kartaVydachi = false,
     this.ownerId,
+    this.advertId,
+    this.podacha = false,
   });
+
+  /*
+   * Карта в форме подачи объявления (задача 135, 28.12.2026).
+   *
+   * ПРОДАВЕЦ СТАВИТ МЕТКУ СВОЕМУ ОБЪЯВЛЕНИЮ, и без карты он её не
+   * поставит: отказ здесь означает объявление без места на карте. Поэтому
+   * такая карта режется только самым последним пределом суток, а не
+   * порогом, после которого карта остаётся лишь оплаченным публикациям.
+   */
+  final bool podacha;
+
+  /*
+   * Номер объявления, чья это карта (задача 135, 28.12.2026).
+   *
+   * НУЖЕН ДЛЯ СУТОЧНОГО ЗАПАСА КАРТ. У ключа Яндекса предел в тысячу
+   * запросов в сутки, и когда запас подходит к концу, карта остаётся
+   * только у оплаченных публикаций. Оплачена ли эта, знает сервер, но
+   * спросить его можно, только назвав объявление.
+   *
+   * Пусто означает карту без объявления: товар, компания, общая выдача.
+   * Такая карта считается бесплатной.
+   */
+  final int? advertId;
 
   /*
    * КУДА ВЕДЁТ НАЖАТИЕ (задача 103, 07.12.2026).
@@ -83,18 +109,70 @@ class LocationMapCard extends StatelessWidget {
   final bool showTitle;
 
   @override
+  State<LocationMapCard> createState() => _LocationMapCardState();
+}
+
+class _LocationMapCardState extends State<LocationMapCard> {
+  /*
+   * РАЗРЕШЕНИЕ НА ПОКАЗ (задача 135, 28.12.2026).
+   *
+   * null пока спрашиваем, дальше да или нет. Спрашиваем один раз на
+   * жизнь виджета: перестройка карточки при прокрутке это не новый показ
+   * карты, и второй раз тревожить сервер незачем.
+   */
+  bool? _razresheno;
+
+  @override
+  void initState() {
+    super.initState();
+    _sprositRazreshenie();
+  }
+
+  Future<void> _sprositRazreshenie() async {
+    // Карта и так не рисуется: спрашивать не о чем, запас не тратим.
+    if (widget.point == null || !MapService.ready) {
+      if (mounted) setState(() => _razresheno = false);
+
+      return;
+    }
+
+    final otvet = await MapQuotaApi.mozhno(
+      podacha: widget.podacha,
+      advertId: widget.advertId,
+      // Объявления может не быть: карта товара и карта компании. Тогда
+      // сервер ищет оплату у продавца, его номер и так у нас под рукой.
+      ownerId: widget.advertId == null ? widget.ownerId : null,
+    );
+
+    if (!mounted) return;
+
+    setState(() => _razresheno = otvet);
+  }
+
+  @override
   Widget build(BuildContext context) {
-    final p = point;
+    final p = widget.point;
 
     // Нет координат или карты выключены (ключ не задан): блока нет.
     if (p == null || !MapService.ready) {
       return const SizedBox.shrink();
     }
 
+    /*
+     * ПОКА СПРАШИВАЕМ, МЕСТА НЕ ЗАНИМАЕМ, и когда отказали, тоже.
+     *
+     * Пустой прямоугольник на месте карты хуже её отсутствия: человек
+     * ждёт, что там что-то появится. Адрес под картой остаётся на месте,
+     * его печатает карточка объявления выше.
+     */
+    if (_razresheno != true) {
+      return const SizedBox.shrink();
+    }
+
     return Column(
       crossAxisAlignment: CrossAxisAlignment.start,
       children: [
-        if (showTitle) ...[
+        if (widget.showTitle) ...[
           const Text(
             'Месторасположение',
             style: TextStyle(color: textPrimary, fontSize: 16),
@@ -119,15 +197,15 @@ class LocationMapCard extends StatelessWidget {
           behavior: HitTestBehavior.opaque,
           onTap: () => Navigator.of(context).push(
             MaterialPageRoute(
-              builder: (_) => kartaVydachi
-                  ? MapScreen(ownerId: ownerId, focus: p)
+              builder: (_) => widget.kartaVydachi
+                  ? MapScreen(ownerId: widget.ownerId, focus: p)
                   : AdvertMapScreen(point: p),
             ),
           ),
           child: ClipRRect(
             borderRadius: BorderRadius.circular(12),
             child: SizedBox(
-              height: height,
+              height: widget.height,
               width: double.infinity,
               child: Stack(
                 alignment: Alignment.center,
@@ -149,10 +227,10 @@ class LocationMapCard extends StatelessWidget {
             ),
           ),
         ),
-        if (address.isNotEmpty && showAddress) ...[
+        if (widget.address.isNotEmpty && widget.showAddress) ...[
           const SizedBox(height: 8),
           Text(
-            address,
+            widget.address,
             style: const TextStyle(color: textSecondary, fontSize: 13),
           ),
         ],

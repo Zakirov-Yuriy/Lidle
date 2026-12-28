@@ -20,6 +20,7 @@ import 'package:lidle/pages/full_category_screen/real_estate_listings_screen.dar
 import 'package:lidle/pages/full_category_screen/seller_profile_screen.dart';
 import 'package:lidle/pages/products/product_details_screen.dart';
 import 'package:lidle/services/api_service.dart';
+import 'package:lidle/services/api/map_quota_api.dart';
 import 'package:lidle/services/map_service.dart';
 import 'package:lidle/services/selected_city_service.dart';
 import 'package:yandex_maps_mapkit_lite/image.dart' as ymk_image;
@@ -229,11 +230,28 @@ class _MapScreenState extends State<MapScreen> {
   /// камеры на такое движение реагировать не надо.
   bool _svoyoDvizhenie = false;
 
+  /*
+   * РАЗРЕШЕНИЕ НА ПОКАЗ КАРТЫ (задача 135, 28.12.2026).
+   *
+   * У ключа карт Яндекса предел в тысячу запросов в сутки. Спрашиваем
+   * сервер, можно ли ещё: null пока ждём ответ, дальше да или нет.
+   */
+  bool? _razresheno;
+
   @override
   void initState() {
     super.initState();
     MapService.mapShown();
     _loadCatalogs();
+    _sprositRazreshenie();
+  }
+
+  Future<void> _sprositRazreshenie() async {
+    final otvet = await MapQuotaApi.mozhno(ownerId: widget.ownerId);
+
+    if (!mounted) return;
+
+    setState(() => _razresheno = otvet);
   }
 
   /// Разделы для полосы переключателей.
@@ -293,7 +311,12 @@ class _MapScreenState extends State<MapScreen> {
 
   @override
   Widget build(BuildContext context) {
-    if (!MapService.ready) {
+    /*
+     * ЭКРАН ЦЕЛИКОМ ЗАНЯТ КАРТОЙ, и подменить её адресом строкой, как в
+     * карточке объявления, здесь нечем. Поэтому, пока ждём ответ и когда
+     * отказали, показываем ту же заглушку, что и сборка без ключа карт.
+     */
+    if (!MapService.ready || _razresheno != true) {
       return Scaffold(
         backgroundColor: primaryBackground,
         appBar: AppBar(
@@ -307,6 +330,7 @@ class _MapScreenState extends State<MapScreen> {
             child: Text(
               'Карта сейчас недоступна',
               style: TextStyle(color: textSecondary, fontSize: 14),
+              textAlign: TextAlign.center,
             ),
           ),
         ),

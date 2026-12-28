@@ -9,6 +9,7 @@ import 'user_service.dart';
 import 'device_info_service.dart';
 import 'package:lidle/core/logger.dart';
 import 'package:lidle/core/cache/screen_cache_manager.dart';
+import 'package:lidle/services/api/map_quota_api.dart';
 
 class AuthService {
   /// Отправка кода подтверждения.
@@ -380,6 +381,15 @@ class AuthService {
     } finally {
       // Всегда удаляем оба токена локально (из Hive И из secure storage)
       await UserService.deleteAllTokens();
+
+      /*
+       * Забываем разрешения на показ карт (задача 135, 28.12.2026).
+       *
+       * Разрешение зависит от того, оплачена ли публикация, а у другого
+       * продавца оплата своя. Ответы, запомненные прошлым человеком,
+       * следующему не годятся.
+       */
+      MapQuotaApi.zabyt();
     }
   }
 
