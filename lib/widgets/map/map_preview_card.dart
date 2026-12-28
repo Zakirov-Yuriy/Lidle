@@ -363,9 +363,22 @@ class _MapPreviewCardState extends State<MapPreviewCard>
                      */
                     if (!_pervayaZagruzka && _mapView != null)
                       Positioned(
-                        left: 8,
-                        bottom: 8,
-                        child: OpenInYandexMaps(onTap: _otkrytVKartah),
+                        /*
+                         * ПРИЖАТА К НИЗУ, В ОДНУ СТРОКУ С ЛОГОТИПОМ
+                         * ЯНДЕКСА (правка заказчика 28.12.2026).
+                         *
+                         * Полоса высотой шестьдесят точек, и кнопка с
+                         * прежними отступами висела посреди неё, будто
+                         * сама по себе. Логотип Яндекса карта рисует у
+                         * самого низа, и кнопка должна стоять на той же
+                         * линии, иначе их двое и они не в паре.
+                         */
+                        left: 4,
+                        bottom: 3,
+                        child: OpenInYandexMaps(
+                          onTap: _otkrytVKartah,
+                          uzkaya: true,
+                        ),
                       ),
                   ],
                 ),

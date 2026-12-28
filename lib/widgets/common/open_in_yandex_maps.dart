@@ -30,7 +30,15 @@ class OpenInYandexMaps extends StatelessWidget {
     this.point,
     this.onTap,
     this.compact = true,
+    this.uzkaya = false,
   }) : assert(point != null || onTap != null, 'нужна точка или обработчик');
+
+  /// Кнопка стоит на узкой полосе карты, высотой в шестьдесят точек.
+  ///
+  /// Там она соседствует с логотипом Яндекса у самого низа, и обычные
+  /// отступы делают её выше логотипа: получается не пара, а две разные
+  /// надписи. Здесь отступы меньше, чтобы обе стояли на одной линии.
+  final bool uzkaya;
 
   /// Куда вести. Пусто, когда точка меняется на ходу: тогда её считает
   /// сам экран и передаёт через [onTap].
@@ -99,7 +107,9 @@ class OpenInYandexMaps extends StatelessWidget {
       return GestureDetector(
         onTap: _nazhatie,
         child: Container(
-          padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 6),
+          padding: uzkaya
+              ? const EdgeInsets.symmetric(horizontal: 6, vertical: 3)
+              : const EdgeInsets.symmetric(horizontal: 8, vertical: 6),
           decoration: BoxDecoration(
             color: Colors.black.withValues(alpha: 0.45),
             borderRadius: BorderRadius.circular(8),
