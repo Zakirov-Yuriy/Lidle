@@ -12,6 +12,7 @@ import 'package:lidle/constants.dart';
 import 'package:lidle/models/map_point.dart';
 import 'package:lidle/services/api/map_quota_api.dart';
 import 'package:lidle/services/map_service.dart';
+import 'package:lidle/widgets/common/open_in_yandex_maps.dart';
 import 'package:yandex_maps_mapkit_lite/image.dart' as ymk_image;
 import 'package:yandex_maps_mapkit_lite/mapkit.dart' as ymk;
 import 'package:yandex_maps_mapkit_lite/yandex_map.dart';
@@ -148,6 +149,25 @@ class _AdvertMapScreenState extends State<AdvertMapScreen> {
                     ),
                   ),
                 ),
+              ),
+            ),
+          ),
+          /*
+           * КНОПКА «ОТКРЫТЬ В КАРТАХ» (задача 135, 28.12.2026).
+           *
+           * Требование лицензии MapKit, подтверждённое поддержкой Яндекса
+           * для мобильных приложений. Прятать и перекрывать нельзя.
+           *
+           * СЛЕВА СВЕРХУ: справа стоит значок «свернуть», внизу справа
+           * логотип Яндекса, который перекрывать запрещено тем же
+           * условием.
+           */
+          SafeArea(
+            child: Align(
+              alignment: Alignment.topLeft,
+              child: Padding(
+                padding: const EdgeInsets.all(12),
+                child: OpenInYandexMaps(point: widget.point, compact: false),
               ),
             ),
           ),

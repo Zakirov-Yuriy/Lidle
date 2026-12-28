@@ -21,6 +21,7 @@ import 'package:lidle/pages/full_category_screen/seller_profile_screen.dart';
 import 'package:lidle/pages/products/product_details_screen.dart';
 import 'package:lidle/services/api_service.dart';
 import 'package:lidle/services/api/map_quota_api.dart';
+import 'package:lidle/widgets/common/open_in_yandex_maps.dart';
 import 'package:lidle/services/map_service.dart';
 import 'package:lidle/services/selected_city_service.dart';
 import 'package:yandex_maps_mapkit_lite/image.dart' as ymk_image;
@@ -371,6 +372,7 @@ class _MapScreenState extends State<MapScreen> {
 
           // Приближение и отдаление кнопками, справа.
           _masshtab(),
+          _vKartah(),
         ],
       ),
     );
@@ -407,6 +409,47 @@ class _MapScreenState extends State<MapScreen> {
    * и подгрузит точки нового кадра. Прятать его здесь нечего, человек
    * сам попросил сменить кадр.
    */
+  /*
+   * КНОПКА «ОТКРЫТЬ В КАРТАХ» (задача 135, 28.12.2026).
+   *
+   * Требование лицензии MapKit, подтверждённое поддержкой Яндекса для
+   * мобильных приложений. Прятать и перекрывать нельзя.
+   *
+   * СЛЕВА ПО ЦЕНТРУ: сверху поиск и разделы, справа масштаб, слева внизу
+   * «Список», внизу справа логотип Яндекса, который перекрывать запрещено
+   * тем же условием. Свободна только эта сторона.
+   *
+   * ВЕДЁТ НА ТЕКУЩИЙ КАДР, а не на точку объявления: человек возит карту
+   * и смотрит окрестности, и открыть он хочет то место, где сейчас
+   * находится.
+   */
+  Widget _vKartah() {
+    return SafeArea(
+      child: Align(
+        alignment: Alignment.centerLeft,
+        child: Padding(
+          padding: const EdgeInsets.only(left: 12),
+          child: OpenInYandexMaps(onTap: _otkrytVKartah, compact: false),
+        ),
+      ),
+    );
+  }
+
+  void _otkrytVKartah() {
+    final at = _map?.cameraPosition.target;
+
+    if (at == null) return;
+
+    OpenInYandexMaps.otkryt(
+      MapPoint(
+        lat: at.latitude,
+        lon: at.longitude,
+        precision: 'building',
+        radius: 0,
+      ),
+    );
+  }
+
   Widget _masshtab() {
     return SafeArea(
       child: Align(

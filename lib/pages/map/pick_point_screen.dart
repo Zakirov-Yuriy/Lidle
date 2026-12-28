@@ -10,6 +10,7 @@ import 'package:lidle/models/map_point.dart';
 import 'package:lidle/services/api_service.dart';
 import 'package:lidle/services/api/map_quota_api.dart';
 import 'package:lidle/services/map_service.dart';
+import 'package:lidle/widgets/common/open_in_yandex_maps.dart';
 import 'package:yandex_maps_mapkit_lite/mapkit.dart' as ymk;
 import 'package:yandex_maps_mapkit_lite/yandex_map.dart';
 
@@ -150,6 +151,33 @@ class _PickPointScreenState extends State<PickPointScreen> {
             ),
           ),
 
+          /*
+           * КНОПКА «ОТКРЫТЬ В КАРТАХ» (задача 135, 28.12.2026).
+           *
+           * Требование лицензии MapKit, подтверждённое поддержкой Яндекса
+           * для мобильных приложений. Прятать и перекрывать нельзя.
+           *
+           * СПРАВА СВЕРХУ: слева стоит кнопка «назад», посередине
+           * подсказка, внизу справа логотип Яндекса, который перекрывать
+           * запрещено тем же условием.
+           *
+           * ВЕДЁТ НА ТЕКУЩИЙ ЦЕНТР, а не на точку, с которой экран
+           * открылся: человек возит карту пальцем, и метка стоит там, где
+           * сейчас середина кадра.
+           */
+          SafeArea(
+            child: Align(
+              alignment: Alignment.topRight,
+              child: Padding(
+                padding: const EdgeInsets.all(12),
+                child: OpenInYandexMaps(
+                  onTap: _otkrytVKartah,
+                  compact: false,
+                ),
+              ),
+            ),
+          ),
+
           // Подсказка сверху: короткая, чтобы не закрывать карту.
           SafeArea(
             child: Align(
@@ -256,6 +284,22 @@ class _PickPointScreenState extends State<PickPointScreen> {
     if (!mounted) return;
 
     _askAddress();
+  }
+
+  /// Открыть в Яндекс Картах то место, что сейчас в середине кадра.
+  void _otkrytVKartah() {
+    final at = _map?.cameraPosition.target;
+
+    if (at == null) return;
+
+    OpenInYandexMaps.otkryt(
+      MapPoint(
+        lat: at.latitude,
+        lon: at.longitude,
+        precision: 'building',
+        radius: 0,
+      ),
+    );
   }
 
   Future<void> _askAddress() async {

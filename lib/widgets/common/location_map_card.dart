@@ -10,6 +10,7 @@ import 'package:lidle/pages/full_category_screen/map_screen.dart';
 import 'package:lidle/pages/map/advert_map_screen.dart';
 import 'package:lidle/services/api/map_quota_api.dart';
 import 'package:lidle/services/map_service.dart';
+import 'package:lidle/widgets/common/open_in_yandex_maps.dart';
 import 'package:yandex_maps_mapkit_lite/mapkit.dart' as ymk;
 import 'package:yandex_maps_mapkit_lite/yandex_map.dart';
 
@@ -221,6 +222,26 @@ class _LocationMapCardState extends State<LocationMapCard> {
                     top: 8,
                     right: 8,
                     child: IgnorePointer(child: _ExpandBadge()),
+                  ),
+                  /*
+                   * КНОПКА «ОТКРЫТЬ В КАРТАХ» (задача 135, 28.12.2026).
+                   *
+                   * Требование лицензии MapKit, поддержка Яндекса
+                   * подтвердила его для мобильных приложений отдельно.
+                   * Прятать и перекрывать её нельзя.
+                   *
+                   * СЛЕВА СВЕРХУ, напротив значка «развернуть»: внизу
+                   * справа стоит логотип Яндекса, который перекрывать
+                   * запрещено тем же условием.
+                   *
+                   * ВНЕ IgnorePointer, в отличие от соседей: это
+                   * единственное место карточки, где нажатие уводит не на
+                   * наш экран, а в Яндекс Карты.
+                   */
+                  Positioned(
+                    top: 8,
+                    left: 8,
+                    child: OpenInYandexMaps(point: p),
                   ),
                 ],
               ),
