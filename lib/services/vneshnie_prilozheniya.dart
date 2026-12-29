@@ -72,6 +72,21 @@ class VneshniePrilozheniya {
       shema: 'vk://vk.com',
       adres: _vk,
     ),
+    /*
+     * ПОЧТА ЕСТЬ ВСЕГДА (правка заказчика 29.12.2026).
+     *
+     * Почтовая программа стоит на любом телефоне, и схема `mailto`
+     * открывает ту, что человек выбрал почтовой по умолчанию. Поэтому
+     * кнопка почты видна и там, где больше ничего не установлено.
+     */
+    VneshneePrilozhenie(
+      klyuch: 'mail',
+      podpis: 'Почта',
+      znachok: Icons.mail_outline,
+      cvet: Color(0xFFEA4335),
+      shema: 'mailto:',
+      adres: _pochta,
+    ),
     VneshneePrilozhenie(
       klyuch: 'viber',
       podpis: 'Viber',
@@ -89,6 +104,18 @@ class VneshniePrilozheniya {
   static String _vk(String tekst) => 'https://vk.com/share.php?url=$tekst';
 
   static String _viber(String tekst) => 'viber://forward?text=$tekst';
+
+  /*
+   * У почты текст идёт в тело письма, а тема ставится своя: письмо без
+   * темы часто уезжает в спам, да и читать его неприятно.
+   */
+  static const String _temaPisma = 'Смотри, что нашёл на ЛИДЛЕ';
+
+  static String _pochta(String tekst) {
+    final tema = Uri.encodeComponent(_temaPisma);
+
+    return 'mailto:?subject=$tema&body=$tekst';
+  }
 
   /*
    * ПОМНИМ, ЧТО УСТАНОВЛЕНО. Проверка каждого приложения это поход в

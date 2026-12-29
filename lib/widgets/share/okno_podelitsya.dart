@@ -97,11 +97,21 @@ class _OknoPodelitsyaState extends State<OknoPodelitsya> {
 
   bool _gruzim = true;
 
-  /// Кому уже отправили в этом окне: галочка вместо повторной отправки.
-  final Set<int> _otpravleno = {};
+  /*
+   * КОГО ВЫБРАЛИ (правка заказчика 29.12.2026).
+   *
+   * Сначала нажатие отправляло сразу, а галочка значила «уже отправлено».
+   * Выглядело это как «выбрано», и человек ждал кнопку отправки, не
+   * понимая, что сообщения уже ушли.
+   *
+   * Теперь нажатие только выбирает, а отправляет кнопка внизу. Выбрать
+   * можно сразу нескольких, обычным нажатием: долгое нажатие для этого
+   * никто искать не станет.
+   */
+  final Set<int> _vybrano = {};
 
-  /// Кому отправляем прямо сейчас: кружок вместо аватарки.
-  final Set<int> _vPuti = {};
+  /// Идёт отправка: кнопка заменяется кружком, повторно не нажать.
+  bool _shlyom = false;
 
   @override
   void initState() {
@@ -181,47 +191,56 @@ class _OknoPodelitsyaState extends State<OknoPodelitsya> {
     return itog;
   }
 
-  Future<void> _otpravitVLidle(_Adresat komu) async {
-    if (_otpravleno.contains(komu.userId) || _vPuti.contains(komu.userId)) {
-      return;
-    }
+  /// Отправить выбранным и закрыть окно.
+  Future<void> _otpravitVybrannym() async {
+    if (_shlyom || _vybrano.isEmpty) return;
 
-    setState(() => _vPuti.add(komu.userId));
+    setState(() => _shlyom = true);
 
-    try {
-      if (komu.chatId != null) {
-        await ChatApi.sendMessage(
-          komu.chatId!,
-          widget.tekst,
-          sourceType: widget.vidKartochki,
-          sourceId: widget.kartochkaId,
-        );
-      } else {
-        await ChatApi.startChat(
-          komu.userId,
-          widget.tekst,
-          sourceType: widget.vidKartochki,
-          sourceId: widget.kartochkaId,
-        );
+    var ushlo = 0;
+
+    for (final komu in _lyudi.where((l) => _vybrano.contains(l.userId))) {
+      try {
+        if (komu.chatId != null) {
+          await ChatApi.sendMessage(
+            komu.chatId!,
+            widget.tekst,
+            sourceType: widget.vidKartochki,
+            sourceId: widget.kartochkaId,
+          );
+        } else {
+          await ChatApi.startChat(
+            komu.userId,
+            widget.tekst,
+            sourceType: widget.vidKartochki,
+            sourceId: widget.kartochkaId,
+          );
+        }
+
+        ushlo++;
+      } catch (e) {
+        /*
+         * ОДИН НЕ УШЁЛ, ОСТАЛЬНЫЕ ИДУТ. Человек выбрал пятерых, и
+         * бросать всю отправку из-за одного неотвеченного запроса
+         * неправильно: он не поймёт, кому дошло, а кому нет.
+         */
+        log.e('Поделиться: не отправили человеку ${komu.userId}, $e');
       }
-
-      if (!mounted) return;
-
-      setState(() {
-        _vPuti.remove(komu.userId);
-        _otpravleno.add(komu.userId);
-      });
-    } catch (e) {
-      log.e('Поделиться: не отправили в Лидле, $e');
-
-      if (!mounted) return;
-
-      setState(() => _vPuti.remove(komu.userId));
-
-      ScaffoldMessenger.of(context).showSnackBar(
-        const SnackBar(content: Text('Не удалось отправить, попробуйте ещё раз')),
-      );
     }
+
+    if (!mounted) return;
+
+    Navigator.of(context).pop(ushlo > 0);
+
+    ScaffoldMessenger.of(context).showSnackBar(
+      SnackBar(
+        content: Text(
+          ushlo == 0
+              ? 'Не удалось отправить, попробуйте ещё раз'
+              : (ushlo == 1 ? 'Отправлено' : 'Отправлено, получателей: $ushlo'),
+        ),
+      ),
+    );
   }
 
   @override
@@ -282,6 +301,14 @@ class _OknoPodelitsyaState extends State<OknoPodelitsya> {
               )
             else ...[
               if (_lyudi.isNotEmpty) _strokaLyudey(),
+
+              /*
+               * КНОПКА ПОЯВЛЯЕТСЯ, ТОЛЬКО КОГДА ЕСТЬ КОГО ОТПРАВИТЬ.
+               * Пустая кнопка «Отправить» внизу окна обещала бы действие,
+               * которого нет.
+               */
+              if (_vybrano.isNotEmpty) _knopkaOtpravki(),
+
               _cherta(),
               _strokaPrilozheniy(),
             ],
@@ -346,12 +373,13 @@ class _OknoPodelitsyaState extends State<OknoPodelitsya> {
   }
 
   Widget _chelovek(_Adresat komu) {
-    final otpravleno = _otpravleno.contains(komu.userId);
-    final vPuti = _vPuti.contains(komu.userId);
+    final vybran = _vybrano.contains(komu.userId);
 
     return GestureDetector(
       behavior: HitTestBehavior.opaque,
-      onTap: () => _otpravitVLidle(komu),
+      onTap: () => setState(() {
+        if (!_vybrano.remove(komu.userId)) _vybrano.add(komu.userId);
+      }),
       child: SizedBox(
         width: 64,
         child: Column(
@@ -370,23 +398,16 @@ class _OknoPodelitsyaState extends State<OknoPodelitsya> {
                       : null,
                 ),
 
-                // Отправлено: галочка поверх аватарки, как в мессенджерах.
-                if (otpravleno)
+                // Выбран: синий кружок с галочкой поверх аватарки.
+                if (vybran)
                   Container(
                     width: 52,
                     height: 52,
                     decoration: BoxDecoration(
-                      color: Colors.black54,
+                      color: activeIconColor.withValues(alpha: 0.75),
                       borderRadius: BorderRadius.circular(26),
                     ),
                     child: const Icon(Icons.check, color: Colors.white),
-                  ),
-
-                if (vPuti)
-                  const SizedBox(
-                    width: 22,
-                    height: 22,
-                    child: CircularProgressIndicator(strokeWidth: 2),
                   ),
               ],
             ),
@@ -401,6 +422,45 @@ class _OknoPodelitsyaState extends State<OknoPodelitsya> {
               style: const TextStyle(color: textSecondary, fontSize: 11),
             ),
           ],
+        ),
+      ),
+    );
+  }
+
+  Widget _knopkaOtpravki() {
+    return Padding(
+      padding: const EdgeInsets.fromLTRB(16, 4, 16, 8),
+      child: SizedBox(
+        width: double.infinity,
+        height: 44,
+        child: ElevatedButton(
+          onPressed: _shlyom ? null : _otpravitVybrannym,
+          style: ElevatedButton.styleFrom(
+            backgroundColor: activeIconColor,
+            disabledBackgroundColor: activeIconColor.withValues(alpha: 0.5),
+            shape: RoundedRectangleBorder(
+              borderRadius: BorderRadius.circular(10),
+            ),
+          ),
+          child: _shlyom
+              ? const SizedBox(
+                  width: 20,
+                  height: 20,
+                  child: CircularProgressIndicator(
+                    strokeWidth: 2,
+                    color: Colors.white,
+                  ),
+                )
+              : Text(
+                  _vybrano.length == 1
+                      ? 'Отправить'
+                      : 'Отправить, выбрано ${_vybrano.length}',
+                  style: const TextStyle(
+                    color: Colors.white,
+                    fontSize: 15,
+                    fontWeight: FontWeight.w600,
+                  ),
+                ),
         ),
       ),
     );
