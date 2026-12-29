@@ -704,12 +704,15 @@ class _OknoPodelitsyaState extends State<OknoPodelitsya> {
 
   Widget _strokaPrilozheniy() {
     return SizedBox(
-      // Ровно под иконку с подписью: лишняя высота давала пустую полосу
-      // под рядом.
-      height: 82,
+      /*
+       * ВЫСОТА РЯДА: кружок 52, отступ 6, подпись 15, сверху 10. Меньше
+       * ставить нельзя: на 82 точках подпись не влезала, и Flutter
+       * ругался переполнением на шесть точек (29.12.2026).
+       */
+      height: 90,
       child: ListView.separated(
         scrollDirection: Axis.horizontal,
-        padding: const EdgeInsets.fromLTRB(16, 14, 16, 0),
+        padding: const EdgeInsets.fromLTRB(16, 10, 16, 0),
         // Плюс один: последней всегда идёт кнопка «Ещё».
         itemCount: _prilozheniya.length + 1,
         separatorBuilder: (_, __) => const SizedBox(width: 16),
