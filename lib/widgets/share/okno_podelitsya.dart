@@ -2,6 +2,8 @@
 //  "Окно: Поделиться ссылкой"
 // ============================================================
 
+import 'dart:typed_data';
+
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 import 'package:lidle/constants.dart';
@@ -733,8 +735,10 @@ class _OknoPodelitsyaState extends State<OknoPodelitsya> {
           final p = _prilozheniya[i];
 
           return _knopka(
-            znachok: p.znachok,
-            cvet: p.cvet,
+            kartinka: p.znachok,
+            // Запасной значок, если иконку нарисовать не вышло.
+            znachok: Icons.apps,
+            cvet: Colors.white12,
             podpis: p.podpis,
             nazhatie: () async {
               final poluchilos = await VneshniePrilozheniya.otpravit(p, widget.tekst);
@@ -764,6 +768,7 @@ class _OknoPodelitsyaState extends State<OknoPodelitsya> {
     required Color cvet,
     required String podpis,
     required VoidCallback nazhatie,
+    Uint8List? kartinka,
   }) {
     return GestureDetector(
       behavior: HitTestBehavior.opaque,
@@ -773,15 +778,40 @@ class _OknoPodelitsyaState extends State<OknoPodelitsya> {
         child: Column(
           mainAxisSize: MainAxisSize.min,
           children: [
-            Container(
-              width: 52,
-              height: 52,
-              decoration: BoxDecoration(
-                color: cvet,
-                borderRadius: BorderRadius.circular(26),
-              ),
-              child: Icon(znachok, color: Colors.white, size: 24),
-            ),
+            /*
+             * НАСТОЯЩАЯ ИКОНКА ПРИЛОЖЕНИЯ, если система её отдала. Свои
+             * значки оставлены запасным вариантом: у кнопки «Ещё» иконки
+             * нет и быть не может, она наша.
+             */
+            kartinka != null
+                ? ClipRRect(
+                    borderRadius: BorderRadius.circular(26),
+                    child: Image.memory(
+                      kartinka,
+                      width: 52,
+                      height: 52,
+                      fit: BoxFit.cover,
+                      // Иконки чужие, и среди них попадаются битые.
+                      errorBuilder: (_, __, ___) => Container(
+                        width: 52,
+                        height: 52,
+                        decoration: BoxDecoration(
+                          color: cvet,
+                          borderRadius: BorderRadius.circular(26),
+                        ),
+                        child: Icon(znachok, color: Colors.white, size: 24),
+                      ),
+                    ),
+                  )
+                : Container(
+                    width: 52,
+                    height: 52,
+                    decoration: BoxDecoration(
+                      color: cvet,
+                      borderRadius: BorderRadius.circular(26),
+                    ),
+                    child: Icon(znachok, color: Colors.white, size: 24),
+                  ),
             const SizedBox(height: 6),
             Text(
               podpis,

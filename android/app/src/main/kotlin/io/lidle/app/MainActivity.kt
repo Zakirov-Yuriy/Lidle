@@ -13,6 +13,19 @@ class MainActivity : FlutterFragmentActivity() {
     private val channelName = "com.lidle.app/badge"
     private val BADGE_CHANNEL_ID = "badge_notifications"
 
+    /*
+     * Канал окна «Поделиться ссылкой» (задача 133, 29.12.2026).
+     *
+     * ЗАЧЕМ. Сначала в окне стояли нарисованные нами значки Telegram,
+     * WhatsApp и ВКонтакте: список был жёстким, значки приблизительными, а
+     * всё остальное, что стоит у человека, в окно не попадало вовсе.
+     *
+     * Система знает это лучше нас: она ведёт список приложений, умеющих
+     * принять текст, и у каждого есть настоящая иконка и настоящее имя.
+     * Здесь мы этот список и берём.
+     */
+    private val shareChannelName = "com.lidle.app/share"
+
     override fun configureFlutterEngine(flutterEngine: FlutterEngine) {
         super.configureFlutterEngine(flutterEngine)
 
@@ -32,6 +45,128 @@ class MainActivity : FlutterFragmentActivity() {
                     else -> result.notImplemented()
                 }
             }
+
+        // ── Канал окна «Поделиться ссылкой» ────────────────────────────
+        MethodChannel(flutterEngine.dartExecutor.binaryMessenger, shareChannelName)
+            .setMethodCallHandler { call, result ->
+                when (call.method) {
+                    "spisok" -> {
+                        try {
+                            result.success(prilozheniyaDlyaOtpravki())
+                        } catch (e: Exception) {
+                            result.error("SHARE_LIST", e.message, null)
+                        }
+                    }
+                    "otpravit" -> {
+                        val paket = call.argument<String>("paket") ?: ""
+                        val klass = call.argument<String>("klass") ?: ""
+                        val tekst = call.argument<String>("tekst") ?: ""
+
+                        try {
+                            otpravitV(paket, klass, tekst)
+                            result.success(true)
+                        } catch (e: Exception) {
+                            result.error("SHARE_SEND", e.message, null)
+                        }
+                    }
+                    else -> result.notImplemented()
+                }
+            }
+    }
+
+    /**
+     * Кто на этом телефоне умеет принять текст.
+     *
+     * ПОРЯДОК СИСТЕМНЫЙ, не наш: Android ставит вперёд то, чем человек
+     * пользуется чаще. Переставлять этот список по своему вкусу значит
+     * спорить с привычкой владельца телефона.
+     *
+     * Иконку отдаём картинкой в байтах: во Flutter нет доступа к чужим
+     * ресурсам, и нарисовать её он сам не сможет.
+     */
+    private fun prilozheniyaDlyaOtpravki(): List<Map<String, Any?>> {
+        val namerenie = android.content.Intent(android.content.Intent.ACTION_SEND)
+        namerenie.type = "text/plain"
+
+        val pm = packageManager
+        val najdeno = pm.queryIntentActivities(namerenie, 0)
+
+        val itog = ArrayList<Map<String, Any?>>()
+
+        for (info in najdeno) {
+            val paket = info.activityInfo.packageName
+
+            // Себя в списке не показываем: поделиться с самим собой нельзя.
+            if (paket == packageName) continue
+
+            val podpis = info.loadLabel(pm)?.toString() ?: paket
+
+            itog.add(
+                mapOf(
+                    "paket" to paket,
+                    "klass" to info.activityInfo.name,
+                    "podpis" to podpis,
+                    "znachok" to znachokVBaytah(info.loadIcon(pm))
+                )
+            )
+        }
+
+        return itog
+    }
+
+    /**
+     * Иконку приложения в PNG.
+     *
+     * РИСУЕМ НА ХОЛСТЕ, а не приводим к BitmapDrawable: с Android 8
+     * иконки стали составными, из слоёв, и у такой иконки готового
+     * изображения просто нет, его надо нарисовать.
+     */
+    private fun znachokVBaytah(drawable: android.graphics.drawable.Drawable): ByteArray? {
+        return try {
+            val storona = 96
+
+            val bitmap = android.graphics.Bitmap.createBitmap(
+                storona,
+                storona,
+                android.graphics.Bitmap.Config.ARGB_8888
+            )
+
+            val canvas = android.graphics.Canvas(bitmap)
+            drawable.setBounds(0, 0, storona, storona)
+            drawable.draw(canvas)
+
+            val potok = java.io.ByteArrayOutputStream()
+            bitmap.compress(android.graphics.Bitmap.CompressFormat.PNG, 100, potok)
+            bitmap.recycle()
+
+            potok.toByteArray()
+        } catch (e: Exception) {
+            // Без иконки обойдёмся: покажем кружок с первой буквой имени.
+            null
+        }
+    }
+
+    /** Открыть выбранное приложение с готовым текстом. */
+    private fun otpravitV(paket: String, klass: String, tekst: String) {
+        val namerenie = android.content.Intent(android.content.Intent.ACTION_SEND)
+        namerenie.type = "text/plain"
+        namerenie.putExtra(android.content.Intent.EXTRA_TEXT, tekst)
+
+        /*
+         * НАЗЫВАЕМ НЕ ТОЛЬКО ПАКЕТ, НО И ЭКРАН. У большого приложения
+         * экранов, принимающих текст, бывает несколько, и без прямого
+         * указания система снова спросит, в какой именно, то есть покажет
+         * своё окно поверх нашего.
+         */
+        if (klass.isNotEmpty()) {
+            namerenie.setClassName(paket, klass)
+        } else {
+            namerenie.setPackage(paket)
+        }
+
+        namerenie.addFlags(android.content.Intent.FLAG_ACTIVITY_NEW_TASK)
+
+        startActivity(namerenie)
     }
 
     /// Обновить бейдж на иконке приложения
