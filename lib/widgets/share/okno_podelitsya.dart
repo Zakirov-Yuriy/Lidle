@@ -404,7 +404,7 @@ class _OknoPodelitsyaState extends State<OknoPodelitsya> {
                 // Поиск нужен, когда людей много. При трёх собеседниках
                 // поле только отнимает место.
                 if (_lyudi.length > 6) _polePoiska(),
-                Flexible(child: _setkaLyudey()),
+                _setkaLyudey(),
               ],
 
               /*
@@ -426,9 +426,9 @@ class _OknoPodelitsyaState extends State<OknoPodelitsya> {
               ],
             ],
 
-            // Небольшой отступ от края: вплотную к нижней кромке кнопки
-            // смотрятся прижатыми.
-            const SizedBox(height: 10),
+            // Низ поджат до минимума (правка заказчика 29.12.2026): под
+            // кнопками оставалась широкая пустая полоса.
+            const SizedBox(height: 4),
           ],
         ),
       ),
@@ -496,18 +496,37 @@ class _OknoPodelitsyaState extends State<OknoPodelitsya> {
       );
     }
 
-    return GridView.builder(
-      padding: const EdgeInsets.fromLTRB(16, 14, 16, 4),
-      shrinkWrap: true,
-      itemCount: spisok.length,
-      gridDelegate: const SliverGridDelegateWithFixedCrossAxisCount(
-        crossAxisCount: 3,
-        mainAxisSpacing: 14,
-        crossAxisSpacing: 8,
-        // Чуть выше ширины: под аватаркой подпись в две строки.
-        childAspectRatio: 0.82,
+    /*
+     * СЕТКА ЗАНИМАЕТ СТОЛЬКО, СКОЛЬКО НУЖНО, НО НЕ БОЛЬШЕ ДВУХ РЯДОВ.
+     *
+     * Трое, значит один ряд и ничего лишнего. Шестеро, два ряда. Больше,
+     * прокрутка внутри тех же двух рядов.
+     *
+     * ВЫСОТА РЯДА ЗАДАНА ЧИСЛОМ, а не пропорцией к ширине: пропорция на
+     * широком экране давала высокие ячейки, и под тремя людьми зияла
+     * пустота в треть окна (правка заказчика 29.12.2026).
+     */
+    const vysotaRyada = 96.0;
+    const mezhduRyadami = 12.0;
+
+    final ryadov = (spisok.length / 3).ceil().clamp(1, 2);
+
+    return ConstrainedBox(
+      constraints: BoxConstraints(
+        maxHeight: ryadov * vysotaRyada + (ryadov - 1) * mezhduRyadami + 18,
       ),
-      itemBuilder: (_, i) => _chelovek(spisok[i]),
+      child: GridView.builder(
+        padding: const EdgeInsets.fromLTRB(16, 14, 16, 4),
+        shrinkWrap: true,
+        itemCount: spisok.length,
+        gridDelegate: const SliverGridDelegateWithFixedCrossAxisCount(
+          crossAxisCount: 3,
+          mainAxisSpacing: mezhduRyadami,
+          crossAxisSpacing: 8,
+          mainAxisExtent: vysotaRyada,
+        ),
+        itemBuilder: (_, i) => _chelovek(spisok[i]),
+      ),
     );
   }
 
@@ -519,11 +538,11 @@ class _OknoPodelitsyaState extends State<OknoPodelitsya> {
       onTap: () => setState(() {
         if (!_vybrano.remove(komu.userId)) _vybrano.add(komu.userId);
       }),
-      child: SizedBox(
-        width: 64,
-        child: Column(
-          mainAxisSize: MainAxisSize.min,
-          children: [
+      // Без заданной ширины: ячейку задаёт сетка, а внутри всё по центру.
+      // С прежней шириной в 64 точки аватарки липли к левому краю ячейки.
+      child: Column(
+        mainAxisSize: MainAxisSize.min,
+        children: [
             Stack(
               alignment: Alignment.center,
               children: [
@@ -575,8 +594,7 @@ class _OknoPodelitsyaState extends State<OknoPodelitsya> {
               textAlign: TextAlign.center,
               style: const TextStyle(color: textSecondary, fontSize: 11),
             ),
-          ],
-        ),
+        ],
       ),
     );
   }
@@ -688,7 +706,7 @@ class _OknoPodelitsyaState extends State<OknoPodelitsya> {
     return SizedBox(
       // Ровно под иконку с подписью: лишняя высота давала пустую полосу
       // под рядом.
-      height: 88,
+      height: 82,
       child: ListView.separated(
         scrollDirection: Axis.horizontal,
         padding: const EdgeInsets.fromLTRB(16, 14, 16, 0),
