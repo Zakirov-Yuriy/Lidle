@@ -215,5 +215,41 @@
         <package android:name="ru.mail.mailapp" />
         <package android:name="ru.ok.android" />
 
+        <!-- Куда можно отправить ссылку из окна «Поделиться»
+             (задача 133, 29.12.2026).
+
+             С Android 11 приложение не может спросить систему, установлено
+             ли чужое приложение, если не перечислило его здесь. Без этих
+             строк окно «Поделиться» решит, что на телефоне нет ничего, и
+             покажет только кнопку «Ещё».
+
+             Список закрытый: чтобы добавить сюда новое приложение,
+             понадобится новая сборка. -->
+        <package android:name="org.telegram.messenger" />
+        <package android:name="org.telegram.messenger.web" />
+        <package android:name="com.whatsapp" />
+        <package android:name="com.whatsapp.w4b" />
+        <package android:name="com.viber.voip" />
+
+        <!-- Эти же приложения спрашиваются ещё и по схеме адреса: у
+             Telegram и WhatsApp несколько сборок с разными именами, а
+             открываем мы их всё равно через схему. -->
+        <intent>
+            <action android:name="android.intent.action.VIEW"/>
+            <data android:scheme="tg"/>
+        </intent>
+        <intent>
+            <action android:name="android.intent.action.VIEW"/>
+            <data android:scheme="whatsapp"/>
+        </intent>
+        <intent>
+            <action android:name="android.intent.action.VIEW"/>
+            <data android:scheme="vk"/>
+        </intent>
+        <intent>
+            <action android:name="android.intent.action.VIEW"/>
+            <data android:scheme="viber"/>
+        </intent>
+
     </queries>
 </manifest>

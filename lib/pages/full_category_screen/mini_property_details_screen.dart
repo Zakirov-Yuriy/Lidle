@@ -46,6 +46,7 @@ import 'package:lidle/core/config/app_config.dart';
 import 'package:lidle/widgets/common/video_review_slide.dart';
 import 'package:lidle/widgets/common/advert_stats_row.dart';
 import 'package:lidle/widgets/common/location_map_card.dart';
+import 'package:lidle/widgets/share/okno_podelitsya.dart';
 
 // ============================================================
 // "Утилиты для форматирования"
@@ -2101,7 +2102,21 @@ class _MiniPropertyDetailsScreenState extends State<MiniPropertyDetailsScreen> {
         'Присоединяйся к LIDLE!\n'
         '$ssylka';
 
-    await Share.share(textToShare);
+    if (!mounted) return;
+
+    /*
+     * СВОЁ ОКНО ВМЕСТО СИСТЕМНОГО (задача 133, 29.12.2026).
+     *
+     * Сверху те, кому можно отправить прямо в Лидле: переписки и знакомые
+     * из телефонной книги. Под чертой внешние приложения, как было.
+     */
+    await OknoPodelitsya.pokazat(
+      context,
+      tekst: textToShare,
+      ssylka: ssylka,
+      vidKartochki: 'advert',
+      kartochkaId: advertIdForShare ?? 0,
+    );
 
     if (!mounted) return;
 

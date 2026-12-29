@@ -10,6 +10,7 @@ import 'device_info_service.dart';
 import 'package:lidle/core/logger.dart';
 import 'package:lidle/core/cache/screen_cache_manager.dart';
 import 'package:lidle/services/api/map_quota_api.dart';
+import 'package:lidle/services/api/znakomye_api.dart';
 
 class AuthService {
   /// Отправка кода подтверждения.
@@ -390,6 +391,14 @@ class AuthService {
        * следующему не годятся.
        */
       MapQuotaApi.zabyt();
+
+      /*
+       * Забываем знакомых из телефонной книги (задача 133, 29.12.2026).
+       *
+       * Список привязан к человеку: это его книга и его знакомые. У
+       * следующего, кто войдёт на этом телефоне, они свои.
+       */
+      ZnakomyeApi.zabyt();
     }
   }
 

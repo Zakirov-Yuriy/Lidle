@@ -3,9 +3,9 @@ description: "LIDLE - современное кроссплатформенно�
 publish_to: 'none' # Удалить эту строку, если хотите опубликовать в pub.dev
 
 # Rustore
-version: 1.0.0+59
+version: 1.0.0+60
 # Google
-# version: 1.0.0+19
+# version: 1.0.0+20
 
 environment:
   sdk: ^3.9.2

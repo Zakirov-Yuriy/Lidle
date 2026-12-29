@@ -18,6 +18,7 @@ import 'package:lidle/pages/full_category_screen/seller_profile_screen.dart';
 import 'package:lidle/pages/products/cart_screen.dart';
 import 'package:lidle/pages/products/product_reviews_screen.dart';
 import 'package:lidle/services/api_service.dart';
+import 'package:lidle/widgets/share/okno_podelitsya.dart';
 import 'package:lidle/services/cart_service.dart';
 import 'package:lidle/widgets/dialogs/cart_folder_dialogs.dart';
 import 'package:lidle/services/product_favorites_service.dart';
@@ -1653,11 +1654,26 @@ class _ProductDetailsScreenState extends State<ProductDetailsScreen> {
 
     final ssylka = _sSsylkoyMetka(_productUrl(product), itog?.kod);
 
-    await Share.share(
-      '${product.name}\n'
-      'Цена: ${product.priceLabel}\n\n'
-      'Присоединяйся к LIDLE!\n'
-      '$ssylka',
+    final tekst = '${product.name}\n'
+        'Цена: ${product.priceLabel}\n\n'
+        'Присоединяйся к LIDLE!\n'
+        '$ssylka';
+
+    if (!mounted) return;
+
+    /*
+     * СВОЁ ОКНО ВМЕСТО СИСТЕМНОГО (задача 133, 29.12.2026).
+     *
+     * Сверху те, кому можно отправить прямо в Лидле: переписки и знакомые
+     * из телефонной книги. У них карточка придёт не ссылкой, а карточкой с
+     * фотографией и ценой. Под чертой внешние приложения, как было.
+     */
+    await OknoPodelitsya.pokazat(
+      context,
+      tekst: tekst,
+      ssylka: ssylka,
+      vidKartochki: 'product',
+      kartochkaId: product.id,
     );
 
     if (!mounted) return;

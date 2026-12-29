@@ -1,0 +1,504 @@
+// ============================================================
+//  "Окно: Поделиться ссылкой"
+// ============================================================
+
+import 'package:flutter/material.dart';
+import 'package:flutter/services.dart';
+import 'package:lidle/constants.dart';
+import 'package:lidle/core/logger.dart';
+import 'package:lidle/services/api/chat_api.dart';
+import 'package:lidle/services/api/znakomye_api.dart';
+import 'package:lidle/services/vneshnie_prilozheniya.dart';
+
+/// Кому можно отправить одним нажатием.
+class _Adresat {
+  final int userId;
+  final String podpis;
+  final String? avatar;
+
+  /// Номер уже существующей переписки. Пусто, если переписки ещё нет и её
+  /// предстоит завести.
+  final int? chatId;
+
+  const _Adresat({
+    required this.userId,
+    required this.podpis,
+    this.avatar,
+    this.chatId,
+  });
+}
+
+/// Окно «Поделиться ссылкой» (задача 133, 29.12.2026).
+///
+/// ЗАЧЕМ СВОЁ, А НЕ СИСТЕМНОЕ. Системное окно рисует Android: у него свой
+/// заголовок, который нельзя поменять, и туда нельзя поставить наших людей.
+/// Заказчик просил как в Инстаграме: сверху те, кому отправляют чаще всего,
+/// под чертой внешние приложения.
+///
+/// ВЕРХНЯЯ СТРОКА это переписки, которые уже есть, а если их нет, знакомые
+/// из телефонной книги, у которых есть Лидле. Отдельного списка «кому я уже
+/// отправлял» мы не ведём нарочно: отправив карточку, человек заводит с
+/// адресатом переписку, и тот сам поднимается наверх списка.
+///
+/// ОТПРАВКА ВНУТРЬ ЛИДЛЕ это сообщение с привязкой к карточке. У адресата
+/// оно выглядит не ссылкой, а карточкой с фотографией и ценой, которую
+/// можно открыть: эта вёрстка в чате есть с октября, мы её не трогаем, а
+/// пользуемся.
+class OknoPodelitsya extends StatefulWidget {
+  const OknoPodelitsya({
+    super.key,
+    required this.tekst,
+    required this.ssylka,
+    required this.vidKartochki,
+    required this.kartochkaId,
+  });
+
+  /// Полный текст для внешних приложений: название, цена, ссылка.
+  final String tekst;
+
+  /// Только ссылка: её копируют кнопкой и показывают в окне.
+  final String ssylka;
+
+  /// advert или product: с чем именно делятся.
+  final String vidKartochki;
+
+  final int kartochkaId;
+
+  /// Открыть окно. Возвращает true, если человек куда-то отправил.
+  static Future<bool> pokazat(
+    BuildContext context, {
+    required String tekst,
+    required String ssylka,
+    required String vidKartochki,
+    required int kartochkaId,
+  }) async {
+    final itog = await showModalBottomSheet<bool>(
+      context: context,
+      backgroundColor: Colors.transparent,
+      isScrollControlled: true,
+      builder: (_) => OknoPodelitsya(
+        tekst: tekst,
+        ssylka: ssylka,
+        vidKartochki: vidKartochki,
+        kartochkaId: kartochkaId,
+      ),
+    );
+
+    return itog ?? false;
+  }
+
+  @override
+  State<OknoPodelitsya> createState() => _OknoPodelitsyaState();
+}
+
+class _OknoPodelitsyaState extends State<OknoPodelitsya> {
+  List<_Adresat> _lyudi = [];
+  List<VneshneePrilozhenie> _prilozheniya = [];
+
+  bool _gruzim = true;
+
+  /// Кому уже отправили в этом окне: галочка вместо повторной отправки.
+  final Set<int> _otpravleno = {};
+
+  /// Кому отправляем прямо сейчас: кружок вместо аватарки.
+  final Set<int> _vPuti = {};
+
+  @override
+  void initState() {
+    super.initState();
+    _sobrat();
+  }
+
+  Future<void> _sobrat() async {
+    /*
+     * ПРИЛОЖЕНИЯ И ЛЮДИ СОБИРАЮТСЯ ПАРАЛЛЕЛЬНО: чтение телефонной книги
+     * занимает секунды, и ждать его, чтобы показать иконку Telegram,
+     * незачем.
+     */
+    final prilozheniya = VneshniePrilozheniya.ustanovlennye();
+    final lyudi = _sobratLyudey();
+
+    final itog = await Future.wait([prilozheniya, lyudi]);
+
+    if (!mounted) return;
+
+    setState(() {
+      _prilozheniya = itog[0] as List<VneshneePrilozhenie>;
+      _lyudi = itog[1] as List<_Adresat>;
+      _gruzim = false;
+    });
+  }
+
+  Future<List<_Adresat>> _sobratLyudey() async {
+    final itog = <_Adresat>[];
+    final uzheEst = <int>{};
+
+    try {
+      // Сначала переписки: с этими людьми человек уже разговаривает, они
+      // и есть самые вероятные адресаты.
+      final chaty = await ChatApi.getChats(perPage: 20);
+
+      for (final c in chaty) {
+        final sobesednik = c['user'] ?? c['companion'] ?? c['interlocutor'];
+
+        if (sobesednik is! Map) continue;
+
+        final id = (sobesednik['id'] as num?)?.toInt();
+
+        if (id == null || id <= 0 || !uzheEst.add(id)) continue;
+
+        itog.add(
+          _Adresat(
+            userId: id,
+            podpis: (sobesednik['name'] ?? '').toString().trim().isEmpty
+                ? 'Без имени'
+                : sobesednik['name'].toString(),
+            avatar: sobesednik['avatar_url']?.toString() ??
+                sobesednik['avatar']?.toString(),
+            chatId: (c['id'] as num?)?.toInt(),
+          ),
+        );
+      }
+    } catch (e) {
+      log.e('Поделиться: не достали переписки, $e');
+    }
+
+    /*
+     * ЗНАКОМЫЕ ИЗ КНИГИ ДОБИРАЮТСЯ ПОСЛЕ ПЕРЕПИСОК и только если есть
+     * разрешение. Спрашивать разрешение прямо здесь нельзя: человек нажал
+     * «Поделиться», а не «дай доступ к контактам», и такой вопрос посреди
+     * отправки выглядит как подвох.
+     */
+    if (await ZnakomyeApi.razresheno()) {
+      for (final z in await ZnakomyeApi.najti()) {
+        if (!uzheEst.add(z.id)) continue;
+
+        itog.add(_Adresat(userId: z.id, podpis: z.podpis, avatar: z.avatar));
+      }
+    }
+
+    return itog;
+  }
+
+  Future<void> _otpravitVLidle(_Adresat komu) async {
+    if (_otpravleno.contains(komu.userId) || _vPuti.contains(komu.userId)) {
+      return;
+    }
+
+    setState(() => _vPuti.add(komu.userId));
+
+    try {
+      if (komu.chatId != null) {
+        await ChatApi.sendMessage(
+          komu.chatId!,
+          widget.tekst,
+          sourceType: widget.vidKartochki,
+          sourceId: widget.kartochkaId,
+        );
+      } else {
+        await ChatApi.startChat(
+          komu.userId,
+          widget.tekst,
+          sourceType: widget.vidKartochki,
+          sourceId: widget.kartochkaId,
+        );
+      }
+
+      if (!mounted) return;
+
+      setState(() {
+        _vPuti.remove(komu.userId);
+        _otpravleno.add(komu.userId);
+      });
+    } catch (e) {
+      log.e('Поделиться: не отправили в Лидле, $e');
+
+      if (!mounted) return;
+
+      setState(() => _vPuti.remove(komu.userId));
+
+      ScaffoldMessenger.of(context).showSnackBar(
+        const SnackBar(content: Text('Не удалось отправить, попробуйте ещё раз')),
+      );
+    }
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    return Container(
+      decoration: const BoxDecoration(
+        color: formBackground,
+        borderRadius: BorderRadius.vertical(top: Radius.circular(16)),
+      ),
+      padding: EdgeInsets.only(
+        bottom: MediaQuery.of(context).viewInsets.bottom + 16,
+      ),
+      child: SafeArea(
+        top: false,
+        child: Column(
+          mainAxisSize: MainAxisSize.min,
+          crossAxisAlignment: CrossAxisAlignment.start,
+          children: [
+            // Полоска сверху: по ней видно, что окно можно смахнуть вниз.
+            Center(
+              child: Container(
+                width: 40,
+                height: 4,
+                margin: const EdgeInsets.only(top: 10, bottom: 12),
+                decoration: BoxDecoration(
+                  color: Colors.white24,
+                  borderRadius: BorderRadius.circular(2),
+                ),
+              ),
+            ),
+
+            const Padding(
+              padding: EdgeInsets.symmetric(horizontal: 16),
+              child: Text(
+                'Поделиться ссылкой',
+                style: TextStyle(
+                  color: textPrimary,
+                  fontSize: 17,
+                  fontWeight: FontWeight.w600,
+                ),
+              ),
+            ),
+
+            const SizedBox(height: 12),
+
+            _ssylkaSKnopkoy(),
+
+            if (_gruzim)
+              const Padding(
+                padding: EdgeInsets.all(24),
+                child: Center(
+                  child: SizedBox(
+                    width: 22,
+                    height: 22,
+                    child: CircularProgressIndicator(strokeWidth: 2),
+                  ),
+                ),
+              )
+            else ...[
+              if (_lyudi.isNotEmpty) _strokaLyudey(),
+              _cherta(),
+              _strokaPrilozheniy(),
+            ],
+
+            const SizedBox(height: 8),
+          ],
+        ),
+      ),
+    );
+  }
+
+  Widget _ssylkaSKnopkoy() {
+    return Padding(
+      padding: const EdgeInsets.symmetric(horizontal: 16),
+      child: Container(
+        padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 10),
+        decoration: BoxDecoration(
+          color: Colors.white10,
+          borderRadius: BorderRadius.circular(10),
+        ),
+        child: Row(
+          children: [
+            Expanded(
+              child: Text(
+                widget.ssylka,
+                maxLines: 2,
+                overflow: TextOverflow.ellipsis,
+                style: const TextStyle(color: textSecondary, fontSize: 12),
+              ),
+            ),
+            const SizedBox(width: 8),
+            GestureDetector(
+              behavior: HitTestBehavior.opaque,
+              onTap: () async {
+                await Clipboard.setData(ClipboardData(text: widget.ssylka));
+
+                if (!mounted) return;
+
+                ScaffoldMessenger.of(context).showSnackBar(
+                  const SnackBar(content: Text('Ссылка скопирована')),
+                );
+              },
+              child: const Icon(Icons.copy, size: 18, color: textSecondary),
+            ),
+          ],
+        ),
+      ),
+    );
+  }
+
+  Widget _strokaLyudey() {
+    return SizedBox(
+      height: 104,
+      child: ListView.separated(
+        scrollDirection: Axis.horizontal,
+        padding: const EdgeInsets.fromLTRB(16, 16, 16, 8),
+        itemCount: _lyudi.length,
+        separatorBuilder: (_, __) => const SizedBox(width: 16),
+        itemBuilder: (_, i) => _chelovek(_lyudi[i]),
+      ),
+    );
+  }
+
+  Widget _chelovek(_Adresat komu) {
+    final otpravleno = _otpravleno.contains(komu.userId);
+    final vPuti = _vPuti.contains(komu.userId);
+
+    return GestureDetector(
+      behavior: HitTestBehavior.opaque,
+      onTap: () => _otpravitVLidle(komu),
+      child: SizedBox(
+        width: 64,
+        child: Column(
+          mainAxisSize: MainAxisSize.min,
+          children: [
+            Stack(
+              alignment: Alignment.center,
+              children: [
+                CircleAvatar(
+                  radius: 26,
+                  backgroundColor: Colors.white12,
+                  backgroundImage:
+                      (komu.avatar ?? '').isEmpty ? null : NetworkImage(komu.avatar!),
+                  child: (komu.avatar ?? '').isEmpty
+                      ? const Icon(Icons.person, color: textSecondary)
+                      : null,
+                ),
+
+                // Отправлено: галочка поверх аватарки, как в мессенджерах.
+                if (otpravleno)
+                  Container(
+                    width: 52,
+                    height: 52,
+                    decoration: BoxDecoration(
+                      color: Colors.black54,
+                      borderRadius: BorderRadius.circular(26),
+                    ),
+                    child: const Icon(Icons.check, color: Colors.white),
+                  ),
+
+                if (vPuti)
+                  const SizedBox(
+                    width: 22,
+                    height: 22,
+                    child: CircularProgressIndicator(strokeWidth: 2),
+                  ),
+              ],
+            ),
+
+            const SizedBox(height: 6),
+
+            Text(
+              komu.podpis,
+              maxLines: 1,
+              overflow: TextOverflow.ellipsis,
+              textAlign: TextAlign.center,
+              style: const TextStyle(color: textSecondary, fontSize: 11),
+            ),
+          ],
+        ),
+      ),
+    );
+  }
+
+  Widget _cherta() {
+    return Container(
+      height: 1,
+      margin: const EdgeInsets.fromLTRB(16, 8, 16, 0),
+      color: Colors.white12,
+    );
+  }
+
+  Widget _strokaPrilozheniy() {
+    return SizedBox(
+      height: 104,
+      child: ListView.separated(
+        scrollDirection: Axis.horizontal,
+        padding: const EdgeInsets.fromLTRB(16, 16, 16, 8),
+        // Плюс один: последней всегда идёт кнопка «Ещё».
+        itemCount: _prilozheniya.length + 1,
+        separatorBuilder: (_, __) => const SizedBox(width: 16),
+        itemBuilder: (_, i) {
+          if (i == _prilozheniya.length) {
+            return _knopka(
+              znachok: Icons.more_horiz,
+              cvet: Colors.white24,
+              podpis: 'Ещё',
+              nazhatie: () async {
+                await VneshniePrilozheniya.vseOstalnye(widget.tekst);
+
+                if (mounted) Navigator.of(context).pop(true);
+              },
+            );
+          }
+
+          final p = _prilozheniya[i];
+
+          return _knopka(
+            znachok: p.znachok,
+            cvet: p.cvet,
+            podpis: p.podpis,
+            nazhatie: () async {
+              final poluchilos = await VneshniePrilozheniya.otpravit(p, widget.tekst);
+
+              if (!mounted) return;
+
+              if (poluchilos) {
+                Navigator.of(context).pop(true);
+
+                return;
+              }
+
+              // Не открылось: отдаём человека системному окну, чтобы он не
+              // остался ни с чем.
+              await VneshniePrilozheniya.vseOstalnye(widget.tekst);
+
+              if (mounted) Navigator.of(context).pop(true);
+            },
+          );
+        },
+      ),
+    );
+  }
+
+  Widget _knopka({
+    required IconData znachok,
+    required Color cvet,
+    required String podpis,
+    required VoidCallback nazhatie,
+  }) {
+    return GestureDetector(
+      behavior: HitTestBehavior.opaque,
+      onTap: nazhatie,
+      child: SizedBox(
+        width: 64,
+        child: Column(
+          mainAxisSize: MainAxisSize.min,
+          children: [
+            Container(
+              width: 52,
+              height: 52,
+              decoration: BoxDecoration(
+                color: cvet,
+                borderRadius: BorderRadius.circular(26),
+              ),
+              child: Icon(znachok, color: Colors.white, size: 24),
+            ),
+            const SizedBox(height: 6),
+            Text(
+              podpis,
+              maxLines: 1,
+              overflow: TextOverflow.ellipsis,
+              textAlign: TextAlign.center,
+              style: const TextStyle(color: textSecondary, fontSize: 11),
+            ),
+          ],
+        ),
+      ),
+    );
+  }
+}
