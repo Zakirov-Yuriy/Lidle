@@ -127,10 +127,40 @@ class _OknoPodelitsyaState extends State<OknoPodelitsya> {
    */
   final TextEditingController _soobshchenie = TextEditingController();
 
+  /*
+   * ПОИСК ПО ЛЮДЯМ (правка заказчика 29.12.2026).
+   *
+   * Переписок и знакомых из книги со временем становятся десятки, и
+   * прокручивать ряд пальцем, разыскивая нужного, неудобно. Проще
+   * набрать первые буквы имени.
+   */
+  final TextEditingController _poisk = TextEditingController();
+
+  String _chtoIshchem = '';
+
   @override
   void dispose() {
     _soobshchenie.dispose();
+    _poisk.dispose();
     super.dispose();
+  }
+
+  /// Люди, подходящие под строку поиска.
+  ///
+  /// ВЫБРАННЫЕ ОСТАЮТСЯ ВИДНЫ ВСЕГДА, даже если не подходят под поиск:
+  /// иначе человек выберет одного, начнёт искать второго, и первый
+  /// исчезнет с глаз. Выбор при этом сохранится, но выглядеть будет так,
+  /// будто он пропал.
+  List<_Adresat> get _vidimye {
+    final iskomoe = _chtoIshchem.trim().toLowerCase();
+
+    if (iskomoe.isEmpty) return _lyudi;
+
+    return _lyudi
+        .where((l) =>
+            _vybrano.contains(l.userId) ||
+            l.podpis.toLowerCase().contains(iskomoe))
+        .toList();
   }
 
   @override
@@ -338,7 +368,12 @@ class _OknoPodelitsyaState extends State<OknoPodelitsya> {
                 ),
               )
             else ...[
-              if (_lyudi.isNotEmpty) _strokaLyudey(),
+              if (_lyudi.isNotEmpty) ...[
+                // Поиск нужен, когда людей много. При трёх собеседниках
+                // поле только отнимает место.
+                if (_lyudi.length > 6) _polePoiska(),
+                _strokaLyudey(),
+              ],
 
               /*
                * КНОПКА ПОЯВЛЯЕТСЯ, ТОЛЬКО КОГДА ЕСТЬ КОГО ОТПРАВИТЬ.
@@ -403,12 +438,27 @@ class _OknoPodelitsyaState extends State<OknoPodelitsya> {
   Widget _strokaLyudey() {
     return SizedBox(
       height: 104,
-      child: ListView.separated(
-        scrollDirection: Axis.horizontal,
-        padding: const EdgeInsets.fromLTRB(16, 16, 16, 8),
-        itemCount: _lyudi.length,
-        separatorBuilder: (_, __) => const SizedBox(width: 16),
-        itemBuilder: (_, i) => _chelovek(_lyudi[i]),
+      child: Builder(
+        builder: (_) {
+          final spisok = _vidimye;
+
+          if (spisok.isEmpty) {
+            return const Center(
+              child: Text(
+                'Никого не нашли',
+                style: TextStyle(color: textMuted, fontSize: 13),
+              ),
+            );
+          }
+
+          return ListView.separated(
+            scrollDirection: Axis.horizontal,
+            padding: const EdgeInsets.fromLTRB(16, 16, 16, 8),
+            itemCount: spisok.length,
+            separatorBuilder: (_, __) => const SizedBox(width: 16),
+            itemBuilder: (_, i) => _chelovek(spisok[i]),
+          );
+        },
       ),
     );
   }
@@ -478,6 +528,31 @@ class _OknoPodelitsyaState extends State<OknoPodelitsya> {
               style: const TextStyle(color: textSecondary, fontSize: 11),
             ),
           ],
+        ),
+      ),
+    );
+  }
+
+  Widget _polePoiska() {
+    return Padding(
+      padding: const EdgeInsets.fromLTRB(16, 14, 16, 0),
+      child: TextField(
+        controller: _poisk,
+        onChanged: (v) => setState(() => _chtoIshchem = v),
+        style: const TextStyle(color: textPrimary, fontSize: 14),
+        decoration: InputDecoration(
+          hintText: 'Поиск',
+          hintStyle: const TextStyle(color: textMuted, fontSize: 14),
+          prefixIcon: const Icon(Icons.search, size: 18, color: textMuted),
+          prefixIconConstraints: const BoxConstraints(minWidth: 36),
+          isDense: true,
+          contentPadding: const EdgeInsets.symmetric(vertical: 10),
+          filled: true,
+          fillColor: Colors.white10,
+          border: OutlineInputBorder(
+            borderRadius: BorderRadius.circular(10),
+            borderSide: BorderSide.none,
+          ),
         ),
       ),
     );
