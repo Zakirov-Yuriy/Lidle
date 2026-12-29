@@ -54,7 +54,12 @@ class OknoPodelitsya extends StatefulWidget {
     required this.ssylka,
     required this.vidKartochki,
     required this.kartochkaId,
+    this.prokrutka,
   });
+
+  /// Управление прокруткой шторки. Нужно, чтобы содержимое и сама шторка
+  /// тянулись пальцем как одно целое.
+  final ScrollController? prokrutka;
 
   /// Полный текст для внешних приложений: название, цена, ссылка.
   ///
@@ -93,16 +98,34 @@ class OknoPodelitsya extends StatefulWidget {
     required String vidKartochki,
     required int kartochkaId,
   }) async {
+
     final itog = await showModalBottomSheet<bool>(
       context: context,
       backgroundColor: Colors.transparent,
       isScrollControlled: true,
-      builder: (_) => OknoPodelitsya(
-        tekst: tekst,
-        tekstVnutr: tekstVnutr,
-        ssylka: ssylka,
-        vidKartochki: vidKartochki,
-        kartochkaId: kartochkaId,
+      /*
+       * ШТОРКУ МОЖНО ПОТЯНУТЬ ВВЕРХ (правка заказчика 29.12.2026).
+       *
+       * Снизу она открывается компактной: люди сеткой, приложения лентой
+       * вбок. Если потянуть её вверх, приложения перестают быть лентой и
+       * раскладываются сеткой по четыре в ряд, с обычной прокруткой вниз.
+       *
+       * ЗАЧЕМ. Приложений на телефоне десятки, и перебирать их лентой
+       * вбок утомительно: видно четыре, а сколько там дальше, непонятно.
+       */
+      builder: (_) => DraggableScrollableSheet(
+        initialChildSize: 0.52,
+        minChildSize: 0.35,
+        maxChildSize: 0.92,
+        expand: false,
+        builder: (_, prokrutka) => OknoPodelitsya(
+          tekst: tekst,
+          tekstVnutr: tekstVnutr,
+          ssylka: ssylka,
+          vidKartochki: vidKartochki,
+          kartochkaId: kartochkaId,
+          prokrutka: prokrutka,
+        ),
       ),
     );
 
@@ -162,6 +185,7 @@ class _OknoPodelitsyaState extends State<OknoPodelitsya> {
 
   @override
   void dispose() {
+    widget.prokrutka?.removeListener(_vysotaIzmenilas);
     _soobshchenie.dispose();
     _poisk.dispose();
     super.dispose();
@@ -189,6 +213,27 @@ class _OknoPodelitsyaState extends State<OknoPodelitsya> {
   void initState() {
     super.initState();
     _sobrat();
+
+    /*
+     * СЛЕДИМ ЗА ВЫСОТОЙ ШТОРКИ. Пока она внизу, приложения идут лентой,
+     * наверху раскладываются сеткой. Без этого слушателя перерисовки не
+     * случится, и лента останется лентой до первого другого нажатия.
+     */
+    widget.prokrutka?.addListener(_vysotaIzmenilas);
+  }
+
+  /// Высота шторки, при которой уже переключились на сетку. Нужна, чтобы
+  /// не перерисовывать окно на каждую точку движения пальца.
+  bool _byloRazvernuto = false;
+
+  void _vysotaIzmenilas() {
+    final seychas = _razvernuta;
+
+    if (seychas == _byloRazvernuto) return;
+
+    _byloRazvernuto = seychas;
+
+    if (mounted) setState(() {});
   }
 
   Future<void> _sobrat() async {
@@ -336,14 +381,8 @@ class _OknoPodelitsyaState extends State<OknoPodelitsya> {
   @override
   Widget build(BuildContext context) {
     return Container(
-      /*
-       * ВЫСОТА ОГРАНИЧЕНА, ЧТОБЫ ОКНО НЕ УПИРАЛОСЬ В ВЕРХ ЭКРАНА. Людей
-       * может быть много, и сетка без предела растянула бы окно на весь
-       * экран. Карточку, с которой делятся, человек должен видеть.
-       */
-      constraints: BoxConstraints(
-        maxHeight: MediaQuery.of(context).size.height * 0.72,
-      ),
+      // Высоту задаёт шторка: человек тянет её сам, от половины экрана
+      // до почти полного.
       decoration: const BoxDecoration(
         color: formBackground,
         borderRadius: BorderRadius.vertical(top: Radius.circular(16)),
@@ -357,8 +396,18 @@ class _OknoPodelitsyaState extends State<OknoPodelitsya> {
       ),
       child: SafeArea(
         top: false,
-        child: Column(
-          mainAxisSize: MainAxisSize.min,
+        /*
+         * СОДЕРЖИМОЕ ПРОКРУЧИВАЕТСЯ ТЕМ ЖЕ УПРАВЛЕНИЕМ, ЧТО И ШТОРКА.
+         *
+         * Без этого шторку нельзя потянуть пальцем за середину: она
+         * тянулась бы только за полоску сверху. С общим управлением
+         * палец сначала поднимает шторку, а когда она уже наверху,
+         * начинает листать содержимое.
+         */
+        child: SingleChildScrollView(
+          controller: widget.prokrutka,
+          child: Column(
+            mainAxisSize: MainAxisSize.min,
           crossAxisAlignment: CrossAxisAlignment.start,
           children: [
             // Полоска сверху: по ней видно, что окно можно смахнуть вниз.
@@ -428,10 +477,11 @@ class _OknoPodelitsyaState extends State<OknoPodelitsya> {
               ],
             ],
 
-            // Низ поджат до минимума (правка заказчика 29.12.2026): под
-            // кнопками оставалась широкая пустая полоса.
-            const SizedBox(height: 4),
-          ],
+              // Низ поджат до минимума (правка заказчика 29.12.2026): под
+              // кнопками оставалась широкая пустая полоса.
+              const SizedBox(height: 4),
+            ],
+          ),
         ),
       ),
     );
@@ -520,6 +570,9 @@ class _OknoPodelitsyaState extends State<OknoPodelitsya> {
       child: GridView.builder(
         padding: const EdgeInsets.fromLTRB(16, 14, 16, 4),
         shrinkWrap: true,
+        // Прокрутку ведёт шторка: два механизма сразу спорят, и палец то
+        // тянет окно, то листает список.
+        physics: const ClampingScrollPhysics(),
         itemCount: spisok.length,
         gridDelegate: const SliverGridDelegateWithFixedCrossAxisCount(
           crossAxisCount: 3,
@@ -704,7 +757,29 @@ class _OknoPodelitsyaState extends State<OknoPodelitsya> {
     );
   }
 
+  /*
+   * РАЗВЁРНУТА ЛИ ШТОРКА.
+   *
+   * Пока она внизу, приложения идут лентой вбок: места мало, и список
+   * должен быть одной строкой. Потянули вверх, места стало много, и
+   * лента разворачивается сеткой по четыре в ряд.
+   *
+   * Порог взят чуть выше начальной высоты: шторка слегка пружинит при
+   * открытии, и на точном совпадении картинка дёргалась бы.
+   */
+  bool get _razvernuta {
+    final c = widget.prokrutka;
+
+    if (c == null || !c.hasClients) return false;
+
+    final vysota = MediaQuery.of(context).size.height;
+
+    return c.position.viewportDimension > vysota * 0.6;
+  }
+
   Widget _strokaPrilozheniy() {
+    if (_razvernuta) return _setkaPrilozheniy();
+
     return SizedBox(
       /*
        * ВЫСОТА РЯДА: кружок 52, отступ 6, подпись 15, сверху 10. Меньше
@@ -718,48 +793,71 @@ class _OknoPodelitsyaState extends State<OknoPodelitsya> {
         // Плюс один: последней всегда идёт кнопка «Ещё».
         itemCount: _prilozheniya.length + 1,
         separatorBuilder: (_, __) => const SizedBox(width: 16),
-        itemBuilder: (_, i) {
-          if (i == _prilozheniya.length) {
-            return _knopka(
-              znachok: Icons.more_horiz,
-              cvet: Colors.white24,
-              podpis: 'Ещё',
-              nazhatie: () async {
-                await VneshniePrilozheniya.vseOstalnye(widget.tekst);
+        itemBuilder: (_, i) => _prilozhenie(i),
+      ),
+    );
+  }
 
-                if (mounted) Navigator.of(context).pop(true);
-              },
-            );
+  /// Одна кнопка внешнего приложения. Общая для ленты и для сетки: вид
+  /// у них одинаковый, разная только раскладка.
+  Widget _prilozhenie(int i) {
+    if (i == _prilozheniya.length) {
+        return _knopka(
+          znachok: Icons.more_horiz,
+          cvet: Colors.white24,
+          podpis: 'Ещё',
+          nazhatie: () async {
+            await VneshniePrilozheniya.vseOstalnye(widget.tekst);
+
+            if (mounted) Navigator.of(context).pop(true);
+          },
+        );
+      }
+
+      final p = _prilozheniya[i];
+
+      return _knopka(
+        kartinka: p.znachok,
+        // Запасной значок, если иконку нарисовать не вышло.
+        znachok: Icons.apps,
+        cvet: Colors.white12,
+        podpis: p.podpis,
+        nazhatie: () async {
+          final poluchilos = await VneshniePrilozheniya.otpravit(p, widget.tekst);
+
+          if (!mounted) return;
+
+          if (poluchilos) {
+            Navigator.of(context).pop(true);
+
+            return;
           }
 
-          final p = _prilozheniya[i];
+          // Не открылось: отдаём человека системному окну, чтобы он не
+          // остался ни с чем.
+          await VneshniePrilozheniya.vseOstalnye(widget.tekst);
 
-          return _knopka(
-            kartinka: p.znachok,
-            // Запасной значок, если иконку нарисовать не вышло.
-            znachok: Icons.apps,
-            cvet: Colors.white12,
-            podpis: p.podpis,
-            nazhatie: () async {
-              final poluchilos = await VneshniePrilozheniya.otpravit(p, widget.tekst);
-
-              if (!mounted) return;
-
-              if (poluchilos) {
-                Navigator.of(context).pop(true);
-
-                return;
-              }
-
-              // Не открылось: отдаём человека системному окну, чтобы он не
-              // остался ни с чем.
-              await VneshniePrilozheniya.vseOstalnye(widget.tekst);
-
-              if (mounted) Navigator.of(context).pop(true);
-            },
-          );
+          if (mounted) Navigator.of(context).pop(true);
         },
+      );
+  }
+
+  /// Приложения сеткой: шторка поднята, места много.
+  Widget _setkaPrilozheniy() {
+    return GridView.builder(
+      padding: const EdgeInsets.fromLTRB(16, 12, 16, 8),
+      shrinkWrap: true,
+      // Прокручивать будет сама шторка, а не сетка: иначе два механизма
+      // прокрутки спорят, и палец то тянет окно, то листает список.
+      physics: const NeverScrollableScrollPhysics(),
+      itemCount: _prilozheniya.length + 1,
+      gridDelegate: const SliverGridDelegateWithFixedCrossAxisCount(
+        crossAxisCount: 4,
+        mainAxisSpacing: 12,
+        crossAxisSpacing: 8,
+        mainAxisExtent: 92,
       ),
+      itemBuilder: (_, i) => _prilozhenie(i),
     );
   }
 
