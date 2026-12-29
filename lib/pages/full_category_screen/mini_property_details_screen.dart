@@ -2113,6 +2113,9 @@ class _MiniPropertyDetailsScreenState extends State<MiniPropertyDetailsScreen> {
     await OknoPodelitsya.pokazat(
       context,
       tekst: textToShare,
+      // Внутрь Лидле только название: карточку собеседник и так увидит
+      // целиком, с фотографией и ценой.
+      tekstVnutr: widget.listing.title,
       ssylka: ssylka,
       vidKartochki: 'advert',
       kartochkaId: advertIdForShare ?? 0,

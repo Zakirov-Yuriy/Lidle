@@ -1671,6 +1671,9 @@ class _ProductDetailsScreenState extends State<ProductDetailsScreen> {
     await OknoPodelitsya.pokazat(
       context,
       tekst: tekst,
+      // Внутрь Лидле только название: карточку собеседник и так увидит
+      // целиком, с фотографией и ценой.
+      tekstVnutr: product.name,
       ssylka: ssylka,
       vidKartochki: 'product',
       kartochkaId: product.id,

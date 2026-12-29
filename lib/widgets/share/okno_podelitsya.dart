@@ -48,13 +48,31 @@ class OknoPodelitsya extends StatefulWidget {
   const OknoPodelitsya({
     super.key,
     required this.tekst,
+    required this.tekstVnutr,
     required this.ssylka,
     required this.vidKartochki,
     required this.kartochkaId,
   });
 
   /// Полный текст для внешних приложений: название, цена, ссылка.
+  ///
+  /// НАРУЖУ ССЫЛКА НУЖНА: человек по ту сторону Телеграма приложения не
+  /// имеет, и кроме ссылки у него ничего нет.
   final String tekst;
+
+  /*
+   * Короткий текст для отправки ВНУТРЬ Лидле.
+   *
+   * ВНУТРИ ССЫЛКА ЛИШНЯЯ. Собеседник уже в приложении, и карточка придёт
+   * ему карточкой: с фотографией, названием, ценой и кнопкой «Перейти».
+   * Повторять под ней то же самое, да ещё с приглашением присоединиться к
+   * Лидле, значит показывать человеку приглашение туда, где он уже
+   * находится (правка заказчика 29.12.2026).
+   *
+   * Совсем пустым текст быть не может: сервер его требует. Поэтому здесь
+   * название карточки, одной строкой.
+   */
+  final String tekstVnutr;
 
   /// Только ссылка: её копируют кнопкой и показывают в окне.
   final String ssylka;
@@ -68,6 +86,7 @@ class OknoPodelitsya extends StatefulWidget {
   static Future<bool> pokazat(
     BuildContext context, {
     required String tekst,
+    required String tekstVnutr,
     required String ssylka,
     required String vidKartochki,
     required int kartochkaId,
@@ -78,6 +97,7 @@ class OknoPodelitsya extends StatefulWidget {
       isScrollControlled: true,
       builder: (_) => OknoPodelitsya(
         tekst: tekst,
+        tekstVnutr: tekstVnutr,
         ssylka: ssylka,
         vidKartochki: vidKartochki,
         kartochkaId: kartochkaId,
@@ -256,33 +276,33 @@ class _OknoPodelitsyaState extends State<OknoPodelitsya> {
          * первом сообщении человеку чата ещё нет, и его номер возвращает
          * сам сервер, когда заводит переписку.
          */
-        int? chatId = komu.chatId;
+        /*
+         * СВОИ СЛОВА СТАНОВЯТСЯ ТЕКСТОМ САМОГО СООБЩЕНИЯ, а не отдельной
+         * репликой следом. Так выходит одно сообщение: сверху карточка,
+         * под ней то, что человек написал. Два сообщения подряд от одного
+         * отправителя читаются хуже и занимают пол-экрана.
+         *
+         * Нет слов, значит название карточки: пустой текст сервер не
+         * примет.
+         */
+        final pripiska = _soobshchenie.text.trim();
 
-        if (chatId != null) {
+        final tekstSoobshcheniya = pripiska.isEmpty ? widget.tekstVnutr : pripiska;
+
+        if (komu.chatId != null) {
           await ChatApi.sendMessage(
-            chatId,
-            widget.tekst,
+            komu.chatId!,
+            tekstSoobshcheniya,
             sourceType: widget.vidKartochki,
             sourceId: widget.kartochkaId,
           );
         } else {
-          chatId = await ChatApi.startChat(
+          await ChatApi.startChat(
             komu.userId,
-            widget.tekst,
+            tekstSoobshcheniya,
             sourceType: widget.vidKartochki,
             sourceId: widget.kartochkaId,
           );
-        }
-
-        /*
-         * СВОИ СЛОВА ВТОРЫМ СООБЩЕНИЕМ, а не внутри карточки: карточка
-         * должна остаться карточкой с фотографией и ценой, а приписка
-         * читается как обычная реплика под ней.
-         */
-        final pripiska = _soobshchenie.text.trim();
-
-        if (pripiska.isNotEmpty && chatId != null) {
-          await ChatApi.sendMessage(chatId, pripiska);
         }
 
         ushlo++;
