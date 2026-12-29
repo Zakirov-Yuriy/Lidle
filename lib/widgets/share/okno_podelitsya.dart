@@ -334,12 +334,24 @@ class _OknoPodelitsyaState extends State<OknoPodelitsya> {
   @override
   Widget build(BuildContext context) {
     return Container(
+      /*
+       * ВЫСОТА ОГРАНИЧЕНА, ЧТОБЫ ОКНО НЕ УПИРАЛОСЬ В ВЕРХ ЭКРАНА. Людей
+       * может быть много, и сетка без предела растянула бы окно на весь
+       * экран. Карточку, с которой делятся, человек должен видеть.
+       */
+      constraints: BoxConstraints(
+        maxHeight: MediaQuery.of(context).size.height * 0.72,
+      ),
       decoration: const BoxDecoration(
         color: formBackground,
         borderRadius: BorderRadius.vertical(top: Radius.circular(16)),
       ),
+      /*
+       * СНИЗУ ПОДЖАТО (правка заказчика 29.12.2026). Было шестнадцать
+       * точек плюс безопасная зона, и под кнопками зиял пустой край.
+       */
       padding: EdgeInsets.only(
-        bottom: MediaQuery.of(context).viewInsets.bottom + 16,
+        bottom: MediaQuery.of(context).viewInsets.bottom,
       ),
       child: SafeArea(
         top: false,
@@ -392,24 +404,31 @@ class _OknoPodelitsyaState extends State<OknoPodelitsya> {
                 // Поиск нужен, когда людей много. При трёх собеседниках
                 // поле только отнимает место.
                 if (_lyudi.length > 6) _polePoiska(),
-                _strokaLyudey(),
+                Flexible(child: _setkaLyudey()),
               ],
 
               /*
-               * КНОПКА ПОЯВЛЯЕТСЯ, ТОЛЬКО КОГДА ЕСТЬ КОГО ОТПРАВИТЬ.
-               * Пустая кнопка «Отправить» внизу окна обещала бы действие,
-               * которого нет.
+               * НИЗ ОКНА МЕНЯЕТСЯ ПО ВЫБОРУ (правка заказчика 29.12.2026).
+               *
+               * Никто не выбран, значит человек собрался отправить наружу:
+               * внизу ряд приложений. Выбрал кого-то в Лидле, значит
+               * приложения сейчас не нужны, и на их место поднимается поле
+               * сообщения с кнопкой. Так сделано у них, и это правильно:
+               * два разных способа отправки не должны стоять рядом и
+               * спорить друг с другом.
                */
-              if (_vybrano.isNotEmpty) ...[
+              if (_vybrano.isEmpty) ...[
+                _cherta(),
+                _strokaPrilozheniy(),
+              ] else ...[
                 _poleSoobshcheniya(),
                 _knopkaOtpravki(),
               ],
-
-              _cherta(),
-              _strokaPrilozheniy(),
             ],
 
-            const SizedBox(height: 8),
+            // Небольшой отступ от края: вплотную к нижней кромке кнопки
+            // смотрятся прижатыми.
+            const SizedBox(height: 10),
           ],
         ),
       ),
@@ -455,31 +474,40 @@ class _OknoPodelitsyaState extends State<OknoPodelitsya> {
     );
   }
 
-  Widget _strokaLyudey() {
-    return SizedBox(
-      height: 104,
-      child: Builder(
-        builder: (_) {
-          final spisok = _vidimye;
+  /*
+   * ЛЮДИ СЕТКОЙ ПО ТРОЕ В РЯД (правка заказчика 29.12.2026).
+   *
+   * Сначала был ряд с прокруткой вбок. Вбок прокручивают неохотно: видно
+   * троих, а что дальше, непонятно. Сеткой сразу видно шестерых, а
+   * остальные достаются обычной прокруткой вниз, к которой руки привычны.
+   */
+  Widget _setkaLyudey() {
+    final spisok = _vidimye;
 
-          if (spisok.isEmpty) {
-            return const Center(
-              child: Text(
-                'Никого не нашли',
-                style: TextStyle(color: textMuted, fontSize: 13),
-              ),
-            );
-          }
+    if (spisok.isEmpty) {
+      return const Padding(
+        padding: EdgeInsets.symmetric(vertical: 24),
+        child: Center(
+          child: Text(
+            'Никого не нашли',
+            style: TextStyle(color: textMuted, fontSize: 13),
+          ),
+        ),
+      );
+    }
 
-          return ListView.separated(
-            scrollDirection: Axis.horizontal,
-            padding: const EdgeInsets.fromLTRB(16, 16, 16, 8),
-            itemCount: spisok.length,
-            separatorBuilder: (_, __) => const SizedBox(width: 16),
-            itemBuilder: (_, i) => _chelovek(spisok[i]),
-          );
-        },
+    return GridView.builder(
+      padding: const EdgeInsets.fromLTRB(16, 14, 16, 4),
+      shrinkWrap: true,
+      itemCount: spisok.length,
+      gridDelegate: const SliverGridDelegateWithFixedCrossAxisCount(
+        crossAxisCount: 3,
+        mainAxisSpacing: 14,
+        crossAxisSpacing: 8,
+        // Чуть выше ширины: под аватаркой подпись в две строки.
+        childAspectRatio: 0.82,
       ),
+      itemBuilder: (_, i) => _chelovek(spisok[i]),
     );
   }
 
@@ -658,10 +686,12 @@ class _OknoPodelitsyaState extends State<OknoPodelitsya> {
 
   Widget _strokaPrilozheniy() {
     return SizedBox(
-      height: 104,
+      // Ровно под иконку с подписью: лишняя высота давала пустую полосу
+      // под рядом.
+      height: 88,
       child: ListView.separated(
         scrollDirection: Axis.horizontal,
-        padding: const EdgeInsets.fromLTRB(16, 16, 16, 8),
+        padding: const EdgeInsets.fromLTRB(16, 14, 16, 0),
         // Плюс один: последней всегда идёт кнопка «Ещё».
         itemCount: _prilozheniya.length + 1,
         separatorBuilder: (_, __) => const SizedBox(width: 16),
