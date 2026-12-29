@@ -113,6 +113,26 @@ class _OknoPodelitsyaState extends State<OknoPodelitsya> {
   /// Идёт отправка: кнопка заменяется кружком, повторно не нажать.
   bool _shlyom = false;
 
+  /*
+   * СВОИ СЛОВА К КАРТОЧКЕ (правка заказчика 29.12.2026).
+   *
+   * Обычно пишут что-то вроде «смотри, как раз то, что ты искала». Без
+   * этого карточка падает в чат молча, и собеседник не понимает, зачем
+   * ему её прислали.
+   *
+   * КОНТРОЛЛЕР ЖИВЁТ В STATE И УНИЧТОЖАЕТСЯ В dispose. Уничтоженный сразу
+   * после закрытия окна, он роняет приложение: окно доигрывает анимацию и
+   * обращается к уже убитому полю. Обжигались на этом дважды, 23 и 25
+   * декабря.
+   */
+  final TextEditingController _soobshchenie = TextEditingController();
+
+  @override
+  void dispose() {
+    _soobshchenie.dispose();
+    super.dispose();
+  }
+
   @override
   void initState() {
     super.initState();
@@ -201,20 +221,38 @@ class _OknoPodelitsyaState extends State<OknoPodelitsya> {
 
     for (final komu in _lyudi.where((l) => _vybrano.contains(l.userId))) {
       try {
-        if (komu.chatId != null) {
+        /*
+         * НОМЕР ЧАТА НУЖЕН И ПОСЛЕ ОТПРАВКИ: в него уйдёт приписка. При
+         * первом сообщении человеку чата ещё нет, и его номер возвращает
+         * сам сервер, когда заводит переписку.
+         */
+        int? chatId = komu.chatId;
+
+        if (chatId != null) {
           await ChatApi.sendMessage(
-            komu.chatId!,
+            chatId,
             widget.tekst,
             sourceType: widget.vidKartochki,
             sourceId: widget.kartochkaId,
           );
         } else {
-          await ChatApi.startChat(
+          chatId = await ChatApi.startChat(
             komu.userId,
             widget.tekst,
             sourceType: widget.vidKartochki,
             sourceId: widget.kartochkaId,
           );
+        }
+
+        /*
+         * СВОИ СЛОВА ВТОРЫМ СООБЩЕНИЕМ, а не внутри карточки: карточка
+         * должна остаться карточкой с фотографией и ценой, а приписка
+         * читается как обычная реплика под ней.
+         */
+        final pripiska = _soobshchenie.text.trim();
+
+        if (pripiska.isNotEmpty && chatId != null) {
+          await ChatApi.sendMessage(chatId, pripiska);
         }
 
         ushlo++;
@@ -307,7 +345,10 @@ class _OknoPodelitsyaState extends State<OknoPodelitsya> {
                * Пустая кнопка «Отправить» внизу окна обещала бы действие,
                * которого нет.
                */
-              if (_vybrano.isNotEmpty) _knopkaOtpravki(),
+              if (_vybrano.isNotEmpty) ...[
+                _poleSoobshcheniya(),
+                _knopkaOtpravki(),
+              ],
 
               _cherta(),
               _strokaPrilozheniy(),
@@ -398,16 +439,31 @@ class _OknoPodelitsyaState extends State<OknoPodelitsya> {
                       : null,
                 ),
 
-                // Выбран: синий кружок с галочкой поверх аватарки.
+                /*
+                 * ГАЛОЧКА В УГЛУ, А НЕ ПОВЕРХ ВСЕЙ АВАТАРКИ: лицо должно
+                 * остаться видно. Иначе в ряду выбранных людей не
+                 * различить, кого именно выбрал.
+                 */
                 if (vybran)
-                  Container(
-                    width: 52,
-                    height: 52,
-                    decoration: BoxDecoration(
-                      color: activeIconColor.withValues(alpha: 0.75),
-                      borderRadius: BorderRadius.circular(26),
+                  Positioned(
+                    right: 0,
+                    bottom: 0,
+                    child: Container(
+                      width: 20,
+                      height: 20,
+                      decoration: BoxDecoration(
+                        color: activeIconColor,
+                        shape: BoxShape.circle,
+                        // Обводка цветом окна: без неё галочка сливается с
+                        // тёмной аватаркой.
+                        border: Border.all(color: formBackground, width: 2),
+                      ),
+                      child: const Icon(
+                        Icons.check,
+                        size: 12,
+                        color: Colors.white,
+                      ),
                     ),
-                    child: const Icon(Icons.check, color: Colors.white),
                   ),
               ],
             ),
@@ -422,6 +478,37 @@ class _OknoPodelitsyaState extends State<OknoPodelitsya> {
               style: const TextStyle(color: textSecondary, fontSize: 11),
             ),
           ],
+        ),
+      ),
+    );
+  }
+
+  Widget _poleSoobshcheniya() {
+    return Padding(
+      padding: const EdgeInsets.fromLTRB(16, 8, 16, 0),
+      child: TextField(
+        controller: _soobshchenie,
+        style: const TextStyle(color: textPrimary, fontSize: 14),
+        maxLength: 300,
+        maxLines: 2,
+        minLines: 1,
+        decoration: InputDecoration(
+          hintText: 'Напишите сообщение',
+          hintStyle: const TextStyle(color: textMuted, fontSize: 14),
+          // Счётчик символов прячем: он тут только мешает, а предел
+          // всё равно не достигается в обычной приписке.
+          counterText: '',
+          isDense: true,
+          contentPadding: const EdgeInsets.symmetric(
+            horizontal: 12,
+            vertical: 10,
+          ),
+          filled: true,
+          fillColor: Colors.white10,
+          border: OutlineInputBorder(
+            borderRadius: BorderRadius.circular(10),
+            borderSide: BorderSide.none,
+          ),
         ),
       ),
     );
