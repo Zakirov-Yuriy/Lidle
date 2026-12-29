@@ -98,6 +98,9 @@ class ZnakomyeApi {
     try {
       final kontakty = await FlutterContacts.getContacts(
         withProperties: true,
+        // Фотографии не берём: нам нужны только номера и имена, а
+        // картинки из книги замедляют чтение в разы.
+        withPhoto: false,
       );
 
       /*

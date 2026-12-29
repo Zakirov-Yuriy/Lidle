@@ -136,10 +136,12 @@ class _OknoPodelitsyaState extends State<OknoPodelitsya> {
     try {
       // Сначала переписки: с этими людьми человек уже разговаривает, они
       // и есть самые вероятные адресаты.
-      final chaty = await ChatApi.getChats(perPage: 20);
+      final chaty = await ChatApi.getChats();
 
       for (final c in chaty) {
-        final sobesednik = c['user'] ?? c['companion'] ?? c['interlocutor'];
+        // Сервер отдаёт собеседника полем `user`, а аватарку уже полным
+        // адресом: собирать его самим не нужно.
+        final sobesednik = c['user'];
 
         if (sobesednik is! Map) continue;
 
@@ -147,14 +149,13 @@ class _OknoPodelitsyaState extends State<OknoPodelitsya> {
 
         if (id == null || id <= 0 || !uzheEst.add(id)) continue;
 
+        final imya = (sobesednik['name'] ?? '').toString().trim();
+
         itog.add(
           _Adresat(
             userId: id,
-            podpis: (sobesednik['name'] ?? '').toString().trim().isEmpty
-                ? 'Без имени'
-                : sobesednik['name'].toString(),
-            avatar: sobesednik['avatar_url']?.toString() ??
-                sobesednik['avatar']?.toString(),
+            podpis: imya.isEmpty ? 'Без имени' : imya,
+            avatar: sobesednik['avatar']?.toString(),
             chatId: (c['id'] as num?)?.toInt(),
           ),
         );
