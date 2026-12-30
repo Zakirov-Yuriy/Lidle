@@ -27,6 +27,7 @@ import 'package:lidle/core/logger.dart';
 import 'package:file_picker/file_picker.dart';
 import 'package:image_picker/image_picker.dart';
 import 'package:lidle/services/api/vlozheniya_api.dart';
+import 'package:lidle/widgets/chat/okno_promokoda.dart';
 import 'package:lidle/widgets/chat/okno_zapisi_golosa.dart';
 import 'package:lidle/widgets/chat/vlozhenie_v_soobshchenii.dart';
 
@@ -1003,14 +1004,28 @@ class _ChatPageState extends State<ChatPage> {
     setState(() => _dostup = dostup);
   }
 
-  /// Нажали на серую скрепку: объясняем, почему нельзя.
-  void _pochemuNelzya() {
-    ScaffoldMessenger.of(context).showSnackBar(
-      SnackBar(
-        content: Text(_dostup.obyasnenie),
-        duration: const Duration(seconds: 4),
-      ),
-    );
+  /// Нажали на серую скрепку: объясняем, почему нельзя, и предлагаем код.
+  ///
+  /// ОКНО, А НЕ ВСПЛЫВАЮЩАЯ СТРОКА (решение Анны 30.12.2026). Строка
+  /// исчезает через три секунды и ничего не предлагает сделать. Человек
+  /// нажал на скрепку, потому что хочет отправить фотографию сейчас: окно
+  /// даёт ему способ это получить, не уходя из разговора.
+  Future<void> _pochemuNelzya() async {
+    final vklyuchili = await OknoPromokoda.pokazat(context, _dostup);
+
+    if (!vklyuchili || !mounted) return;
+
+    // Код приняли: спрашиваем доступ заново, скрепка оживёт.
+    await _sprositDostupKVlozheniyam();
+
+    if (!mounted || !_dostup.mozhno) return;
+
+    /*
+     * И СРАЗУ ОТКРЫВАЕМ ВЫБОР. Человек шёл отправлять фотографию, а не
+     * вводить коды: заставлять его нажимать на скрепку второй раз значит
+     * делать вид, что мы не поняли, зачем всё это было.
+     */
+    await _vybratVlozhenie();
   }
 
   /// Что приложить: фотографию, файл или голосовое.
