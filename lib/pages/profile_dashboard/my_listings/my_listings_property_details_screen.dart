@@ -2,7 +2,6 @@ import 'package:flutter/material.dart';
 import 'package:flutter_svg/flutter_svg.dart';
 import 'package:flutter_bloc/flutter_bloc.dart';
 import 'package:shimmer/shimmer.dart';
-import 'package:share_plus/share_plus.dart';
 import 'package:lidle/widgets/components/favorite_heart.dart';
 import 'package:lidle/constants.dart';
 import 'package:lidle/models/bookings/booking_settings.dart';
@@ -20,6 +19,7 @@ import 'package:lidle/services/favorites_service.dart';
 import 'package:lidle/pages/full_category_screen/seller_profile_screen.dart';
 import 'package:lidle/core/logger.dart';
 import 'package:lidle/core/config/app_config.dart';
+import 'package:lidle/widgets/share/okno_podelitsya.dart';
 
 // ============================================================
 // "Полный экран деталей недвижимости для моих объявлений"
@@ -148,6 +148,12 @@ class _MyListingsPropertyDetailsScreenState
   bool _imagesPrecached = false;
 
   late Listing _listing;
+
+  /// Номер объявления числом.
+  ///
+  /// В модели он строкой, а серверу для карточки нужен номер. Пусто, если
+  /// разобрать не вышло: тогда уйдёт обычное сообщение со ссылкой.
+  int? _idObyavleniya() => int.tryParse(_listing.id);
 
   /// Настройка записи у этого объявления.
   ///
@@ -388,12 +394,19 @@ class _MyListingsPropertyDetailsScreenState
                         ),
                         const Spacer(),
                         GestureDetector(
-                          onTap: () => Share.share(
-                            '${_listing.title}\n'
-                            'Цена: ${_listing.price}\n'
-                            'Адрес: ${_listing.location}\n\n'
-                            'Присоединяйся к LIDLE!\n'
-                            '${AppConfig().websiteUrl}',
+                          // Своё окно вместо системного (задача 133,
+                          // 30.12.2026): сверху переписки и знакомые.
+                          onTap: () => OknoPodelitsya.pokazat(
+                            context,
+                            tekst: '${_listing.title}\n'
+                                'Цена: ${_listing.price}\n'
+                                'Адрес: ${_listing.location}\n\n'
+                                'Присоединяйся к LIDLE!\n'
+                                '${AppConfig().websiteUrl}',
+                            tekstVnutr: _listing.title,
+                            ssylka: AppConfig().websiteUrl,
+                            vidKartochki: _idObyavleniya() == null ? null : 'advert',
+                            kartochkaId: _idObyavleniya(),
                           ),
                           child: SvgPicture.asset(
                             'assets/home_page/share_outlined.svg',

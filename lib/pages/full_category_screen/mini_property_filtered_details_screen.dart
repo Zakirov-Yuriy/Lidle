@@ -1,7 +1,6 @@
 import 'package:flutter/material.dart';
 import 'package:flutter_svg/flutter_svg.dart';
 import 'package:flutter_bloc/flutter_bloc.dart';
-import 'package:share_plus/share_plus.dart';
 import 'package:lidle/widgets/components/favorite_heart.dart';
 import 'package:lidle/constants.dart';
 import 'package:lidle/services/favorites_service.dart';
@@ -15,6 +14,7 @@ import 'package:lidle/core/logger.dart';
 import 'package:lidle/core/config/app_config.dart';
 import 'package:lidle/services/api_service.dart';
 import 'package:lidle/services/token_service.dart';
+import 'package:lidle/widgets/share/okno_podelitsya.dart';
 
 // ============================================================
 // "Мини-экран деталей отфильтрованной недвижимости"
@@ -179,12 +179,20 @@ class _MiniPropertyDetailsScreenState extends State<MiniPropertyDetailsScreen> {
                               token: TokenService.currentToken,
                             );
                           }
-                          Share.share(
-                            '${widget.listing.title}\n'
-                            'Цена: ${widget.listing.price}\n'
-                            'Адрес: ${widget.listing.location}\n\n'
-                            'Присоединяйся к LIDLE!\n'
-                            '${AppConfig().websiteUrl}',
+                          // Своё окно вместо системного (задача 133,
+                          // 30.12.2026): сверху переписки и знакомые, им
+                          // объявление уйдёт карточкой.
+                          OknoPodelitsya.pokazat(
+                            context,
+                            tekst: '${widget.listing.title}\n'
+                                'Цена: ${widget.listing.price}\n'
+                                'Адрес: ${widget.listing.location}\n\n'
+                                'Присоединяйся к LIDLE!\n'
+                                '${AppConfig().websiteUrl}',
+                            tekstVnutr: widget.listing.title,
+                            ssylka: AppConfig().websiteUrl,
+                            vidKartochki: advertIdForShare == null ? null : 'advert',
+                            kartochkaId: advertIdForShare,
                           );
                         },
                       ),

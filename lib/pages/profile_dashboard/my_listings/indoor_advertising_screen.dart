@@ -1,6 +1,5 @@
 import 'package:flutter/material.dart';
 import 'package:flutter_svg/flutter_svg.dart';
-import 'package:share_plus/share_plus.dart';
 import 'package:flutter_bloc/flutter_bloc.dart';
 import 'package:lidle/constants.dart';
 import 'package:lidle/widgets/components/header.dart';
@@ -9,6 +8,7 @@ import 'package:lidle/blocs/connectivity/connectivity_state.dart';
 import 'package:lidle/blocs/connectivity/connectivity_event.dart';
 import 'package:lidle/widgets/no_internet_screen.dart';
 import 'package:lidle/core/config/app_config.dart';
+import 'package:lidle/widgets/share/okno_podelitsya.dart';
 
 class IndoorAdvertisingScreen extends StatefulWidget {
   static const routeName = '/indoor-advertising';
@@ -69,11 +69,17 @@ class _IndoorAdvertisingScreenState extends State<IndoorAdvertisingScreen> {
                   Padding(
                     padding: const EdgeInsets.only(top: 19.0),
                     child: GestureDetector(
-                      onTap: () => Share.share(
-                        'Присоединяйся к LIDLE! 🚀\n\n'
-                        'Удобный маркетплейс для покупки и продажи автомобилей, недвижимости и товаров.\n\n'
-                        'Скачай приложение и получи эксклюзивные предложения!\n\n'
-                        '${AppConfig().websiteUrl}',
+                      // Своё окно вместо системного (задача 133,
+                      // 30.12.2026). Карточки здесь нет, это приглашение в
+                      // приложение: внутрь Лидле уйдёт сообщение со ссылкой.
+                      onTap: () => OknoPodelitsya.pokazat(
+                        context,
+                        tekst: 'Присоединяйся к LIDLE!\n\n'
+                            'Удобный маркетплейс для покупки и продажи '
+                            'автомобилей, недвижимости и товаров.\n\n'
+                            '${AppConfig().websiteUrl}',
+                        tekstVnutr: 'Присоединяйся к ЛИДЛЕ',
+                        ssylka: AppConfig().websiteUrl,
                       ),
                       child: SvgPicture.asset(
                         'assets/home_page/share_outlined.svg',

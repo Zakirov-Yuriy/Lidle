@@ -1,12 +1,12 @@
 import 'package:flutter/material.dart';
 import 'package:flutter_svg/flutter_svg.dart';
-import 'package:share_plus/share_plus.dart';
 import 'package:lidle/widgets/components/favorite_heart.dart';
 import 'package:lidle/constants.dart';
 import 'package:lidle/hive_service.dart';
 import 'package:lidle/core/config/app_config.dart';
 import 'package:lidle/services/api_service.dart';
 import 'package:lidle/services/token_service.dart';
+import 'package:lidle/widgets/share/okno_podelitsya.dart';
 
 class PropertyGalleryScreen extends StatefulWidget {
   final List<String> images;
@@ -168,11 +168,18 @@ class _PropertyGalleryScreenState extends State<PropertyGalleryScreen> {
                           token: TokenService.currentToken,
                         );
                       }
-                      final textToShare =
-                          'Фото объявления\n'
-                          'Присоединяйся к LIDLE!\n'
-                          '${AppConfig().websiteUrl}';
-                      Share.share(textToShare);
+                      // Своё окно вместо системного (задача 133,
+                      // 30.12.2026): из галереи объявление уходит карточкой.
+                      OknoPodelitsya.pokazat(
+                        context,
+                        tekst: 'Фото объявления\n'
+                            'Присоединяйся к LIDLE!\n'
+                            '${AppConfig().websiteUrl}',
+                        tekstVnutr: 'Объявление на ЛИДЛЕ',
+                        ssylka: AppConfig().websiteUrl,
+                        vidKartochki: advertIdForShare == null ? null : 'advert',
+                        kartochkaId: advertIdForShare,
+                      );
                     },
                   ),
                   FavoriteHeart(

@@ -5,7 +5,6 @@ import 'package:flutter_svg/flutter_svg.dart';
 import 'package:shimmer/shimmer.dart';
 import 'package:lidle/widgets/components/favorite_heart.dart';
 import 'package:lidle/widgets/skeletons/listing_card_skeleton.dart';
-import 'package:share_plus/share_plus.dart';
 import 'package:url_launcher/url_launcher.dart';
 import 'package:lidle/models/map_point.dart';
 import 'package:lidle/widgets/common/location_map_card.dart';
@@ -54,6 +53,7 @@ import 'package:lidle/widgets/dialogs/phone_dialog.dart';
 import 'package:lidle/pages/messages/chat_page.dart';
 import 'package:lidle/models/message_model.dart';
 import 'package:lidle/widgets/navigation/perehod_po_menyu.dart';
+import 'package:lidle/widgets/share/okno_podelitsya.dart';
 
 // ============================================================
 // "Экран профиля продавца"
@@ -2171,11 +2171,24 @@ class _SellerProfileScreenState extends State<SellerProfileScreen> {
   void _shareSellerProfile() {
     final profileUrl = _generateSellerProfileUrl();
 
-    Share.share(
-      'Профиль продавца: ${widget.sellerName}\n\n'
-      'Присоединяйся к LIDLE! 🚀\n\n'
-      'Удобный маркетплейс для покупки и продажи автомобилей, недвижимости и товаров.\n\n'
-      '$profileUrl',
+    /*
+     * СВОЁ ОКНО ВМЕСТО СИСТЕМНОГО (задача 133, 30.12.2026).
+     *
+     * КАРТОЧКИ У ПРОФИЛЯ НЕТ: сервер знает объявление, товар, бронь,
+     * отклик и предложение цены, а продавца среди них нет. Поэтому внутрь
+     * Лидле уйдёт обычное сообщение со ссылкой, а не карточка. Выдумывать
+     * для профиля вид, которого сервер не понимает, значит получить отказ
+     * при отправке.
+     */
+    OknoPodelitsya.pokazat(
+      context,
+      tekst: 'Профиль продавца: ${widget.sellerName}\n\n'
+          'Присоединяйся к LIDLE!\n\n'
+          'Удобный маркетплейс для покупки и продажи автомобилей, '
+          'недвижимости и товаров.\n\n'
+          '$profileUrl',
+      tekstVnutr: 'Профиль продавца: ${widget.sellerName}',
+      ssylka: profileUrl,
     );
   }
 

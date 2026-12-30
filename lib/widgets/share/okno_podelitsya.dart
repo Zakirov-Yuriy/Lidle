@@ -52,8 +52,8 @@ class OknoPodelitsya extends StatefulWidget {
     required this.tekst,
     required this.tekstVnutr,
     required this.ssylka,
-    required this.vidKartochki,
-    required this.kartochkaId,
+    this.vidKartochki,
+    this.kartochkaId,
   });
 
   /// Полный текст для внешних приложений: название, цена, ссылка.
@@ -80,9 +80,14 @@ class OknoPodelitsya extends StatefulWidget {
   final String ssylka;
 
   /// advert или product: с чем именно делятся.
-  final String vidKartochki;
+  /// Вид карточки: advert, product, offer, response, booking.
+  ///
+  /// ПУСТО, КОГДА КАРТОЧКИ НЕТ. У профиля продавца её не существует: в
+  /// переписку уйдёт обычное сообщение со ссылкой, и это честнее, чем
+  /// выдумывать для него вид, которого сервер не знает.
+  final String? vidKartochki;
 
-  final int kartochkaId;
+  final int? kartochkaId;
 
   /// Открыть окно. Возвращает true, если человек куда-то отправил.
   static Future<bool> pokazat(
@@ -90,8 +95,8 @@ class OknoPodelitsya extends StatefulWidget {
     required String tekst,
     required String tekstVnutr,
     required String ssylka,
-    required String vidKartochki,
-    required int kartochkaId,
+    String? vidKartochki,
+    int? kartochkaId,
   }) async {
     final itog = await showModalBottomSheet<bool>(
       context: context,
@@ -289,7 +294,16 @@ class _OknoPodelitsyaState extends State<OknoPodelitsya> {
          */
         final pripiska = _soobshchenie.text.trim();
 
-        final tekstSoobshcheniya = pripiska.isEmpty ? widget.tekstVnutr : pripiska;
+        var tekstSoobshcheniya = pripiska.isEmpty ? widget.tekstVnutr : pripiska;
+
+        /*
+         * БЕЗ КАРТОЧКИ ДОБАВЛЯЕМ ССЫЛКУ. Когда карточка есть, собеседник
+         * видит её целиком и ссылка в тексте лишняя. А когда её нет, одно
+         * название ни о чём не говорит: по нему некуда перейти.
+         */
+        if (widget.vidKartochki == null) {
+          tekstSoobshcheniya = '$tekstSoobshcheniya\n${widget.ssylka}';
+        }
 
         if (komu.chatId != null) {
           await ChatApi.sendMessage(

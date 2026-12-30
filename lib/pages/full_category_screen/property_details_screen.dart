@@ -1,7 +1,6 @@
 import 'package:flutter/material.dart';
 import 'package:flutter_svg/flutter_svg.dart';
 import 'package:flutter_bloc/flutter_bloc.dart';
-import 'package:share_plus/share_plus.dart';
 import 'package:lidle/widgets/components/favorite_heart.dart';
 import 'package:lidle/constants.dart';
 import 'package:lidle/services/favorites_service.dart';
@@ -13,6 +12,7 @@ import 'package:lidle/core/logger.dart';
 import 'package:lidle/core/config/app_config.dart';
 import 'package:lidle/services/api_service.dart';
 import 'package:lidle/services/token_service.dart';
+import 'package:lidle/widgets/share/okno_podelitsya.dart';
 
 // ============================================================
 // "Полный экран деталей недвижимости"
@@ -199,11 +199,22 @@ class _PropertyDetailsScreenState extends State<PropertyDetailsScreen> {
                               token: TokenService.currentToken,
                             );
                           }
-                          Share.share(
-                            'Присоединяйся к LIDLE! 🚀\n\n'
-                            'Удобный маркетплейс для покупки и продажи автомобилей, недвижимости и товаров.\n\n'
-                            'Скачай приложение и получи эксклюзивные предложения!\n\n'
-                            '${AppConfig().websiteUrl}',
+                          /*
+                           * СВОЁ ОКНО ВМЕСТО СИСТЕМНОГО (задача 133,
+                           * 30.12.2026). Сверху переписки и знакомые из
+                           * книги: им карточка уйдёт карточкой, а не
+                           * ссылкой. Ниже внешние приложения, как было.
+                           */
+                          OknoPodelitsya.pokazat(
+                            context,
+                            tekst: 'Присоединяйся к LIDLE!\n\n'
+                                'Удобный маркетплейс для покупки и продажи '
+                                'автомобилей, недвижимости и товаров.\n\n'
+                                '${AppConfig().websiteUrl}',
+                            tekstVnutr: 'Объявление на ЛИДЛЕ',
+                            ssylka: AppConfig().websiteUrl,
+                            vidKartochki: advertIdForShare == null ? null : 'advert',
+                            kartochkaId: advertIdForShare,
                           );
                         },
                       ),

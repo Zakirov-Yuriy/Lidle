@@ -7,7 +7,6 @@ import 'package:flutter/material.dart';
 import 'package:flutter/rendering.dart' show ScrollDirection;
 import 'package:flutter_bloc/flutter_bloc.dart';
 import 'package:flutter_svg/flutter_svg.dart';
-import 'package:share_plus/share_plus.dart';
 import '../constants.dart';
 import '../widgets/components/lidle_title_spans.dart';
 import '../models/home_models.dart';
@@ -41,6 +40,7 @@ import 'package:lidle/services/wishlist_service.dart';
 import 'package:lidle/widgets/components/custom_error_snackbar.dart';
 import 'package:lidle/pages/full_category_screen/seller_profile_screen.dart';
 import 'package:lidle/widgets/map/map_preview_card.dart';
+import 'package:lidle/widgets/share/okno_podelitsya.dart';
 
 /// `HomePage` - это StatefulWidget, который отображает главную страницу
 /// приложения с использованием Bloc для управления состоянием.
@@ -447,12 +447,21 @@ class _HomePageState extends State<HomePage>
   Future<void> _shareApp() async {
     _isShareInProgress = true;
     try {
-      await Share.share(
-        'Присоединяйся к ЛИДЛЕ LIDLE! 🚀\n\n'
-        'Удобный маркетплейс для покупки и продажи автомобилей, недвижимости и товаров.\n\n'
-        'Скачай приложение и получи эксклюзивные предложения!\n\n'
-        '${AppConfig().websiteUrl}',
-        subject: 'LIDLE - маркетплейс изделий',
+      /*
+       * СВОЁ ОКНО ВМЕСТО СИСТЕМНОГО (задача 133, 30.12.2026).
+       *
+       * Карточки здесь нет, это приглашение в приложение: внутрь Лидле
+       * уйдёт обычное сообщение со ссылкой. Зато знакомого, который уже
+       * здесь, можно позвать прямо из переписки.
+       */
+      await OknoPodelitsya.pokazat(
+        context,
+        tekst: 'Присоединяйся к ЛИДЛЕ!\n\n'
+            'Удобный маркетплейс для покупки и продажи автомобилей, '
+            'недвижимости и товаров.\n\n'
+            '${AppConfig().websiteUrl}',
+        tekstVnutr: 'Присоединяйся к ЛИДЛЕ',
+        ssylka: AppConfig().websiteUrl,
       );
     } catch (e) {
       // Обработка ошибок при поделиться

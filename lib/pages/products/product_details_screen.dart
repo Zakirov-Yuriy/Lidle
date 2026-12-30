@@ -3,7 +3,6 @@ import 'package:lidle/services/api/coins_api.dart';
 import 'package:lidle/widgets/moneta/moneta_v_koshelek.dart';
 import 'package:lidle/widgets/moneta/skazat_pro_monetu.dart';
 import 'package:lidle/widgets/moneta/moneta_lidle.dart';
-import 'package:share_plus/share_plus.dart';
 import 'package:lidle/widgets/components/favorite_heart.dart';
 import 'package:lidle/constants.dart';
 import 'package:lidle/services/artikul.dart';
@@ -2638,13 +2637,6 @@ class _ProductDetailsScreenState extends State<ProductDetailsScreen> {
   /// принимает его номер. Товарам такой же нужен отдельно, и делать вид, что
   /// он уже есть, значит показать кнопку, которая откроет чужую страницу.
   Widget _buildShareCard(ProductItem product) {
-    final url = _productUrl(product);
-
-    final text = '${product.name}\n'
-        'Цена: ${product.priceLabel}\n\n'
-        'Присоединяйся к LIDLE!\n'
-        '$url';
-
     return Container(
       width: double.infinity,
       decoration: BoxDecoration(
@@ -2705,18 +2697,17 @@ class _ProductDetailsScreenState extends State<ProductDetailsScreen> {
                     borderRadius: BorderRadius.circular(10),
                   ),
                 ),
-                onPressed: () {
-                  // Засчитываем, что товаром поделились (задача 94,
-                  // 25.11.2026). Без дедупликации по дню: поделиться это
-                  // намеренное действие. Ответа не ждём, окно отправки
-                  // должно открыться сразу.
-                  ApiService.shareProduct(
-                    product.id,
-                    token: TokenService.currentToken,
-                  );
-
-                  Share.share(text);
-                },
+                /*
+                 * ТОТ ЖЕ МЕТОД, ЧТО У ЗНАЧКА В ШАПКЕ (задача 133,
+                 * 30.12.2026).
+                 *
+                 * Раньше кнопка открывала системное окно, а значок своё:
+                 * одно действие вело себя двумя разными способами, в
+                 * зависимости от того, куда человек нажал. Счётчик репоста
+                 * и монета за него тоже внутри метода, поэтому здесь их
+                 * больше нет: иначе засчитывалось бы дважды.
+                 */
+                onPressed: () => _shareProduct(product),
                 icon: const Icon(Icons.share, color: Colors.white, size: 18),
                 label: const Text(
                   'Поделиться ссылкой',
