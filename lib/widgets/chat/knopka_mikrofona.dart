@@ -7,6 +7,7 @@ import 'dart:io';
 import 'dart:ui' show FontFeature;
 
 import 'package:flutter/material.dart';
+import 'package:flutter/services.dart';
 import 'package:lidle/constants.dart';
 import 'package:lidle/core/logger.dart';
 import 'package:lidle/widgets/chat/okno_zapisi_golosa.dart';
@@ -339,6 +340,13 @@ class _KnopkaMikrofonaState extends State<KnopkaMikrofona>
       onLongPressMoveUpdate: (d) {
         if (!_idet) return;
 
+        /*
+         * ПОСЛЕ ЗАКРЕПЛЕНИЯ ДВИЖЕНИЯ НЕ СЛУШАЕМ. Палец ещё лежит на
+         * экране и может поехать куда угодно, пока человек его убирает:
+         * отменять запись из-за этого было бы обидно.
+         */
+        if (_zakrepleno) return;
+
         setState(() => _smeshchenie = d.offsetFromOrigin);
 
         // Увёл влево: отменяем, не дожидаясь, пока отпустит.
@@ -350,7 +358,14 @@ class _KnopkaMikrofonaState extends State<KnopkaMikrofona>
 
         // Оттянул вверх: закрепляем, палец больше не нужен.
         if (d.offsetFromOrigin.dy < -_dlyaZakrepleniya) {
-          setState(() => _zakrepleno = true);
+          // Короткий отклик: защёлкнулось. Так понятно и не глядя, что
+          // руку можно убирать.
+          HapticFeedback.selectionClick();
+
+          setState(() {
+            _zakrepleno = true;
+            _smeshchenie = Offset.zero;
+          });
         }
       },
 
@@ -453,8 +468,81 @@ class _KnopkaMikrofonaState extends State<KnopkaMikrofona>
             ),
           ),
         ),
-        _bolshayaKnopka(otmena: otmena),
+        _knopkaSZamkom(otmena: otmena),
       ],
+    );
+  }
+
+  /// Кнопка, которая едет за пальцем, и замок над ней.
+  ///
+  /// ПАЛЕЦ ДОЛЖЕН ВИДЕТЬ, ЧТО ЕГО СЛЫШАТ. Раньше при оттягивании вверх не
+  /// происходило ровно ничего, а потом запись вдруг закреплялась. Человек
+  /// не понимал ни что тянуть можно, ни когда уже хватит.
+  ///
+  /// Теперь кнопка следует за пальцем, а над ней наливается замок: чем
+  /// ближе к порогу, тем он ярче и выше. Дошли до порога, замок
+  /// защёлкнулся, и держать больше не нужно.
+  Widget _knopkaSZamkom({required bool otmena}) {
+    // Вверх дальше порога не пускаем: тянуть бесконечно незачем.
+    final dy = _smeshchenie.dy.clamp(-_dlyaZakrepleniya, 0.0);
+
+    // Влево даём уехать, но не дальше, чем нужно для отмены.
+    final dx = _smeshchenie.dx.clamp(-_dlyaOtmeny, 0.0);
+
+    final blizost = (-dy / _dlyaZakrepleniya).clamp(0.0, 1.0);
+
+    return SizedBox(
+      width: 48,
+      height: 48,
+      child: Stack(
+        // Замок рисуется ВЫШЕ своей клетки, за её границами.
+        clipBehavior: Clip.none,
+        alignment: Alignment.center,
+        children: [
+          if (!otmena)
+            Positioned(
+              top: -52,
+              child: Opacity(
+                opacity: blizost,
+                child: Container(
+                  width: 34,
+                  height: 46,
+                  alignment: Alignment.center,
+                  decoration: BoxDecoration(
+                    color: formBackground,
+                    borderRadius: BorderRadius.circular(17),
+                    border: Border.all(color: Colors.white24),
+                  ),
+                  child: Column(
+                    mainAxisSize: MainAxisSize.min,
+                    children: [
+                      Icon(
+                        Icons.lock_outline,
+                        size: 16,
+                        // У самого порога замок синеет: ещё чуть-чуть.
+                        color: Color.lerp(
+                          Colors.white54,
+                          activeIconColor,
+                          blizost,
+                        ),
+                      ),
+                      const SizedBox(height: 2),
+                      const Icon(
+                        Icons.keyboard_arrow_up,
+                        size: 14,
+                        color: Colors.white38,
+                      ),
+                    ],
+                  ),
+                ),
+              ),
+            ),
+          Transform.translate(
+            offset: Offset(dx, dy),
+            child: _bolshayaKnopka(otmena: otmena),
+          ),
+        ],
+      ),
     );
   }
 
