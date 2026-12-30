@@ -69,6 +69,30 @@ class VlozhenieChata {
   }
 }
 
+/// Ответ на вопрос, можно ли прикладывать файлы.
+class DostupKVlozheniyam {
+  final bool mozhno;
+
+  /// null, 'ne_oplacheno' или 'net_mesta'.
+  final String? prichina;
+
+  const DostupKVlozheniyam.da() : mozhno = true, prichina = null;
+
+  const DostupKVlozheniyam.net(this.prichina) : mozhno = false;
+
+  /// Что сказать человеку, когда он нажал на серую скрепку.
+  String get obyasnenie {
+    if (prichina == 'net_mesta') {
+      return 'Место для файлов в этой переписке закончилось. '
+          'Текстом писать можно по-прежнему.';
+    }
+
+    return 'Отправка фотографий, файлов и голосовых доступна в переписках '
+        'с компаниями, подключившими эту возможность. '
+        'Текстом писать можно всегда.';
+  }
+}
+
 /// Отправка вложений в чат (задача 133, пункт 4, 30.12.2026).
 ///
 /// ПАЧКА ФАЙЛОВ ЭТО ОДНО СООБЩЕНИЕ. Человек выбирает три фотографии разом,
@@ -77,26 +101,35 @@ class VlozhenieChata {
 class VlozheniyaApi {
   VlozheniyaApi._();
 
-  /// Можно ли в этой переписке прикладывать файлы.
+  /// Можно ли в этой переписке прикладывать файлы, а если нет, то почему.
   ///
   /// ПОКА ОПЛАТА ВЫКЛЮЧЕНА, СЕРВЕР ОТВЕЧАЕТ ДА ВСЕМ. Когда её включат,
-  /// ответ станет зависеть от того, оплатил ли кто-то из собеседников.
-  static Future<bool> mozhno(int chatId) async {
+  /// ответ станет зависеть от того, оплатил ли кто-то из собеседников и
+  /// осталось ли у него место.
+  static Future<DostupKVlozheniyam> dostup(int chatId) async {
     try {
       final otvet = await ApiService.get('/chats/$chatId/attachments/access');
 
       final data = otvet['data'];
 
-      return data is Map && data['mozhno'] == true;
+      if (data is! Map) return const DostupKVlozheniyam.net('ne_oplacheno');
+
+      if (data['mozhno'] == true) {
+        return const DostupKVlozheniyam.da();
+      }
+
+      return DostupKVlozheniyam.net(
+        (data['prichina'] ?? 'ne_oplacheno').toString(),
+      );
     } catch (e) {
       /*
-       * НЕ СПРОСИЛИ: прячем скрепку. Показать её и получить отказ при
-       * отправке хуже, чем не показать: человек соберёт фотографии, нажмёт
-       * отправить и упрётся в стену.
+       * НЕ СПРОСИЛИ: ведём себя как при отсутствии оплаты. Скрепка будет
+       * серой, и нажатие объяснит, в чём дело. Прятать её нельзя: человек
+       * решит, что вложений у нас нет вовсе.
        */
       log.e('Вложения: не узнали доступ, $e');
 
-      return false;
+      return const DostupKVlozheniyam.net('ne_oplacheno');
     }
   }
 
@@ -132,5 +165,14 @@ class VlozheniyaApi {
 
       rethrow;
     }
+  }
+
+  /// Активировать промокод.
+  ///
+  /// Коды раздаются компаниям поштучно и включают вложения без оплаты.
+  static Future<String> promokod(String kod) async {
+    final otvet = await ApiService.post('/chats/promokod', {'kod': kod.trim()});
+
+    return (otvet['message'] ?? 'Готово.').toString();
   }
 }

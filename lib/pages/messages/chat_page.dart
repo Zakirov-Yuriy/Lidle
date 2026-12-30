@@ -153,10 +153,14 @@ class _ChatPageState extends State<ChatPage> {
    * МОЖНО ЛИ ЗДЕСЬ ПРИКЛАДЫВАТЬ ФАЙЛЫ (задача 133, пункт 4, 30.12.2026).
    *
    * Решает сервер: сейчас разрешено всем, а когда включат оплату, только
-   * там, где кто-то из собеседников заплатил. Пока ответа нет, скрепки
-   * нет: показать её и получить отказ при отправке хуже, чем не показать.
+   * там, где кто-то из собеседников заплатил и у него осталось место.
+   *
+   * СКРЕПКА НЕ ПРЯЧЕТСЯ, А ГАСНЕТ. Решение Анны 30.12.2026. Спрятанной
+   * кнопки не существует: человек решит, что вложений у нас нет вовсе, и
+   * не узнает, что возможность можно подключить. Серая кнопка видна, и
+   * нажатие на неё объясняет, в чём дело.
    */
-  bool _mozhnoVlozheniya = false;
+  DostupKVlozheniyam _dostup = const DostupKVlozheniyam.da();
 
   /// Идёт отправка вложения: второй раз нажать нельзя.
   bool _otpravlyaemVlozhenie = false;
@@ -992,11 +996,21 @@ class _ChatPageState extends State<ChatPage> {
 
     if (chatId == null || chatId <= 0) return;
 
-    final mozhno = await VlozheniyaApi.mozhno(chatId);
+    final dostup = await VlozheniyaApi.dostup(chatId);
 
     if (!mounted) return;
 
-    setState(() => _mozhnoVlozheniya = mozhno);
+    setState(() => _dostup = dostup);
+  }
+
+  /// Нажали на серую скрепку: объясняем, почему нельзя.
+  void _pochemuNelzya() {
+    ScaffoldMessenger.of(context).showSnackBar(
+      SnackBar(
+        content: Text(_dostup.obyasnenie),
+        duration: const Duration(seconds: 4),
+      ),
+    );
   }
 
   /// Что приложить: фотографию, файл или голосовое.
@@ -1141,6 +1155,9 @@ class _ChatPageState extends State<ChatPage> {
       // Перечитываем переписку: сообщение с вложением придёт с сервера
       // уже собранным, с адресами файлов.
       await _loadMessages();
+
+      // И заново спрашиваем доступ: этой отправкой место могло кончиться.
+      await _sprositDostupKVlozheniyam();
     } catch (e) {
       if (!mounted) return;
 
@@ -1765,6 +1782,35 @@ class _ChatPageState extends State<ChatPage> {
             ),
 
             // Message input
+            /*
+             * НАДПИСЬ ПРО КОНЧИВШЕЕСЯ МЕСТО (решение Анны 30.12.2026).
+             *
+             * Только про место, не про неоплаченный доступ: место кончилось
+             * внезапно, посреди разговора, и человек должен понять это
+             * сразу. А про оплату он узнает, когда нажмёт на скрепку: вечно
+             * висящая надпись про платную возможность это реклама в
+             * переписке.
+             */
+            if (_dostup.prichina == 'net_mesta')
+              Padding(
+                padding: const EdgeInsets.only(right: 16, left: 16, bottom: 8),
+                child: Row(
+                  children: [
+                    const Icon(
+                      Icons.info_outline,
+                      size: 14,
+                      color: Colors.white38,
+                    ),
+                    const SizedBox(width: 6),
+                    const Expanded(
+                      child: Text(
+                        'Место для файлов закончилось. Текстом писать можно.',
+                        style: TextStyle(color: Colors.white38, fontSize: 12),
+                      ),
+                    ),
+                  ],
+                ),
+              ),
             Padding(
               padding: const EdgeInsets.only(right: 16, left: 16, bottom: 16),
               child: Row(
@@ -1794,20 +1840,24 @@ class _ChatPageState extends State<ChatPage> {
                            * фотографии, нажать отправить и упереться в
                            * стену обиднее, чем не увидеть кнопки.
                            */
-                          if (_mozhnoVlozheniya) ...[
-                            GestureDetector(
-                              behavior: HitTestBehavior.opaque,
-                              onTap: _vybratVlozhenie,
-                              child: const Padding(
-                                padding: EdgeInsets.only(right: 10),
-                                child: Icon(
-                                  Icons.attach_file,
-                                  size: 22,
-                                  color: Colors.white54,
-                                ),
+                          GestureDetector(
+                            behavior: HitTestBehavior.opaque,
+                            onTap: _dostup.mozhno
+                                ? _vybratVlozhenie
+                                : _pochemuNelzya,
+                            child: Padding(
+                              padding: const EdgeInsets.only(right: 10),
+                              child: Icon(
+                                Icons.attach_file,
+                                size: 22,
+                                // Серая вместо обычной: видно, что кнопка
+                                // есть, и видно, что сейчас она не работает.
+                                color: _dostup.mozhno
+                                    ? Colors.white54
+                                    : Colors.white24,
                               ),
                             ),
-                          ],
+                          ),
                           Expanded(
                             child: TextField(
                               controller: _messageController,
