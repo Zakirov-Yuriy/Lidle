@@ -2637,6 +2637,9 @@ class _ProductDetailsScreenState extends State<ProductDetailsScreen> {
   /// принимает его номер. Товарам такой же нужен отдельно, и делать вид, что
   /// он уже есть, значит показать кнопку, которая откроет чужую страницу.
   Widget _buildShareCard(ProductItem product) {
+    // Нужна ряду значков соцсетей ниже.
+    final url = _productUrl(product);
+
     return Container(
       width: double.infinity,
       decoration: BoxDecoration(
