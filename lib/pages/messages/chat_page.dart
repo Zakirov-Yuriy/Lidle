@@ -1173,11 +1173,18 @@ class _ChatPageState extends State<ChatPage> {
   }
 
   /// Человеческое объяснение, почему не отправилось.
+  ///
+  /// СООБЩЕНИЕ СЕРВЕРА ПОКАЗЫВАЕМ КАК ЕСТЬ, когда оно про размер или
+  /// место: там названы точные цифры, а своими словами мы их не знаем.
+  /// Всё остальное прячем за общей фразой: человеку незачем видеть
+  /// внутренности.
   String _oshibkaVlozheniya(Object e) {
-    final tekst = e.toString();
+    final tekst = e.toString().replaceAll('Exception: ', '');
 
-    if (tekst.contains('10 МБ') || tekst.contains('25 МБ')) {
-      return tekst.replaceAll('Exception: ', '');
+    const pro = ['10 МБ', '25 МБ', 'не помещается', 'не помещаются', 'свободно'];
+
+    if (pro.any(tekst.contains)) {
+      return tekst;
     }
 
     return 'Не удалось отправить. Проверьте связь и попробуйте ещё раз.';
