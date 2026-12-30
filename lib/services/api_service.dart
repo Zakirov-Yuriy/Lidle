@@ -2586,6 +2586,60 @@ class ApiService {
     }
   }
 
+  /// POST формой с НЕСКОЛЬКИМИ файлами в одном поле (30.12.2026).
+  ///
+  /// ЗАЧЕМ ОТДЕЛЬНО ОТ `postForm`. Там файлы лежат в `Map`, то есть по
+  /// одному на поле. А вложения в чат уходят пачкой: человек выбирает три
+  /// фотографии разом, и все они должны прийти в поле `files[]` одного
+  /// запроса, иначе сервер сделает из них три сообщения.
+  static Future<Map<String, dynamic>> postFormFiles(
+    String endpoint, {
+    Map<String, String> fields = const {},
+    String fileField = 'files',
+    List<String> filePaths = const [],
+  }) async {
+    try {
+      final headers = _baseHeaders()..remove('Content-Type');
+
+      final token = HiveService.getUserData('token') as String?;
+
+      if (token != null && token.isNotEmpty) {
+        headers['Authorization'] = 'Bearer $token';
+      }
+
+      final request = http.MultipartRequest(
+        'POST',
+        Uri.parse('$baseUrl$endpoint'),
+      );
+
+      request.headers.addAll(headers);
+      request.fields.addAll(fields);
+
+      for (final path in filePaths) {
+        // Квадратные скобки обязательны: без них сервер видит не список
+        // файлов, а одно поле, переписанное последним значением.
+        request.files.add(
+          await http.MultipartFile.fromPath('$fileField[]', path),
+        );
+      }
+
+      /*
+       * Ждём дольше обычного: двадцать пять мегабайт по мобильной связи
+       * уходят не за минуту, а обрыв на середине значит, что человек
+       * отправлял зря.
+       */
+      final streamed = await request.send().timeout(
+        const Duration(minutes: 3),
+      );
+
+      return _handleResponse(await http.Response.fromStream(streamed));
+    } on http.ClientException catch (e) {
+      throw Exception('Ошибка сети: ${e.message}');
+    } on TimeoutException {
+      throw Exception('Превышено время ожидания ответа от сервера');
+    }
+  }
+
   /// Загрузить файл через multipart/form-data
   static Future<Map<String, dynamic>> uploadFile(
     String endpoint, {

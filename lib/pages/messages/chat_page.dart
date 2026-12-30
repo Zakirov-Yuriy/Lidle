@@ -24,6 +24,11 @@ import 'dart:async';
 import 'package:lidle/core/cache/cache_keys.dart';
 import 'package:lidle/core/cache/cache_service.dart';
 import 'package:lidle/core/logger.dart';
+import 'package:file_picker/file_picker.dart';
+import 'package:image_picker/image_picker.dart';
+import 'package:lidle/services/api/vlozheniya_api.dart';
+import 'package:lidle/widgets/chat/okno_zapisi_golosa.dart';
+import 'package:lidle/widgets/chat/vlozhenie_v_soobshchenii.dart';
 
 class ChatPage extends StatefulWidget {
   final Message message;
@@ -144,12 +149,26 @@ class _ChatPageState extends State<ChatPage> {
     return int.tryParse('${widget.message.advertisementId}');
   }
 
+  /*
+   * МОЖНО ЛИ ЗДЕСЬ ПРИКЛАДЫВАТЬ ФАЙЛЫ (задача 133, пункт 4, 30.12.2026).
+   *
+   * Решает сервер: сейчас разрешено всем, а когда включат оплату, только
+   * там, где кто-то из собеседников заплатил. Пока ответа нет, скрепки
+   * нет: показать её и получить отказ при отправке хуже, чем не показать.
+   */
+  bool _mozhnoVlozheniya = false;
+
+  /// Идёт отправка вложения: второй раз нажать нельзя.
+  bool _otpravlyaemVlozhenie = false;
+
   @override
   void initState() {
     super.initState();
     _messageController = TextEditingController();
     _scrollController = ScrollController();
     _chatId = widget.message.chatId; // Инициализируем из message
+
+    _sprositDostupKVlozheniyam();
 
     // Дошли до верха переписки: догружаем, что было раньше (12.10.2026).
     _scrollController.addListener(_onScroll);
@@ -951,6 +970,199 @@ class _ChatPageState extends State<ChatPage> {
   }
 
   /// 💬 Отправить сообщение через API
+  /// Достать вложения из сообщения.
+  ///
+  /// Сообщения в ленте лежат словарями как пришли с сервера, поэтому
+  /// разбираем поле при показе, а не при загрузке.
+  List<VlozhenieChata> _vlozheniyaIz(Map<String, dynamic> msg) {
+    final syroe = msg['attachments'];
+
+    if (syroe is! List || syroe.isEmpty) return const [];
+
+    return syroe
+        .whereType<Map>()
+        .map((m) => VlozhenieChata.izOtveta(Map<String, dynamic>.from(m)))
+        .where((v) => v.url.isNotEmpty)
+        .toList();
+  }
+
+  /// Спросить сервер, можно ли здесь прикладывать файлы.
+  Future<void> _sprositDostupKVlozheniyam() async {
+    final chatId = _chatId;
+
+    if (chatId == null || chatId <= 0) return;
+
+    final mozhno = await VlozheniyaApi.mozhno(chatId);
+
+    if (!mounted) return;
+
+    setState(() => _mozhnoVlozheniya = mozhno);
+  }
+
+  /// Что приложить: фотографию, файл или голосовое.
+  Future<void> _vybratVlozhenie() async {
+    if (_otpravlyaemVlozhenie) return;
+
+    final vybor = await showModalBottomSheet<String>(
+      context: context,
+      backgroundColor: formBackground,
+      shape: const RoundedRectangleBorder(
+        borderRadius: BorderRadius.vertical(top: Radius.circular(16)),
+      ),
+      builder: (_) => SafeArea(
+        top: false,
+        child: Column(
+          mainAxisSize: MainAxisSize.min,
+          children: [
+            const SizedBox(height: 8),
+            ListTile(
+              leading: const Icon(Icons.photo_outlined, color: Colors.white70),
+              title: const Text('Фотография', style: TextStyle(color: Colors.white)),
+              onTap: () => Navigator.of(context).pop('image'),
+            ),
+            ListTile(
+              leading: const Icon(Icons.insert_drive_file_outlined, color: Colors.white70),
+              title: const Text('Файл', style: TextStyle(color: Colors.white)),
+              onTap: () => Navigator.of(context).pop('file'),
+            ),
+            ListTile(
+              leading: const Icon(Icons.mic_none, color: Colors.white70),
+              title: const Text('Голосовое сообщение', style: TextStyle(color: Colors.white)),
+              onTap: () => Navigator.of(context).pop('voice'),
+            ),
+            const SizedBox(height: 8),
+          ],
+        ),
+      ),
+    );
+
+    if (vybor == null || !mounted) return;
+
+    if (vybor == 'image') {
+      await _prilozhitFoto();
+    } else if (vybor == 'file') {
+      await _prilozhitFayl();
+    } else {
+      await _zapisatGolos();
+    }
+  }
+
+  /// Выбрать фотографии из галереи.
+  ///
+  /// НЕСКОЛЬКО РАЗОМ: про товар обычно показывают его с разных сторон, и
+  /// заставлять выбирать по одной значит заставлять повторять одно и то
+  /// же действие пять раз.
+  Future<void> _prilozhitFoto() async {
+    try {
+      final snimki = await ImagePicker().pickMultiImage(
+        // Ужимаем на телефоне: снимок с современной камеры весит больше
+        // десяти мегабайт, и сервер его просто не примет.
+        maxWidth: 2000,
+        imageQuality: 85,
+      );
+
+      if (snimki.isEmpty) return;
+
+      await _otpravitVlozheniya(
+        vid: 'image',
+        puti: snimki.take(10).map((x) => x.path).toList(),
+      );
+    } catch (e) {
+      log.e('Вложения: не выбрали фото, $e');
+    }
+  }
+
+  /// Выбрать файл.
+  Future<void> _prilozhitFayl() async {
+    try {
+      final itog = await FilePicker.platform.pickFiles(allowMultiple: true);
+
+      if (itog == null) return;
+
+      final puti = itog.files
+          .map((f) => f.path)
+          .whereType<String>()
+          .take(10)
+          .toList();
+
+      if (puti.isEmpty) return;
+
+      await _otpravitVlozheniya(vid: 'file', puti: puti);
+    } catch (e) {
+      log.e('Вложения: не выбрали файл, $e');
+    }
+  }
+
+  /// Записать и отправить голосовое.
+  Future<void> _zapisatGolos() async {
+    final zapis = await OknoZapisiGolosa.pokazat(context);
+
+    if (zapis == null || !mounted) return;
+
+    await _otpravitVlozheniya(
+      vid: 'voice',
+      puti: [zapis.put],
+      sekund: zapis.sekund,
+    );
+  }
+
+  /// Отправить выбранное на сервер и показать в переписке.
+  Future<void> _otpravitVlozheniya({
+    required String vid,
+    required List<String> puti,
+    int? sekund,
+  }) async {
+    final chatId = _chatId;
+
+    if (chatId == null || chatId <= 0 || puti.isEmpty) return;
+
+    setState(() => _otpravlyaemVlozhenie = true);
+
+    try {
+      /*
+       * ПОДПИСЬ БЕРЁМ ИЗ ПОЛЯ ВВОДА, если человек успел что-то написать.
+       * Он набрал «вот эта расцветка», потом нажал скрепку: терять
+       * набранное нельзя.
+       */
+      final podpis = _messageController.text.trim();
+
+      await VlozheniyaApi.otpravit(
+        chatId: chatId,
+        vid: vid,
+        puti: puti,
+        podpis: podpis.isEmpty ? null : podpis,
+        sekund: sekund,
+      );
+
+      if (!mounted) return;
+
+      _messageController.clear();
+
+      // Перечитываем переписку: сообщение с вложением придёт с сервера
+      // уже собранным, с адресами файлов.
+      await _loadMessages();
+    } catch (e) {
+      if (!mounted) return;
+
+      ScaffoldMessenger.of(context).showSnackBar(
+        SnackBar(content: Text(_oshibkaVlozheniya(e))),
+      );
+    } finally {
+      if (mounted) setState(() => _otpravlyaemVlozhenie = false);
+    }
+  }
+
+  /// Человеческое объяснение, почему не отправилось.
+  String _oshibkaVlozheniya(Object e) {
+    final tekst = e.toString();
+
+    if (tekst.contains('10 МБ') || tekst.contains('25 МБ')) {
+      return tekst.replaceAll('Exception: ', '');
+    }
+
+    return 'Не удалось отправить. Проверьте связь и попробуйте ещё раз.';
+  }
+
   Future<void> _sendMessage() async {
     if (_messageController.text.isEmpty) return;
 
@@ -1520,6 +1732,7 @@ class _ChatPageState extends State<ChatPage> {
                                         (msg['id'] as int? ?? 0) > 0 &&
                                         (msg['id'] as int? ?? 0) <=
                                             lastReadMine,
+                                    vlozheniya: _vlozheniyaIz(msg),
                                   ),
                                 ]
                               ],
@@ -1569,6 +1782,32 @@ class _ChatPageState extends State<ChatPage> {
                       ),
                       child: Row(
                         children: [
+                          /*
+                           * СКРЕПКА (задача 133, пункт 4, 30.12.2026).
+                           *
+                           * Видна, только когда в этой переписке можно
+                           * прикладывать файлы: сейчас всем, а когда
+                           * включат оплату, только там, где кто-то из
+                           * двоих заплатил.
+                           *
+                           * Прятать, а не показывать с отказом: собрать
+                           * фотографии, нажать отправить и упереться в
+                           * стену обиднее, чем не увидеть кнопки.
+                           */
+                          if (_mozhnoVlozheniya) ...[
+                            GestureDetector(
+                              behavior: HitTestBehavior.opaque,
+                              onTap: _vybratVlozhenie,
+                              child: const Padding(
+                                padding: EdgeInsets.only(right: 10),
+                                child: Icon(
+                                  Icons.attach_file,
+                                  size: 22,
+                                  color: Colors.white54,
+                                ),
+                              ),
+                            ),
+                          ],
                           Expanded(
                             child: TextField(
                               controller: _messageController,
@@ -1633,6 +1872,7 @@ class _ChatPageState extends State<ChatPage> {
     ChatSource? source,
     bool isPending = false,
     bool isRead = false,
+    List<VlozhenieChata> vlozheniya = const [],
   }) {
     // Парсим время из createdAt если оно есть
     String timeDisplay = '20:21';
@@ -1699,6 +1939,17 @@ class _ChatPageState extends State<ChatPage> {
                   ),
                   const SizedBox(height: 8),
                 ],
+                /*
+                 * ВЛОЖЕНИЯ НАД ТЕКСТОМ (задача 133, пункт 4, 30.12.2026).
+                 *
+                 * Так же, как карточка источника: сначала показываем, о чём
+                 * речь, потом слова. Подпись к фотографии читается после
+                 * самой фотографии, а не до неё.
+                 */
+                if (vlozheniya.isNotEmpty) ...[
+                  VlozheniyaSoobshcheniya(vlozheniya: vlozheniya),
+                  if (text.trim().isNotEmpty) const SizedBox(height: 6),
+                ],
                 // Текст во всю ширину, время и галочки СТРОКОЙ НИЖЕ
                 // (12.10.2026).
                 //
@@ -1707,11 +1958,14 @@ class _ChatPageState extends State<ChatPage> {
                 // рвались в неожиданных местах, вплоть до переноса посреди
                 // слова, а у коротких сообщений время всё равно налезало на
                 // хвост фразы.
-                Text(
-                  text,
-                  style: TextStyle(color: textColor, fontSize: 15),
-                  softWrap: true,
-                ),
+                // У сообщения с одним вложением текста может не быть
+                // вовсе: пустая строка оставила бы в пузыре просвет.
+                if (text.trim().isNotEmpty)
+                  Text(
+                    text,
+                    style: TextStyle(color: textColor, fontSize: 15),
+                    softWrap: true,
+                  ),
                 const SizedBox(height: 2),
                 // Время прижимаем вправо, а текст выше остаётся слева:
                 // выравнивать по правому краю ещё и фразу нельзя, читается
