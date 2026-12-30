@@ -6,6 +6,7 @@ import 'dart:typed_data';
 
 import 'package:flutter/services.dart';
 import 'package:lidle/core/logger.dart';
+import 'package:lidle/hive_service.dart';
 import 'package:share_plus/share_plus.dart';
 
 /// Приложение, которое умеет принять от нас текст.
@@ -56,6 +57,78 @@ class VneshniePrilozheniya {
    */
   static List<VneshneePrilozhenie>? _spisok;
 
+  /// Ключ, под которым лежит счётчик отправок по каждому приложению.
+  static const String _kluchChastoty = 'podelitsya_chastota';
+
+  /*
+   * ЧЕМ ЧАЩЕ ОТПРАВЛЯЛИ, ТЕМ ВЫШЕ СТОИТ (просьба Александра 30.12.2026).
+   *
+   * Системный порядок учитывает телефон целиком, а не наше окно: человек
+   * переписывается в Telegram, но ссылки из Лидле шлёт жене в WhatsApp,
+   * и в системном списке Telegram всё равно будет выше. Считаем своё.
+   */
+  static Map<String, int> _chastota() {
+    final syroe = HiveService.getSetting(_kluchChastoty);
+
+    if (syroe is! Map) return {};
+
+    final itog = <String, int>{};
+
+    syroe.forEach((k, v) {
+      final n = v is int ? v : int.tryParse('$v') ?? 0;
+
+      if (n > 0) itog['$k'] = n;
+    });
+
+    return itog;
+  }
+
+  /// Запомнить, что отправляли через это приложение.
+  static Future<void> zapomnit(String paket) async {
+    if (paket.isEmpty) return;
+
+    final chastota = _chastota();
+
+    chastota[paket] = (chastota[paket] ?? 0) + 1;
+
+    await HiveService.saveSetting(_kluchChastoty, chastota);
+
+    // Пересобираем порядок, чтобы в следующий раз окно открылось уже с
+    // новым: иначе человек увидит прежнюю расстановку.
+    _spisok = _poPoryadku(_spisok ?? const []);
+  }
+
+  /// Расставить: сначала те, через кого отправляли чаще.
+  ///
+  /// РАВНЫЕ ОСТАЮТСЯ В СИСТЕМНОМ ПОРЯДКЕ. Пока человек ничем не делился,
+  /// список выглядит ровно так, как его отдала система, и это разумное
+  /// первое приближение: она знает, чем он пользуется вообще.
+  static List<VneshneePrilozhenie> _poPoryadku(
+    List<VneshneePrilozhenie> ishodnyy,
+  ) {
+    if (ishodnyy.isEmpty) return ishodnyy;
+
+    final chastota = _chastota();
+
+    if (chastota.isEmpty) return ishodnyy;
+
+    final itog = [...ishodnyy];
+
+    // Устойчивая сортировка: при равных числах порядок не меняется.
+    itog.sort((a, b) {
+      final na = chastota[a.paket] ?? 0;
+      final nb = chastota[b.paket] ?? 0;
+
+      if (na == nb) {
+        return ishodnyy.indexOf(a).compareTo(ishodnyy.indexOf(b));
+      }
+
+      return nb.compareTo(na);
+    });
+
+    return itog;
+  }
+
   /// Кто на этом телефоне принимает текст.
   static Future<List<VneshneePrilozhenie>> ustanovlennye() async {
     if (_spisok != null) return _spisok!;
@@ -82,9 +155,9 @@ class VneshniePrilozheniya {
         );
       }
 
-      _spisok = itog;
+      _spisok = _poPoryadku(itog);
 
-      return itog;
+      return _spisok!;
     } catch (e) {
       /*
        * НЕ СПРОСИЛИ У СИСТЕМЫ: на iOS этого канала нет вовсе, а на
@@ -110,6 +183,10 @@ class VneshniePrilozheniya {
         'tekst': tekst,
       });
 
+      if (itog == true) {
+        await zapomnit(kuda.paket);
+      }
+
       return itog ?? false;
     } catch (e) {
       log.e('Поделиться: не открыли ${kuda.paket}, $e');
@@ -118,10 +195,12 @@ class VneshniePrilozheniya {
     }
   }
 
-  /// Системное окно со всеми приложениями телефона. Кнопка «Ещё».
+  /// Системное окно со всеми приложениями телефона.
   ///
-  /// Остаётся на месте и при полном списке: в системном окне есть то, чего
-  /// в списке нет, например отправка по Bluetooth и сохранение в файл.
+  /// ПО КНОПКЕ «ЕЩЁ» БОЛЬШЕ НЕ ОТКРЫВАЕТСЯ (просьба Александра
+  /// 30.12.2026): там показывается своё окно со всем списком. Системное
+  /// осталось запасным выходом на случай, когда список пуст или выбранное
+  /// приложение не открылось, чтобы человек не остался ни с чем.
   static Future<void> vseOstalnye(String tekst) async {
     await Share.share(tekst);
   }

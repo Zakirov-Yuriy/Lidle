@@ -11,6 +11,7 @@ import 'package:lidle/core/logger.dart';
 import 'package:lidle/services/api/chat_api.dart';
 import 'package:lidle/services/api/znakomye_api.dart';
 import 'package:lidle/services/vneshnie_prilozheniya.dart';
+import 'package:lidle/widgets/share/okno_vseh_prilozheniy.dart';
 
 /// Кому можно отправить одним нажатием.
 class _Adresat {
@@ -725,6 +726,45 @@ class _OknoPodelitsyaState extends State<OknoPodelitsya> {
     );
   }
 
+  /// Кнопка «Ещё»: своё окно со всем списком (просьба Александра
+  /// 30.12.2026).
+  ///
+  /// РАНЬШЕ ЗДЕСЬ ОТКРЫВАЛОСЬ СИСТЕМНОЕ ОКНО, и человек проваливался из
+  /// нашего приложения в чужое, нарисованное иначе. Он уже один раз
+  /// выбирал, и второй выбор в другом оформлении выглядит как сбой: будто
+  /// первое окно не сработало. Да и Telegram в нашей ленте он не нашёл
+  /// именно потому, что лента короткая, а не потому, что его нет.
+  Future<void> _pokazatVse() async {
+    // Список пуст: спросить у системы не вышло, например на iOS. Тогда
+    // единственный выход это системное окно, иначе человек остаётся ни с
+    // чем.
+    if (_prilozheniya.isEmpty) {
+      await VneshniePrilozheniya.vseOstalnye(widget.tekst);
+
+      if (mounted) Navigator.of(context).pop(true);
+
+      return;
+    }
+
+    final vybor = await OknoVsehPrilozheniy.pokazat(context, _prilozheniya);
+
+    if (vybor == null || !mounted) return;
+
+    final poluchilos = await VneshniePrilozheniya.otpravit(vybor, widget.tekst);
+
+    if (!mounted) return;
+
+    if (poluchilos) {
+      Navigator.of(context).pop(true);
+
+      return;
+    }
+
+    await VneshniePrilozheniya.vseOstalnye(widget.tekst);
+
+    if (mounted) Navigator.of(context).pop(true);
+  }
+
   Widget _strokaPrilozheniy() {
     return SizedBox(
       /*
@@ -745,11 +785,7 @@ class _OknoPodelitsyaState extends State<OknoPodelitsya> {
               znachok: Icons.more_horiz,
               cvet: Colors.white24,
               podpis: 'Ещё',
-              nazhatie: () async {
-                await VneshniePrilozheniya.vseOstalnye(widget.tekst);
-
-                if (mounted) Navigator.of(context).pop(true);
-              },
+              nazhatie: _pokazatVse,
             );
           }
 
