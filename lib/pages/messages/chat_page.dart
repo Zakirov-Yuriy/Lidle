@@ -28,7 +28,7 @@ import 'package:file_picker/file_picker.dart';
 import 'package:image_picker/image_picker.dart';
 import 'package:lidle/services/api/vlozheniya_api.dart';
 import 'package:lidle/widgets/chat/okno_promokoda.dart';
-import 'package:lidle/widgets/chat/okno_zapisi_golosa.dart';
+import 'package:lidle/widgets/chat/knopka_mikrofona.dart';
 import 'package:lidle/widgets/chat/vlozhenie_v_soobshchenii.dart';
 
 class ChatPage extends StatefulWidget {
@@ -165,6 +165,9 @@ class _ChatPageState extends State<ChatPage> {
 
   /// Идёт отправка вложения: второй раз нажать нельзя.
   bool _otpravlyaemVlozhenie = false;
+
+  /// Идёт запись голосового: на это время поле ввода и скрепка прячутся.
+  bool _idetZapis = false;
 
   @override
   void initState() {
@@ -1054,11 +1057,6 @@ class _ChatPageState extends State<ChatPage> {
               title: const Text('Файл', style: TextStyle(color: Colors.white)),
               onTap: () => Navigator.of(context).pop('file'),
             ),
-            ListTile(
-              leading: const Icon(Icons.mic_none, color: Colors.white70),
-              title: const Text('Голосовое сообщение', style: TextStyle(color: Colors.white)),
-              onTap: () => Navigator.of(context).pop('voice'),
-            ),
             const SizedBox(height: 8),
           ],
         ),
@@ -1067,12 +1065,15 @@ class _ChatPageState extends State<ChatPage> {
 
     if (vybor == null || !mounted) return;
 
+    /*
+     * ГОЛОСОВОГО ЗДЕСЬ БОЛЬШЕ НЕТ (решение Анны 30.12.2026): оно переехало
+     * на отдельную кнопку справа от поля ввода. Два пути к одному и тому
+     * же заставляют выбирать там, где выбора быть не должно.
+     */
     if (vybor == 'image') {
       await _prilozhitFoto();
-    } else if (vybor == 'file') {
-      await _prilozhitFayl();
     } else {
-      await _zapisatGolos();
+      await _prilozhitFayl();
     }
   }
 
@@ -1122,19 +1123,6 @@ class _ChatPageState extends State<ChatPage> {
     }
   }
 
-  /// Записать и отправить голосовое.
-  Future<void> _zapisatGolos() async {
-    final zapis = await OknoZapisiGolosa.pokazat(context);
-
-    if (zapis == null || !mounted) return;
-
-    await _otpravitVlozheniya(
-      vid: 'voice',
-      puti: [zapis.put],
-      sekund: zapis.sekund,
-    );
-  }
-
   /// Отправить выбранное на сервер и показать в переписке.
   Future<void> _otpravitVlozheniya({
     required String vid,
@@ -1166,6 +1154,9 @@ class _ChatPageState extends State<ChatPage> {
       if (!mounted) return;
 
       _messageController.clear();
+
+      // Поле опустело: кнопка справа должна снова стать микрофоном.
+      setState(() {});
 
       // Перечитываем переписку: сообщение с вложением придёт с сервера
       // уже собранным, с адресами файлов.
@@ -1826,92 +1817,118 @@ class _ChatPageState extends State<ChatPage> {
                   ],
                 ),
               ),
+            /*
+             * СТРОКА ВВОДА ПО-ТЕЛЕГРАМНОМУ (решение Анны 30.12.2026).
+             *
+             * Скрепка слева кругом, поле посередине со скруглёнными углами,
+             * микрофон справа. Раньше скрепка и отправка лежали ВНУТРИ
+             * поля, а голосовое пряталось в меню скрепки: до самого частого
+             * действия было два нажатия вместо нуля.
+             *
+             * МИКРОФОН МЕНЯЕТСЯ НА ОТПРАВКУ, как только в поле появился
+             * текст. Две кнопки рядом заставляли бы выбирать, а выбор тут
+             * очевиден: набрал буквы, значит отправляешь буквы.
+             */
             Padding(
-              padding: const EdgeInsets.only(right: 16, left: 16, bottom: 16),
+              padding: const EdgeInsets.only(right: 12, left: 12, bottom: 16),
               child: Row(
+                crossAxisAlignment: CrossAxisAlignment.end,
                 children: [
-                  // const SizedBox(width: 12),
-                  Expanded(
-                    child: Container(
-                      decoration: BoxDecoration(
-                        color: formBackground,
-                        borderRadius: BorderRadius.circular(10),
-                      ),
-                      padding: const EdgeInsets.symmetric(
-                        horizontal: 16,
-                        vertical: 12,
-                      ),
-                      child: Row(
-                        children: [
-                          /*
-                           * СКРЕПКА (задача 133, пункт 4, 30.12.2026).
-                           *
-                           * Видна, только когда в этой переписке можно
-                           * прикладывать файлы: сейчас всем, а когда
-                           * включат оплату, только там, где кто-то из
-                           * двоих заплатил.
-                           *
-                           * Прятать, а не показывать с отказом: собрать
-                           * фотографии, нажать отправить и упереться в
-                           * стену обиднее, чем не увидеть кнопки.
-                           */
-                          GestureDetector(
-                            behavior: HitTestBehavior.opaque,
-                            onTap: _dostup.mozhno
-                                ? _vybratVlozhenie
-                                : _pochemuNelzya,
-                            child: Padding(
-                              padding: const EdgeInsets.only(right: 10),
-                              child: Icon(
-                                Icons.attach_file,
-                                size: 22,
-                                // Серая вместо обычной: видно, что кнопка
-                                // есть, и видно, что сейчас она не работает.
-                                color: _dostup.mozhno
-                                    ? Colors.white54
-                                    : Colors.white24,
-                              ),
-                            ),
-                          ),
-                          Expanded(
-                            child: TextField(
-                              controller: _messageController,
-                              // Разрешаем многострочный ввод: Enter добавляет новую строку
-                              keyboardType: TextInputType.multiline,
-                              textInputAction: TextInputAction.newline,
-                              minLines: 1,
-                              maxLines: 6,
-                              style: const TextStyle(
-                                color: Colors.white,
-                                fontSize: 16,
-                              ),
-                              decoration: InputDecoration(
-                                hintText: 'Сообщение',
-                                hintStyle: const TextStyle(
-                                  color: Colors.white38,
-                                  fontSize: 16,
-                                ),
-                                border: InputBorder.none,
-                                isDense: true,
-                                contentPadding: EdgeInsets.zero,
-                              ),
-                            ),
-                          ),
-                          const SizedBox(width: 8),
-                          SizedBox(
-                            width: 24,
-                            height: 24,
-                            child: GestureDetector(
-                              onTap: _sendMessage,
-                              child: SvgPicture.asset(
-                                'assets/chat_page/send-03.svg',
-                              ),
-                            ),
-                          ),
-                        ],
+                  // Скрепка. Во время записи прячем: место занято отсчётом.
+                  if (!_idetZapis)
+                    GestureDetector(
+                      behavior: HitTestBehavior.opaque,
+                      onTap: _dostup.mozhno ? _vybratVlozhenie : _pochemuNelzya,
+                      child: Container(
+                        width: 44,
+                        height: 44,
+                        alignment: Alignment.center,
+                        child: Icon(
+                          Icons.attach_file,
+                          size: 24,
+                          // Серая, когда вложения не подключены: видно, что
+                          // кнопка есть, и видно, что сейчас не работает.
+                          color: _dostup.mozhno ? Colors.white70 : Colors.white24,
+                        ),
                       ),
                     ),
-                  ),
+
+                  if (!_idetZapis) const SizedBox(width: 4),
+
+                  // Поле ввода. Во время записи его не видно: говорить и
+                  // печатать одновременно всё равно нельзя.
+                  if (!_idetZapis)
+                    Expanded(
+                      child: Container(
+                        decoration: BoxDecoration(
+                          color: formBackground,
+                          borderRadius: BorderRadius.circular(22),
+                        ),
+                        padding: const EdgeInsets.symmetric(
+                          horizontal: 16,
+                          vertical: 10,
+                        ),
+                        child: TextField(
+                          controller: _messageController,
+                          // Разрешаем многострочный ввод: Enter добавляет
+                          // новую строку.
+                          keyboardType: TextInputType.multiline,
+                          textInputAction: TextInputAction.newline,
+                          minLines: 1,
+                          maxLines: 6,
+                          // Следим за текстом: по нему решаем, показывать
+                          // микрофон или стрелку отправки.
+                          onChanged: (_) => setState(() {}),
+                          style: const TextStyle(
+                            color: Colors.white,
+                            fontSize: 16,
+                          ),
+                          decoration: const InputDecoration(
+                            hintText: 'Сообщение',
+                            hintStyle: TextStyle(
+                              color: Colors.white38,
+                              fontSize: 16,
+                            ),
+                            border: InputBorder.none,
+                            isDense: true,
+                            contentPadding: EdgeInsets.zero,
+                          ),
+                        ),
+                      ),
+                    ),
+
+                  if (_idetZapis) const Spacer(),
+
+                  const SizedBox(width: 6),
+
+                  // Справа либо отправка набранного, либо микрофон.
+                  if (_messageController.text.trim().isNotEmpty && !_idetZapis)
+                    GestureDetector(
+                      onTap: _sendMessage,
+                      child: Container(
+                        width: 44,
+                        height: 44,
+                        decoration: const BoxDecoration(
+                          shape: BoxShape.circle,
+                          color: activeIconColor,
+                        ),
+                        child: const Icon(
+                          Icons.send,
+                          color: Colors.white,
+                          size: 22,
+                        ),
+                      ),
+                    )
+                  else
+                    KnopkaMikrofona(
+                      naZapis: (zapis) => _otpravitVlozheniya(
+                        vid: 'voice',
+                        puti: [zapis.put],
+                        sekund: zapis.sekund,
+                      ),
+                      naSostoyanie: (idet) =>
+                          setState(() => _idetZapis = idet),
+                    ),
                 ],
               ),
             ),
