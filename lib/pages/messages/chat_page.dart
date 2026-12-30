@@ -1941,20 +1941,26 @@ class _ChatPageState extends State<ChatPage> {
                    * время спрятано, и отсчёт с подсказкой встают на его
                    * место, как в Телеграме.
                    */
-                  if (_idetZapis)
-                    Expanded(
-                      child: KnopkaMikrofona(
-                        naZapis: (zapis) => _otpravitVlozheniya(
-                          vid: 'voice',
-                          puti: [zapis.put],
-                          sekund: zapis.sekund,
-                        ),
-                        naSostoyanie: (idet) =>
-                            setState(() => _idetZapis = idet),
-                      ),
-                    )
-                  else
-                    KnopkaMikrofona(
+                  /*
+                   * ОДНА И ТА ЖЕ `Flexible`, МЕНЯЕТСЯ ТОЛЬКО `flex`.
+                   *
+                   * Было: при записи кнопка оборачивалась в `Expanded`, а в
+                   * покое стояла голой. Для Flutter это два разных места в
+                   * дереве, поэтому он уничтожал кнопку вместе с её
+                   * состоянием и создавал заново. Запись обрывалась на
+                   * старте, на экране появлялся свежий микрофон по центру,
+                   * и его приходилось зажимать второй раз. Анимация при
+                   * этом падала с руганью на обращение после dispose.
+                   *
+                   * Теперь обёртка всегда одна, и состояние кнопки живёт.
+                   * `flex: 0` отдаёт ей ровно столько, сколько занимает
+                   * значок, `flex: 1` на время записи всю оставшуюся
+                   * ширину.
+                   */
+                  Flexible(
+                    flex: _idetZapis ? 1 : 0,
+                    fit: FlexFit.loose,
+                    child: KnopkaMikrofona(
                       naZapis: (zapis) => _otpravitVlozheniya(
                         vid: 'voice',
                         puti: [zapis.put],
@@ -1963,6 +1969,7 @@ class _ChatPageState extends State<ChatPage> {
                       naSostoyanie: (idet) =>
                           setState(() => _idetZapis = idet),
                     ),
+                  ),
                 ],
               ),
             ),

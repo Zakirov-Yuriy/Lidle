@@ -72,6 +72,17 @@ class _KnopkaMikrofonaState extends State<KnopkaMikrofona>
 
   bool _pishet = false;
 
+  /*
+   * ВИДЖЕТ УЖЕ СНЯТ С ЭКРАНА.
+   *
+   * Запись и остановка микрофона асинхронны: ответ приходит, когда
+   * виджета может уже не быть, например человек вышел из переписки на
+   * полуслове. Обращение к анимации после `dispose` роняет экран с руганью
+   * «AnimationController.stop() called after dispose». Поймали
+   * 30.12.2026.
+   */
+  bool _snyat = false;
+
   /// Куда уехал палец от начальной точки.
   Offset _smeshchenie = Offset.zero;
 
@@ -91,10 +102,19 @@ class _KnopkaMikrofonaState extends State<KnopkaMikrofona>
 
   @override
   void dispose() {
+    _snyat = true;
+
     _chasy?.cancel();
     _volny.dispose();
     _pisec.dispose();
     super.dispose();
+  }
+
+  /// Остановить волну, если виджет ещё жив.
+  void _ostanovitVolnu() {
+    if (_snyat) return;
+
+    _volny.stop();
   }
 
   String get _vremya {
@@ -124,7 +144,7 @@ class _KnopkaMikrofonaState extends State<KnopkaMikrofona>
 
     widget.naSostoyanie(true);
 
-    _volny.repeat();
+    if (!_snyat) _volny.repeat();
 
     _chasy = Timer.periodic(const Duration(seconds: 1), (_) {
       if (!mounted) return;
@@ -191,7 +211,7 @@ class _KnopkaMikrofonaState extends State<KnopkaMikrofona>
   /// обещать человеку запись, которой нет.
   void _otkatit() {
     _chasy?.cancel();
-    _volny.stop();
+    _ostanovitVolnu();
 
     _palec = false;
     _pishet = false;
@@ -213,7 +233,7 @@ class _KnopkaMikrofonaState extends State<KnopkaMikrofona>
     if (!_idet) return;
 
     _chasy?.cancel();
-    _volny.stop();
+    _ostanovitVolnu();
 
     _palec = false;
 
