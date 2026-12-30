@@ -1155,9 +1155,6 @@ class _ChatPageState extends State<ChatPage> {
 
       _messageController.clear();
 
-      // Поле опустело: кнопка справа должна снова стать микрофоном.
-      setState(() {});
-
       // Перечитываем переписку: сообщение с вложением придёт с сервера
       // уже собранным, с адресами файлов.
       await _loadMessages();
@@ -1843,12 +1840,24 @@ class _ChatPageState extends State<ChatPage> {
                         width: 44,
                         height: 44,
                         alignment: Alignment.center,
-                        child: Icon(
-                          Icons.attach_file,
-                          size: 24,
-                          // Серая, когда вложения не подключены: видно, что
-                          // кнопка есть, и видно, что сейчас не работает.
-                          color: _dostup.mozhno ? Colors.white70 : Colors.white24,
+                        decoration: BoxDecoration(
+                          shape: BoxShape.circle,
+                          color: formBackground,
+                          border: Border.all(color: Colors.white24, width: 1.5),
+                        ),
+                        // Наклон как в Телеграме: вертикальная скрепка
+                        // выглядит чужеродно, настоящая так не лежит.
+                        child: Transform.rotate(
+                          angle: -0.6,
+                          child: Icon(
+                            Icons.attach_file,
+                            size: 22,
+                            // Серая, когда вложения не подключены: видно,
+                            // что кнопка есть, и что сейчас не работает.
+                            color: _dostup.mozhno
+                                ? Colors.white70
+                                : Colors.white24,
+                          ),
                         ),
                       ),
                     ),
@@ -1868,31 +1877,55 @@ class _ChatPageState extends State<ChatPage> {
                           horizontal: 16,
                           vertical: 10,
                         ),
-                        child: TextField(
-                          controller: _messageController,
-                          // Разрешаем многострочный ввод: Enter добавляет
-                          // новую строку.
-                          keyboardType: TextInputType.multiline,
-                          textInputAction: TextInputAction.newline,
-                          minLines: 1,
-                          maxLines: 6,
-                          // Следим за текстом: по нему решаем, показывать
-                          // микрофон или стрелку отправки.
-                          onChanged: (_) => setState(() {}),
-                          style: const TextStyle(
-                            color: Colors.white,
-                            fontSize: 16,
-                          ),
-                          decoration: const InputDecoration(
-                            hintText: 'Сообщение',
-                            hintStyle: TextStyle(
-                              color: Colors.white38,
-                              fontSize: 16,
+                        child: Row(
+                          crossAxisAlignment: CrossAxisAlignment.end,
+                          children: [
+                            Expanded(
+                              child: TextField(
+                                controller: _messageController,
+                                // Разрешаем многострочный ввод: Enter
+                                // добавляет новую строку.
+                                keyboardType: TextInputType.multiline,
+                                textInputAction: TextInputAction.newline,
+                                minLines: 1,
+                                maxLines: 6,
+                                style: const TextStyle(
+                                  color: Colors.white,
+                                  fontSize: 16,
+                                ),
+                                decoration: const InputDecoration(
+                                  hintText: 'Сообщение',
+                                  hintStyle: TextStyle(
+                                    color: Colors.white38,
+                                    fontSize: 16,
+                                  ),
+                                  border: InputBorder.none,
+                                  isDense: true,
+                                  contentPadding: EdgeInsets.zero,
+                                ),
+                              ),
                             ),
-                            border: InputBorder.none,
-                            isDense: true,
-                            contentPadding: EdgeInsets.zero,
-                          ),
+                            const SizedBox(width: 8),
+                            /*
+                             * СИНИЙ ТРЕУГОЛЬНИК ВНУТРИ ПОЛЯ (правка Анны
+                             * 30.12.2026). Он здесь был всегда, и люди к
+                             * нему привыкли: выносить отправку наружу
+                             * значит ломать привычку без нужды.
+                             */
+                            Padding(
+                              padding: const EdgeInsets.only(bottom: 2),
+                              child: SizedBox(
+                                width: 24,
+                                height: 24,
+                                child: GestureDetector(
+                                  onTap: _sendMessage,
+                                  child: SvgPicture.asset(
+                                    'assets/chat_page/send-03.svg',
+                                  ),
+                                ),
+                              ),
+                            ),
+                          ],
                         ),
                       ),
                     ),
@@ -1901,26 +1934,12 @@ class _ChatPageState extends State<ChatPage> {
 
                   const SizedBox(width: 6),
 
-                  // Справа либо отправка набранного, либо микрофон.
-                  if (_messageController.text.trim().isNotEmpty && !_idetZapis)
-                    GestureDetector(
-                      onTap: _sendMessage,
-                      child: Container(
-                        width: 44,
-                        height: 44,
-                        decoration: const BoxDecoration(
-                          shape: BoxShape.circle,
-                          color: activeIconColor,
-                        ),
-                        child: const Icon(
-                          Icons.send,
-                          color: Colors.white,
-                          size: 22,
-                        ),
-                      ),
-                    )
-                  else
-                    KnopkaMikrofona(
+                  /*
+                   * СПРАВА ВСЕГДА МИКРОФОН. Отправка живёт внутри поля, и
+                   * подменять микрофон стрелкой больше незачем: получилось
+                   * бы две стрелки рядом.
+                   */
+                  KnopkaMikrofona(
                       naZapis: (zapis) => _otpravitVlozheniya(
                         vid: 'voice',
                         puti: [zapis.put],

@@ -215,10 +215,17 @@ class _KnopkaMikrofonaState extends State<KnopkaMikrofona>
             style: const TextStyle(color: textPrimary, fontSize: 15),
           ),
           const SizedBox(width: 6),
-          _krug(
-            znachok: Icons.send,
-            cvet: activeIconColor,
-            nazhatie: () => _zavershit(otpravit: true),
+          GestureDetector(
+            onTap: () => _zavershit(otpravit: true),
+            child: Container(
+              width: 44,
+              height: 44,
+              decoration: const BoxDecoration(
+                shape: BoxShape.circle,
+                color: activeIconColor,
+              ),
+              child: const Icon(Icons.send, color: Colors.white, size: 22),
+            ),
           ),
         ],
       );
@@ -266,11 +273,18 @@ class _KnopkaMikrofonaState extends State<KnopkaMikrofona>
         );
       },
 
-      child: _idet ? _voVremyaZapisi() : _krug(
-        znachok: Icons.mic_none,
-        cvet: activeIconColor,
-        nazhatie: null,
-      ),
+      child: _idet
+          ? _voVremyaZapisi()
+          /*
+           * В ПОКОЕ ПРОСТО ЗНАЧОК, БЕЗ ЗАЛИВКИ (правка Анны 30.12.2026).
+           * Синий круг спорил с кнопкой отправки внутри поля: две яркие
+           * кнопки рядом, и непонятно, какая главная.
+           */
+          : const SizedBox(
+              width: 44,
+              height: 44,
+              child: Icon(Icons.mic_none, color: Colors.white70, size: 26),
+            ),
     );
   }
 
@@ -320,19 +334,4 @@ class _KnopkaMikrofonaState extends State<KnopkaMikrofona>
     );
   }
 
-  Widget _krug({
-    required IconData znachok,
-    required Color cvet,
-    required VoidCallback? nazhatie,
-  }) {
-    return GestureDetector(
-      onTap: nazhatie,
-      child: Container(
-        width: 44,
-        height: 44,
-        decoration: BoxDecoration(shape: BoxShape.circle, color: cvet),
-        child: Icon(znachok, color: Colors.white, size: 22),
-      ),
-    );
-  }
 }
