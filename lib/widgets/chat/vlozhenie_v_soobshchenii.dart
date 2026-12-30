@@ -53,16 +53,39 @@ class _Kartinki extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     if (kartinki.length == 1) {
-      return _odna(context, kartinki.first, vysota: 180);
+      // Та же причина: внутри `IntrinsicWidth` ширину надо назвать явно,
+      // иначе `double.infinity` ниже превращается в бесконечность и
+      // роняет построение.
+      return SizedBox(
+        width: 266,
+        child: _odna(context, kartinki.first, vysota: 180),
+      );
     }
 
-    return Wrap(
-      spacing: 4,
-      runSpacing: 4,
-      children: [
-        for (final k in kartinki)
-          SizedBox(width: 86, height: 86, child: _odna(context, k)),
-      ],
+    /*
+     * ШИРИНА ЗАДАНА ЯВНО, И ЭТО НЕ ПРИДИРКА К КРАСОТЕ.
+     *
+     * Пузырь сообщения обёрнут в `IntrinsicWidth`: он берёт ширину самого
+     * широкого ребёнка, чтобы короткое «ок» не растягивалось во весь
+     * экран. А `Wrap` своей ширины назвать не умеет и на такой вопрос
+     * отвечает исключением. Падает при этом не одна картинка, а разом всё
+     * построение ленты: переписка открывается пустой.
+     *
+     * `SizedBox` с заданной шириной отвечает за себя сам и ребёнка не
+     * спрашивает, поэтому `Wrap` внутри него безопасен.
+     *
+     * 266 это три картинки по 86 и два промежутка по 4.
+     */
+    return SizedBox(
+      width: 266,
+      child: Wrap(
+        spacing: 4,
+        runSpacing: 4,
+        children: [
+          for (final k in kartinki)
+            SizedBox(width: 86, height: 86, child: _odna(context, k)),
+        ],
+      ),
     );
   }
 
