@@ -5,6 +5,7 @@
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 import 'package:lidle/constants.dart';
+import 'package:lidle/google_play_build.dart';
 import 'package:lidle/services/api/vlozheniya_api.dart';
 
 /// Ввод промокода прямо из переписки (решение Анны 30.12.2026).
@@ -61,8 +62,13 @@ class _OknoPromokodaState extends State<OknoPromokoda> {
 
   bool get _netMesta => widget.dostup.prichina == 'net_mesta';
 
-  String get _zagolovok =>
-      _netMesta ? 'Место для файлов закончилось' : 'Вложения не подключены';
+  String get _zagolovok {
+    if (_netMesta) return 'Место для файлов закончилось';
+
+    // В сборке для Google Play заголовок не намекает на оплату.
+    return kGooglePlayBuild ? 'Вложения включаются промокодом'
+        : 'Вложения не подключены';
+  }
 
   String get _obyasnenie {
     if (_netMesta) {
@@ -74,6 +80,18 @@ class _OknoPromokodaState extends State<OknoPromokoda> {
       return 'Фотографии и файлы из этой переписки заняли весь объём. '
           'Текстом писать можно по-прежнему. Промокод поможет, только если '
           'в нём объём больше нынешнего.';
+    }
+
+    /*
+     * В СБОРКЕ ДЛЯ GOOGLE PLAY НИ СЛОВА ПРО ОПЛАТУ (просьба Александра
+     * 30.12.2026). Окна покупки в приложении нет, включается промокодом,
+     * и текст должен говорить ровно это. Упоминание «подключивших
+     * возможность» читается как покупка и тянет за собой вопрос
+     * проверяющего, почему она не через биллинг Google.
+     */
+    if (kGooglePlayBuild) {
+      return 'Фотографии, файлы и голосовые включаются промокодом. '
+          'Текстом писать можно всегда. Введите код, если он у вас есть.';
     }
 
     return 'Фотографии, файлы и голосовые работают в переписках с компаниями, '
