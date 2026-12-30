@@ -1827,7 +1827,9 @@ class _ChatPageState extends State<ChatPage> {
              * очевиден: набрал буквы, значит отправляешь буквы.
              */
             Padding(
-              padding: const EdgeInsets.only(right: 12, left: 12, bottom: 16),
+              // Прижато к низу по просьбе Анны 30.12.2026: было 16, стало 6.
+              // Ниже некуда, дальше начинается системная панель телефона.
+              padding: const EdgeInsets.only(right: 12, left: 12, bottom: 6),
               child: Row(
                 crossAxisAlignment: CrossAxisAlignment.end,
                 children: [
