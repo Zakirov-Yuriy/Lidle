@@ -4,6 +4,7 @@
 
 import 'dart:async';
 import 'dart:io';
+import 'dart:ui' show FontFeature;
 
 import 'package:flutter/material.dart';
 import 'package:lidle/constants.dart';
@@ -203,29 +204,36 @@ class _KnopkaMikrofonaState extends State<KnopkaMikrofona>
     // Закреплённая запись: кнопки вместо удержания.
     if (_idet && _zakrepleno) {
       return Row(
-        mainAxisSize: MainAxisSize.min,
         children: [
-          IconButton(
-            onPressed: () => _zavershit(otpravit: false),
-            icon: const Icon(Icons.delete_outline, color: Colors.redAccent),
-            tooltip: 'Отменить',
-          ),
+          _tochka(),
+          const SizedBox(width: 10),
           Text(
             _vremya,
-            style: const TextStyle(color: textPrimary, fontSize: 15),
+            style: const TextStyle(
+              color: textPrimary,
+              fontSize: 16,
+              // Цифры не должны прыгать по ширине на каждой секунде.
+              fontFeatures: [FontFeature.tabularFigures()],
+            ),
           ),
-          const SizedBox(width: 6),
+          Expanded(
+            child: Center(
+              child: GestureDetector(
+                behavior: HitTestBehavior.opaque,
+                onTap: () => _zavershit(otpravit: false),
+                child: const Padding(
+                  padding: EdgeInsets.symmetric(vertical: 12),
+                  child: Text(
+                    'Отмена',
+                    style: TextStyle(color: activeIconColor, fontSize: 16),
+                  ),
+                ),
+              ),
+            ),
+          ),
           GestureDetector(
             onTap: () => _zavershit(otpravit: true),
-            child: Container(
-              width: 44,
-              height: 44,
-              decoration: const BoxDecoration(
-                shape: BoxShape.circle,
-                color: activeIconColor,
-              ),
-              child: const Icon(Icons.send, color: Colors.white, size: 22),
-            ),
+            child: _bolshayaKnopka(otmena: false),
           ),
         ],
       );
@@ -280,57 +288,125 @@ class _KnopkaMikrofonaState extends State<KnopkaMikrofona>
            * Синий круг спорил с кнопкой отправки внутри поля: две яркие
            * кнопки рядом, и непонятно, какая главная.
            */
-          : const SizedBox(
+          : Container(
               width: 44,
               height: 44,
-              child: Icon(Icons.mic_none, color: Colors.white70, size: 26),
+              alignment: Alignment.center,
+              // Та же оправа, что у скрепки: две соседние кнопки должны
+              // выглядеть парой, а не случайными соседями.
+              decoration: BoxDecoration(
+                shape: BoxShape.circle,
+                color: formBackground,
+                border: Border.all(color: Colors.white24, width: 1.5),
+              ),
+              child: const Icon(
+                Icons.mic_none,
+                color: Colors.white70,
+                size: 22,
+              ),
             ),
     );
   }
 
-  /// Кнопка во время записи: волны вокруг и отсчёт слева.
+  /// Полоса во время удержания: точка, отсчёт, подсказка и кнопка.
+  ///
+  /// ВО ВСЮ ШИРИНУ, как в Телеграме. Короткий огрызок у правого края не
+  /// читается: человек держит палец на кнопке и смотрит именно туда, где
+  /// только что было поле ввода.
   Widget _voVremyaZapisi() {
     final otmena = _smeshchenie.dx < -_dlyaOtmeny / 2;
 
     return Row(
-      mainAxisSize: MainAxisSize.min,
       children: [
+        _tochka(),
+        const SizedBox(width: 10),
         Text(
           _vremya,
           style: TextStyle(
             color: otmena ? Colors.redAccent : textPrimary,
-            fontSize: 15,
+            fontSize: 16,
+            fontFeatures: const [FontFeature.tabularFigures()],
           ),
         ),
-        const SizedBox(width: 8),
-        AnimatedBuilder(
-          animation: _volny,
-          builder: (_, __) {
-            return Container(
-              width: 44,
-              height: 44,
-              decoration: BoxDecoration(
-                shape: BoxShape.circle,
-                color: otmena ? Colors.redAccent : activeIconColor,
-                boxShadow: [
-                  // Расходящаяся волна: видно, что запись идёт, а не висит.
-                  BoxShadow(
-                    color: (otmena ? Colors.redAccent : activeIconColor)
-                        .withOpacity(0.35 * (1 - _volny.value)),
-                    blurRadius: 0,
-                    spreadRadius: 16 * _volny.value,
+        Expanded(
+          child: Center(
+            /*
+             * ПОДСКАЗКА, А НЕ КНОПКА. Палец сейчас лежит на микрофоне, и
+             * нажать что-то другое он не может: остаётся сказать, куда
+             * вести, чтобы отменить.
+             */
+            child: Row(
+              mainAxisSize: MainAxisSize.min,
+              children: [
+                Icon(
+                  Icons.chevron_left,
+                  size: 18,
+                  color: otmena ? Colors.redAccent : Colors.white38,
+                ),
+                Text(
+                  otmena ? 'Отпустите для отмены' : 'Влево для отмены',
+                  style: TextStyle(
+                    color: otmena ? Colors.redAccent : Colors.white38,
+                    fontSize: 14,
                   ),
-                ],
-              ),
-              child: Icon(
-                otmena ? Icons.close : Icons.mic,
-                color: Colors.white,
-                size: 22,
-              ),
-            );
-          },
+                ),
+              ],
+            ),
+          ),
         ),
+        _bolshayaKnopka(otmena: otmena),
       ],
+    );
+  }
+
+  /// Красная точка: мигает, пока идёт запись.
+  Widget _tochka() {
+    return AnimatedBuilder(
+      animation: _volny,
+      builder: (_, __) => Opacity(
+        // Полностью не гасим: пропадающая точка выглядит как поломка.
+        opacity: 0.35 + 0.65 * (1 - _volny.value),
+        child: Container(
+          width: 10,
+          height: 10,
+          decoration: const BoxDecoration(
+            shape: BoxShape.circle,
+            color: Colors.redAccent,
+          ),
+        ),
+      ),
+    );
+  }
+
+  /// Круглая кнопка справа с расходящейся волной.
+  Widget _bolshayaKnopka({required bool otmena}) {
+    final cvet = otmena ? Colors.redAccent : activeIconColor;
+
+    return AnimatedBuilder(
+      animation: _volny,
+      builder: (_, __) {
+        return Container(
+          width: 48,
+          height: 48,
+          decoration: BoxDecoration(
+            shape: BoxShape.circle,
+            color: cvet,
+            boxShadow: [
+              // Расходящаяся волна: видно, что запись идёт, а не висит.
+              BoxShadow(
+                color: cvet.withOpacity(0.35 * (1 - _volny.value)),
+                blurRadius: 0,
+                spreadRadius: 16 * _volny.value,
+              ),
+            ],
+          ),
+          child: Icon(
+            otmena ? Icons.close : (_zakrepleno ? Icons.send : Icons.mic),
+            color: Colors.white,
+            size: 24,
+          ),
+        );
+      },
     );
   }
 

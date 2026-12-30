@@ -1930,16 +1930,31 @@ class _ChatPageState extends State<ChatPage> {
                       ),
                     ),
 
-                  if (_idetZapis) const Spacer(),
-
                   const SizedBox(width: 6),
 
                   /*
                    * СПРАВА ВСЕГДА МИКРОФОН. Отправка живёт внутри поля, и
                    * подменять микрофон стрелкой больше незачем: получилось
                    * бы две стрелки рядом.
+                   *
+                   * ВО ВРЕМЯ ЗАПИСИ ЗАНИМАЕТ ВСЮ СТРОКУ: поле ввода на это
+                   * время спрятано, и отсчёт с подсказкой встают на его
+                   * место, как в Телеграме.
                    */
-                  KnopkaMikrofona(
+                  if (_idetZapis)
+                    Expanded(
+                      child: KnopkaMikrofona(
+                        naZapis: (zapis) => _otpravitVlozheniya(
+                          vid: 'voice',
+                          puti: [zapis.put],
+                          sekund: zapis.sekund,
+                        ),
+                        naSostoyanie: (idet) =>
+                            setState(() => _idetZapis = idet),
+                      ),
+                    )
+                  else
+                    KnopkaMikrofona(
                       naZapis: (zapis) => _otpravitVlozheniya(
                         vid: 'voice',
                         puti: [zapis.put],
