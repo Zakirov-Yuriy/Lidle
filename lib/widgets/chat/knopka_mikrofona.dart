@@ -55,6 +55,23 @@ class _KnopkaMikrofonaState extends State<KnopkaMikrofona>
   /// Запись закреплена: палец отпущен, но она продолжается.
   bool _zakrepleno = false;
 
+  /*
+   * ДВА ОТДЕЛЬНЫХ ПРИЗНАКА, И ЭТО НЕ ИЗЛИШЕСТВО.
+   *
+   * `_palec` это палец на кнопке прямо сейчас. `_pishet` это то, что
+   * микрофон действительно включился. Между ними проходит время: система
+   * спрашивает разрешение, открывает файл, заводит кодек. Человек за эти
+   * доли секунды успевает отпустить палец.
+   *
+   * Раньше признак был один, и отпускание в этот промежуток просто
+   * терялось: запись включалась сама собой уже после того, как палец
+   * убрали, а на экране оставалась кнопка, которую надо было жать второй
+   * раз. Поймали 30.12.2026.
+   */
+  bool _palec = false;
+
+  bool _pishet = false;
+
   /// Куда уехал палец от начальной точки.
   Offset _smeshchenie = Offset.zero;
 
@@ -87,12 +104,45 @@ class _KnopkaMikrofonaState extends State<KnopkaMikrofona>
     return '$minut:${ostatok.toString().padLeft(2, '0')}';
   }
 
-  Future<void> _nachat() async {
+  /// Палец лёг на кнопку: показываем запись НЕМЕДЛЕННО.
+  ///
+  /// Отсчёт и волна появляются до того, как микрофон физически включился:
+  /// задержка в сотню миллисекунд незаметна, а вот кнопка, которая на
+  /// нажатие не отвечает, заметна сразу.
+  void _palecLeg() {
     if (_idet) return;
 
+    _palec = true;
+    _pishet = false;
+
+    setState(() {
+      _idet = true;
+      _sekund = 0;
+      _smeshchenie = Offset.zero;
+      _zakrepleno = false;
+    });
+
+    widget.naSostoyanie(true);
+
+    _volny.repeat();
+
+    _chasy = Timer.periodic(const Duration(seconds: 1), (_) {
+      if (!mounted) return;
+
+      setState(() => _sekund++);
+
+      if (_sekund >= _predelSekund) _zavershit(otpravit: true);
+    });
+
+    _nachat();
+  }
+
+  Future<void> _nachat() async {
     final razresheno = await Permission.microphone.request();
 
     if (!razresheno.isGranted) {
+      _otkatit();
+
       if (!mounted) return;
 
       ScaffoldMessenger.of(context).showSnackBar(
@@ -117,29 +167,45 @@ class _KnopkaMikrofonaState extends State<KnopkaMikrofona>
         path: put,
       );
 
-      if (!mounted) return;
+      _pishet = true;
 
-      setState(() {
-        _idet = true;
-        _sekund = 0;
-        _smeshchenie = Offset.zero;
-        _zakrepleno = false;
-      });
-
-      widget.naSostoyanie(true);
-
-      _volny.repeat();
-
-      _chasy = Timer.periodic(const Duration(seconds: 1), (_) {
-        if (!mounted) return;
-
-        setState(() => _sekund++);
-
-        if (_sekund >= _predelSekund) _zavershit(otpravit: true);
-      });
+      /*
+       * ПАЛЕЦ УЖЕ ОТПУСТИЛИ, ПОКА МЫ ЗАВОДИЛИСЬ. Отпускание тогда ничего
+       * не сделало, потому что останавливать было нечего. Доводим дело
+       * здесь: запись в доли секунды всё равно отсеется по длительности.
+       */
+      if (!_palec && !_zakrepleno) {
+        await _zavershit(otpravit: true);
+      }
     } catch (e) {
       log.e('Голос: не начали запись, $e');
+
+      _otkatit();
     }
+  }
+
+  /// Вернуть всё как было, не трогая записанное.
+  ///
+  /// Нужен, когда запись так и не началась: отказали в микрофоне или
+  /// система не дала его занять. Показывать отсчёт в такой момент значит
+  /// обещать человеку запись, которой нет.
+  void _otkatit() {
+    _chasy?.cancel();
+    _volny.stop();
+
+    _palec = false;
+    _pishet = false;
+
+    if (mounted) {
+      setState(() {
+        _idet = false;
+        _zakrepleno = false;
+        _sekund = 0;
+        _smeshchenie = Offset.zero;
+      });
+    }
+
+    widget.naSostoyanie(false);
   }
 
   /// Закончить запись.
@@ -149,6 +215,8 @@ class _KnopkaMikrofonaState extends State<KnopkaMikrofona>
     _chasy?.cancel();
     _volny.stop();
 
+    _palec = false;
+
     String? put;
 
     try {
@@ -156,6 +224,8 @@ class _KnopkaMikrofonaState extends State<KnopkaMikrofona>
     } catch (e) {
       log.e('Голос: не остановили запись, $e');
     }
+
+    _pishet = false;
 
     final sekund = _sekund;
 
@@ -244,7 +314,7 @@ class _KnopkaMikrofonaState extends State<KnopkaMikrofona>
 
       // Долгое нажатие, а не обычное: короткий тап не должен начинать
       // запись, иначе кнопка срабатывает от случайного касания.
-      onLongPressStart: (_) => _nachat(),
+      onLongPressStart: (_) => _palecLeg(),
 
       onLongPressMoveUpdate: (d) {
         if (!_idet) return;
@@ -265,7 +335,16 @@ class _KnopkaMikrofonaState extends State<KnopkaMikrofona>
       },
 
       onLongPressEnd: (_) {
+        _palec = false;
+
         if (!_idet || _zakrepleno) return;
+
+        /*
+         * МИКРОФОН ЕЩЁ НЕ ЗАПУСТИЛСЯ. Останавливать нечего, и `stop` вернул
+         * бы пусто. Доведёт дело `_nachat`, когда стартует: он видит, что
+         * палец уже убран.
+         */
+        if (!_pishet) return;
 
         _zavershit(otpravit: true);
       },
