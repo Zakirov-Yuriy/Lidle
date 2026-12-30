@@ -31,6 +31,8 @@ class KnopkaMikrofona extends StatefulWidget {
     super.key,
     required this.naZapis,
     required this.naSostoyanie,
+    required this.mozhno,
+    required this.naZapret,
   });
 
   /// Запись готова: путь к файлу и длительность.
@@ -38,6 +40,19 @@ class KnopkaMikrofona extends StatefulWidget {
 
   /// Идёт ли запись: экран чата прячет на это время поле ввода.
   final void Function(bool idet) naSostoyanie;
+
+  /*
+   * ГОЛОСОВОЕ ЭТО ТАКОЕ ЖЕ ВЛОЖЕНИЕ, как фотография и файл.
+   *
+   * Пока вложения не подключены или кончилось место, писать его нельзя.
+   * Забыли об этом сначала, и микрофон спокойно работал рядом с бледной
+   * скрепкой: человек наговаривал сообщение и получал отказ уже при
+   * отправке. Поймали 30.12.2026.
+   */
+  final bool mozhno;
+
+  /// Нажали, когда нельзя: экран чата объяснит, в чём дело.
+  final VoidCallback naZapret;
 
   @override
   State<KnopkaMikrofona> createState() => _KnopkaMikrofonaState();
@@ -132,6 +147,12 @@ class _KnopkaMikrofonaState extends State<KnopkaMikrofona>
   /// нажатие не отвечает, заметна сразу.
   void _palecLeg() {
     if (_idet) return;
+
+    if (!widget.mozhno) {
+      widget.naZapret();
+
+      return;
+    }
 
     _palec = true;
     _pishet = false;
@@ -387,6 +408,12 @@ class _KnopkaMikrofonaState extends State<KnopkaMikrofona>
       // Короткий тап: объясняем, что делать. Молчащая кнопка оставляет
       // человека в недоумении, почему ничего не произошло.
       onTap: () {
+        if (!widget.mozhno) {
+          widget.naZapret();
+
+          return;
+        }
+
         ScaffoldMessenger.of(context).showSnackBar(
           const SnackBar(
             content: Text('Удерживайте кнопку и говорите. Вверх, чтобы не держать.'),
@@ -413,9 +440,11 @@ class _KnopkaMikrofonaState extends State<KnopkaMikrofona>
                 color: formBackground,
                 border: Border.all(color: Colors.white24, width: 1.5),
               ),
-              child: const Icon(
+              child: Icon(
                 Icons.mic_none,
-                color: Colors.white70,
+                // Бледный, как и скрепка рядом: обе кнопки про вложения и
+                // гаснуть должны вместе.
+                color: widget.mozhno ? Colors.white70 : Colors.white24,
                 size: 22,
               ),
             ),

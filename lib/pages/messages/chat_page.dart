@@ -1968,6 +1968,10 @@ class _ChatPageState extends State<ChatPage> {
                       ),
                       naSostoyanie: (idet) =>
                           setState(() => _idetZapis = idet),
+                      // Голосовое это такое же вложение: правило доступа у
+                      // него общее со скрепкой.
+                      mozhno: _dostup.mozhno,
+                      naZapret: _pochemuNelzya,
                     ),
                   ),
                 ],
