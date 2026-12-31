@@ -92,7 +92,8 @@ class _MessagesPageState extends State<MessagesPage>
         actions: [
           TextButton(
             onPressed: () => Navigator.of(context).pop(false),
-            child: const Text('Отмена'),
+            // Белым, как везде в приложении.
+            child: const Text('Отмена', style: TextStyle(color: Colors.white)),
           ),
           TextButton(
             onPressed: () => Navigator.of(context).pop(true),

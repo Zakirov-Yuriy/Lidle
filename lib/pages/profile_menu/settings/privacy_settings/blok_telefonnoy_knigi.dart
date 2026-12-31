@@ -86,7 +86,10 @@ class _BlokTelefonnoyKnigiState extends State<BlokTelefonnoyKnigi> {
         actions: [
           TextButton(
             onPressed: () => Navigator.of(context).pop(false),
-            child: const Text('Не сейчас'),
+            // Белым, как везде в приложении: синяя кнопка рядом с красной
+            // выглядит как третий выбор, которого нет.
+            child: const Text('Не сейчас',
+                style: TextStyle(color: Colors.white)),
           ),
           TextButton(
             onPressed: () => Navigator.of(context).pop(true),
@@ -191,17 +194,38 @@ class _BlokTelefonnoyKnigiState extends State<BlokTelefonnoyKnigi> {
                           ),
                         )
                       : _est
-                          ? OutlinedButton(
-                              style: OutlinedButton.styleFrom(
-                                foregroundColor: Colors.redAccent,
-                                side: const BorderSide(color: Colors.redAccent),
+                          ? SizedBox(
+                              height: 44,
+                              child: OutlinedButton(
+                                // Та же форма, что у кнопок безопасности
+                                // ниже: разные скругления на одном экране
+                                // выглядят как две разные программы.
+                                style: OutlinedButton.styleFrom(
+                                  foregroundColor: Colors.redAccent,
+                                  side: const BorderSide(
+                                      color: Colors.redAccent),
+                                  shape: RoundedRectangleBorder(
+                                    borderRadius: BorderRadius.circular(8),
+                                  ),
+                                ),
+                                onPressed: _otozvat,
+                                child: const Text('Отозвать доступ'),
                               ),
-                              onPressed: _otozvat,
-                              child: const Text('Отозвать доступ'),
                             )
-                          : ElevatedButton(
-                              onPressed: _dat,
-                              child: const Text('Разрешить доступ'),
+                          : SizedBox(
+                              height: 44,
+                              child: ElevatedButton(
+                                style: ElevatedButton.styleFrom(
+                                  backgroundColor: const Color(0xFF00A6FF),
+                                  foregroundColor: Colors.white,
+                                  elevation: 0,
+                                  shape: RoundedRectangleBorder(
+                                    borderRadius: BorderRadius.circular(8),
+                                  ),
+                                ),
+                                onPressed: _dat,
+                                child: const Text('Разрешить доступ'),
+                              ),
                             ),
                 ),
               ],
