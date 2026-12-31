@@ -202,7 +202,9 @@ class _EkranSkaneraState extends State<EkranSkanera> {
 
               _otdat(kody.first.rawValue ?? '');
             },
-            errorBuilder: (_, oshibka) => Center(
+            // Третий довесок обязателен: такова подпись у этой версии
+            // сканера, даже когда он не нужен.
+            errorBuilder: (_, oshibka, __) => Center(
               child: Padding(
                 padding: const EdgeInsets.all(24),
                 child: Text(
