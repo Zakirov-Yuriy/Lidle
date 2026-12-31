@@ -7,6 +7,7 @@ import 'package:lidle/constants.dart';
 import 'package:lidle/services/api/tovar_po_kodu_api.dart';
 import 'package:lidle/services/cart_service.dart';
 import 'package:lidle/widgets/scanner/skaner_koda.dart';
+import 'package:lidle/pages/products/product_details_screen.dart';
 
 /// Сбор корзины сканером (просьба Александра 31.12.2026).
 ///
@@ -79,7 +80,18 @@ class _EkranPokupkiState extends State<_EkranPokupki> {
       return;
     }
 
-    final itog = await CartService.add(tovar.id);
+    /*
+     * НУЖЕН ВЫБОР РАЗМЕРА ИЛИ ЦВЕТА. Штрих-код висит на модели, а под ней
+     * девять размеров, и положить наугад нельзя: человек получит не тот и
+     * вернёт товар. Открываем карточку, пусть выберет сам.
+     */
+    if (tovar.nuzhenVybor) {
+      await _otkrytKartochku(tovar);
+
+      return;
+    }
+
+    final itog = await CartService.add(tovar.pokupatId ?? tovar.id);
 
     if (!mounted) return;
 
@@ -143,6 +155,12 @@ class _EkranPokupkiState extends State<_EkranPokupki> {
                     onTap: t.estVNalichii
                         ? () => Navigator.of(context).pop(t)
                         : null,
+                    leading: t.nuzhenVybor
+                        // Видно заранее, что придётся выбрать размер: иначе
+                        // человек нажмёт в ожидании корзины и удивится
+                        // открывшейся карточке.
+                        ? const Icon(Icons.tune, size: 18, color: textSecondary)
+                        : null,
                     title: Text(
                       t.magazin ?? 'Продавец',
                       style: TextStyle(
@@ -181,6 +199,21 @@ class _EkranPokupkiState extends State<_EkranPokupki> {
     if (vybor == null || !mounted) return;
 
     await _polozhit(vybor);
+  }
+
+  /// Открыть карточку, когда надо выбрать размер или цвет.
+  Future<void> _otkrytKartochku(TovarPoKodu tovar) async {
+    _skazat('${tovar.nazvanie}: выберите размер или цвет');
+
+    await Navigator.of(context).push(
+      MaterialPageRoute(
+        builder: (_) => ProductDetailsScreen(productId: tovar.id),
+      ),
+    );
+
+    // Вернулись из карточки: счётчик мог измениться, но сканер остаётся
+    // на месте, и человек продолжает обход магазина.
+    if (mounted) setState(() {});
   }
 
   /// Код прочитали, а товара у нас нет.

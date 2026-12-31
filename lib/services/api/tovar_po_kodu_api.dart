@@ -20,6 +20,19 @@ class TovarPoKodu {
   /// Сколько осталось. Ноль означает, что заказать нельзя.
   final int ostatok;
 
+  /// Сколько у модели вариантов: размеров, цветов.
+  final int variantov;
+
+  /*
+   * ЧТО ИМЕННО КЛАСТЬ В КОРЗИНУ.
+   *
+   * Штрих-код продавец заводит у МОДЕЛИ, а покупают конкретный вариант:
+   * «чёрная кепка» это одна карточка, а под ней девять размеров. Когда
+   * вариант один, сервер подставляет его номер. Когда их несколько, тут
+   * пусто, и выбирать должен человек: наугад положенный размер он вернёт.
+   */
+  final int? pokupatId;
+
   const TovarPoKodu({
     required this.id,
     required this.nazvanie,
@@ -29,7 +42,12 @@ class TovarPoKodu {
     this.magazin,
     this.adres,
     this.ostatok = 0,
+    this.variantov = 0,
+    this.pokupatId,
   });
+
+  /// Нужен выбор размера или цвета.
+  bool get nuzhenVybor => pokupatId == null;
 
   bool get estVNalichii => ostatok > 0;
 
@@ -45,6 +63,8 @@ class TovarPoKodu {
       magazin: shop is Map ? shop['name']?.toString() : null,
       adres: shop is Map ? shop['address']?.toString() : null,
       ostatok: (m['in_stock'] as num?)?.toInt() ?? 0,
+      variantov: (m['variants'] as num?)?.toInt() ?? 0,
+      pokupatId: (m['buy_id'] as num?)?.toInt(),
     );
   }
 }
