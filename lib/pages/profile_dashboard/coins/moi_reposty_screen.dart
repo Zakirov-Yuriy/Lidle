@@ -119,7 +119,13 @@ class _MoiRepostyScreenState extends State<MoiRepostyScreen> {
         backgroundColor: MoiRepostyScreen.fon,
         foregroundColor: Colors.white,
         elevation: 0,
-        title: const Text('Делились моим', style: TextStyle(fontSize: 17)),
+        // Заголовок полностью, а не «Делились моим» (правка Анны
+        // 31.12.2026): обрубок читается как начало фразы, которую забыли
+        // дописать. Шрифт на пункт меньше, чтобы влезло на узких экранах.
+        title: const Text(
+          'Поделились моими карточками',
+          style: TextStyle(fontSize: 16),
+        ),
       ),
       body: SafeArea(
         child: _zagruzka
