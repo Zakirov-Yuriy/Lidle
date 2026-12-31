@@ -151,26 +151,62 @@ class _EkranPokupkiState extends State<_EkranPokupki> {
                 itemBuilder: (_, i) {
                   final t = spisok[i];
 
+                  final zhivoy = t.estVNalichii;
+
                   return ListTile(
-                    onTap: t.estVNalichii
-                        ? () => Navigator.of(context).pop(t)
-                        : null,
-                    leading: t.nuzhenVybor
+                    onTap: zhivoy ? () => Navigator.of(context).pop(t) : null,
+
+                    /*
+                     * КАРТИНКА ОБЯЗАТЕЛЬНА (правка Анны 31.12.2026).
+                     *
+                     * В списке стоят товары с ОДНИМ И ТЕМ ЖЕ кодом, часто
+                     * у одного продавца. Отличить их по названию и цене
+                     * можно, но глазами человек ищет ту самую упаковку,
+                     * которую держит в руках.
+                     */
+                    leading: SizedBox(
+                      width: 48,
+                      height: 48,
+                      child: ClipRRect(
+                        borderRadius: BorderRadius.circular(6),
+                        child: t.kartinka != null && t.kartinka!.isNotEmpty
+                            ? Image.network(
+                                t.kartinka!,
+                                fit: BoxFit.cover,
+                                // Пока едет, место занято: иначе список
+                                // дёргается на каждой догруженной картинке.
+                                loadingBuilder: (_, child, progress) =>
+                                    progress == null ? child : _zaglushka(),
+                                errorBuilder: (_, __, ___) => _zaglushka(),
+                              )
+                            : _zaglushka(),
+                      ),
+                    ),
+
+                    // Сначала название товара, а не магазина: в списке
+                    // лежат разные товары с общим кодом, и различать их
+                    // человек будет именно по названию.
+                    title: Text(
+                      t.nazvanie,
+                      maxLines: 2,
+                      overflow: TextOverflow.ellipsis,
+                      style: TextStyle(
+                        fontSize: 15,
+                        color: zhivoy ? textPrimary : Colors.white38,
+                      ),
+                    ),
+
+                    subtitle: Text(
+                      [
+                        if (t.magazin != null && t.magazin!.isNotEmpty)
+                          t.magazin!,
+                        if (t.adres != null && t.adres!.isNotEmpty) t.adres!,
+                        if (!zhivoy) 'закончился',
                         // Видно заранее, что придётся выбрать размер: иначе
                         // человек нажмёт в ожидании корзины и удивится
                         // открывшейся карточке.
-                        ? const Icon(Icons.tune, size: 18, color: textSecondary)
-                        : null,
-                    title: Text(
-                      t.magazin ?? 'Продавец',
-                      style: TextStyle(
-                        color: t.estVNalichii ? textPrimary : Colors.white38,
-                      ),
-                    ),
-                    subtitle: Text(
-                      [
-                        if (t.adres != null && t.adres!.isNotEmpty) t.adres!,
-                        if (!t.estVNalichii) 'закончился',
+                        if (zhivoy && t.nuzhenVybor)
+                          'выбрать размер или цвет',
                       ].join(' · '),
                       maxLines: 2,
                       overflow: TextOverflow.ellipsis,
@@ -179,10 +215,11 @@ class _EkranPokupkiState extends State<_EkranPokupki> {
                         fontSize: 12,
                       ),
                     ),
+
                     trailing: Text(
                       '${t.cena} ₽',
                       style: TextStyle(
-                        color: t.estVNalichii ? textPrimary : Colors.white38,
+                        color: zhivoy ? textPrimary : Colors.white38,
                         fontWeight: FontWeight.w600,
                       ),
                     ),
@@ -250,6 +287,15 @@ class _EkranPokupkiState extends State<_EkranPokupki> {
      * его поверх сканера значит оставить камеру работать за спиной.
      */
     Navigator.of(context).pop(kod);
+  }
+
+  /// Место картинки, когда её нет или она ещё едет.
+  Widget _zaglushka() {
+    return Container(
+      color: Colors.white12,
+      alignment: Alignment.center,
+      child: const Icon(Icons.image_outlined, size: 20, color: Colors.white38),
+    );
   }
 
   void _skazat(String chto) {
