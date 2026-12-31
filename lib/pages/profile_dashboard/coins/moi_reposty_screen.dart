@@ -5,6 +5,8 @@
 import 'package:flutter/material.dart';
 import 'package:lidle/pages/products/product_details_screen.dart';
 import 'package:lidle/services/api/moi_reposty_api.dart';
+import 'package:lidle/models/home_models.dart';
+import 'package:lidle/pages/full_category_screen/mini_property_details_screen.dart';
 
 /// Экран статистики репостов продавца (задача 139, 31.12.2026).
 ///
@@ -274,20 +276,62 @@ class _MoiRepostyScreenState extends State<MoiRepostyScreen> {
             ),
           ),
 
-          // Переход к своей карточке: продавец захочет посмотреть, чем
-          // именно поделились.
-          if (r.vid == 'product')
-            IconButton(
-              onPressed: () => Navigator.push(
-                context,
-                MaterialPageRoute(
-                  builder: (_) =>
-                      ProductDetailsScreen(productId: r.kartochkaId),
-                ),
-              ),
-              icon: const Icon(Icons.chevron_right, color: Colors.white38),
-            ),
+          /*
+           * ПЕРЕХОД К СВОЕЙ КАРТОЧКЕ, И У ОБЪЯВЛЕНИЙ ТОЖЕ.
+           *
+           * Сначала стрелка стояла только у товаров: про объявления я
+           * просто забыл, и в списке половина строк вела куда-то, а
+           * половина нет. Выглядело это как поломка, и правильно.
+           * Поймала Анна 31.12.2026.
+           *
+           * Объявление открываем тем же экраном, что и лента. Прежний
+           * экран `PropertyDetailsScreen` остался от макета и роняет
+           * приложение: данные в нём прописаны жёстко, загрузка
+           * закомментирована. На этом уже спотыкались в чате 09.10.2026.
+           */
+          IconButton(
+            onPressed: () => _otkryt(r),
+            icon: const Icon(Icons.chevron_right, color: Colors.white38),
+          ),
         ],
+      ),
+    );
+  }
+
+  /// Открыть карточку, которой поделились.
+  void _otkryt(ChuzhoyRepost r) {
+    if (r.kartochkaId <= 0) return;
+
+    if (r.vid == 'product') {
+      Navigator.push(
+        context,
+        MaterialPageRoute(
+          builder: (_) => ProductDetailsScreen(productId: r.kartochkaId),
+        ),
+      );
+
+      return;
+    }
+
+    /*
+     * ЭКРАН ДОКАЧИВАЕТ ОБЪЯВЛЕНИЕ САМ, если в переданном мало полей.
+     * Поэтому хватает номера и названия: цену и картинку он возьмёт с
+     * сервера.
+     */
+    Navigator.push(
+      context,
+      MaterialPageRoute(
+        builder: (_) => MiniPropertyDetailsScreen(
+          listing: Listing(
+            id: '${r.kartochkaId}',
+            imagePath: '',
+            images: const [],
+            title: r.kartochka,
+            price: '',
+            location: '',
+            date: '',
+          ),
+        ),
       ),
     );
   }
