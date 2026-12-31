@@ -9,6 +9,8 @@
 import 'package:flutter/material.dart';
 import 'package:lidle/services/api/coins_api.dart';
 import 'package:lidle/widgets/moneta/moneta_lidle.dart';
+import 'package:lidle/services/api/moi_reposty_api.dart';
+import 'package:lidle/pages/profile_dashboard/coins/moi_reposty_screen.dart';
 
 class IstoriyaMonetScreen extends StatefulWidget {
   static const routeName = '/monety';
@@ -26,6 +28,17 @@ class _IstoriyaMonetScreenState extends State<IstoriyaMonetScreen> {
   static const Color zoloto = Color(0xFFF6C64B);
 
   bool _zagruzka = true;
+
+  /*
+   * ЕСТЬ ЛИ У ЧЕЛОВЕКА СВОИ КАРТОЧКИ (задача 139, 31.12.2026).
+   *
+   * От этого зависит кнопка «Делились моим». У обычного покупателя её
+   * нет: экран за ней был бы пустым навсегда, и кнопка выглядела бы
+   * поломкой. Решает сервер, и считает он именно карточки, а не репосты,
+   * иначе новый продавец без единого репоста остался бы без экрана.
+   */
+  bool _estKartochki = false;
+
   int _balans = 0;
   int _segodnya = 0;
   List<OperaciyaSMonetami> _istoriya = const [];
@@ -34,6 +47,16 @@ class _IstoriyaMonetScreenState extends State<IstoriyaMonetScreen> {
   void initState() {
     super.initState();
     _obnovit();
+    _sprositProKartochki();
+  }
+
+  /// Узнать, показывать ли кнопку перехода к своим репостам.
+  Future<void> _sprositProKartochki() async {
+    final itog = await MoiRepostyApi.zagruzit();
+
+    if (!mounted) return;
+
+    setState(() => _estKartochki = itog.dostupno);
   }
 
   Future<void> _obnovit() async {
@@ -70,6 +93,7 @@ class _IstoriyaMonetScreenState extends State<IstoriyaMonetScreen> {
       body: SafeArea(
         child: Column(
           children: [
+            if (_estKartochki) _knopkaMoiReposty(),
             _shapka(),
             Expanded(
               child: _zagruzka
@@ -89,6 +113,36 @@ class _IstoriyaMonetScreenState extends State<IstoriyaMonetScreen> {
                     ),
             ),
           ],
+        ),
+      ),
+    );
+  }
+
+  /// Переход к статистике репостов своих карточек.
+  ///
+  /// НАД МОНЕТОЙ, а не под историей: человек с компанией приходит сюда
+  /// чаще за этим, чем за своим балансом.
+  Widget _knopkaMoiReposty() {
+    return Padding(
+      padding: const EdgeInsets.fromLTRB(16, 8, 16, 0),
+      child: SizedBox(
+        width: double.infinity,
+        height: 44,
+        child: ElevatedButton.icon(
+          style: ElevatedButton.styleFrom(
+            backgroundColor: akcent,
+            foregroundColor: Colors.white,
+            elevation: 0,
+            shape: RoundedRectangleBorder(
+              borderRadius: BorderRadius.circular(8),
+            ),
+          ),
+          onPressed: () => Navigator.push(
+            context,
+            MaterialPageRoute(builder: (_) => const MoiRepostyScreen()),
+          ),
+          icon: const Icon(Icons.share_outlined, size: 18),
+          label: const Text('Кто делился моими карточками'),
         ),
       ),
     );
