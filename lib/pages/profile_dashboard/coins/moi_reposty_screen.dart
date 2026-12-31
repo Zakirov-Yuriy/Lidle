@@ -122,40 +122,44 @@ class _MoiRepostyScreenState extends State<MoiRepostyScreen> {
         title: const Text('Делились моим', style: TextStyle(fontSize: 17)),
       ),
       body: SafeArea(
-        child: Column(
-          children: [
-            _shapka(),
-            Expanded(
-              child: _zagruzka
-                  ? const Center(
-                      child: CircularProgressIndicator(
-                        color: MoiRepostyScreen.akcent,
+        child: _zagruzka
+            ? const Center(
+                child: CircularProgressIndicator(
+                  color: MoiRepostyScreen.akcent,
+                ),
+              )
+            : RefreshIndicator(
+                onRefresh: _zagruzit,
+                color: MoiRepostyScreen.akcent,
+                child: _dannye.spisok.isEmpty
+                    ? _pusto()
+                    : ListView.builder(
+                        controller: _prokrutka,
+                        padding: const EdgeInsets.fromLTRB(16, 4, 16, 24),
+
+                        /*
+                         * ЧИСЛА ПРОКРУЧИВАЮТСЯ ВМЕСТЕ СО СПИСКОМ (правка
+                         * Анны 31.12.2026).
+                         *
+                         * Раньше шапка стояла над списком и оставалась на
+                         * месте. На невысоком экране она съедала четверть
+                         * высоты там, где человек читает список. Теперь
+                         * она первый элемент самого списка, плюс один к
+                         * числу строк.
+                         */
+                        itemCount: _dannye.spisok.length + 1,
+                        itemBuilder: (_, i) => i == 0
+                            ? _shapka()
+                            : _stroka(_dannye.spisok[i - 1]),
                       ),
-                    )
-                  : RefreshIndicator(
-                      onRefresh: _zagruzit,
-                      color: MoiRepostyScreen.akcent,
-                      child: _dannye.spisok.isEmpty
-                          ? _pusto()
-                          : ListView.builder(
-                              controller: _prokrutka,
-                              padding:
-                                  const EdgeInsets.fromLTRB(16, 4, 16, 24),
-                              itemCount: _dannye.spisok.length,
-                              itemBuilder: (_, i) =>
-                                  _stroka(_dannye.spisok[i]),
-                            ),
-                    ),
-            ),
-          ],
-        ),
+              ),
       ),
     );
   }
 
   Widget _shapka() {
     return Padding(
-      padding: const EdgeInsets.fromLTRB(16, 8, 16, 16),
+      padding: const EdgeInsets.fromLTRB(0, 4, 0, 16),
       child: Row(
         children: [
           Expanded(child: _chislo('Всего', _dannye.vsego)),
@@ -192,11 +196,13 @@ class _MoiRepostyScreenState extends State<MoiRepostyScreen> {
      * экране не работает жест «потянуть и обновить».
      */
     return ListView(
-      children: const [
-        SizedBox(height: 80),
-        Icon(Icons.share_outlined, size: 48, color: Colors.white24),
-        SizedBox(height: 12),
-        Padding(
+      children: [
+        // Числа показываем и на пустом экране: ноль это тоже ответ.
+        _shapka(),
+        const SizedBox(height: 60),
+        const Icon(Icons.share_outlined, size: 48, color: Colors.white24),
+        const SizedBox(height: 12),
+        const Padding(
           padding: EdgeInsets.symmetric(horizontal: 32),
           child: Text(
             'Вашими карточками пока никто не делился.\n'
