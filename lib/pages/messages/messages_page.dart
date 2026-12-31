@@ -23,6 +23,10 @@ import 'package:lidle/core/cache/cache_service.dart';
 import 'package:lidle/core/cache/cache_keys.dart';
 import 'dart:async';
 import 'package:lidle/core/logger.dart';
+import 'package:lidle/services/telefonnaya_kniga.dart';
+import 'package:lidle/widgets/messages/kartochka_znakomogo.dart';
+import 'package:lidle/widgets/share/okno_podelitsya.dart';
+import 'package:lidle/core/config/app_config.dart';
 
 class MessagesPage extends StatefulWidget {
   // Renamed from MessagesEmptyPage
@@ -42,6 +46,16 @@ class _MessagesPageState extends State<MessagesPage>
   bool isCompanyChatInternal =
       true; // true для внутреннего чата с компаниями, false для внешнего
   bool showCheckboxes = false; // Флаг для показа чекбоксов
+
+  /*
+   * ЗНАКОМЫЕ ИЗ ТЕЛЕФОННОЙ КНИГИ (просьба Александра 31.12.2026).
+   *
+   * Показываются под списком переписок: кто уже в Лидле, тому можно
+   * написать, остальных можно позвать. Пустой список, если доступа к
+   * книге нет: спрашивать разрешение с этого экрана не будем, его дают
+   * осознанно на экране приглашений или в настройках.
+   */
+  List<ZapisKnigi> _znakomye = [];
   List<Message> messages = []; // Заполнитель для сообщений
   Timer? _updateTimer; // 🔄 Таймер для автоматического обновления счетчика
   
@@ -51,7 +65,97 @@ class _MessagesPageState extends State<MessagesPage>
   Timer? _rateLimitTimer; // Таймер для восстановления после rate limit
 
   @override
-  bool get wantKeepAlive => true; // 💾 Кешировать страницу в памяти
+  bool get wantKeepAlive => true;
+
+  /// Прочитать книгу, если доступ уже дан.
+  Future<void> _zagruzitZnakomyh() async {
+    final spisok = await TelefonnayaKniga.prochitat();
+
+    if (!mounted) return;
+
+    setState(() => _znakomye = spisok);
+  }
+
+  /// Убрать знакомого из списка насовсем.
+  Future<void> _ubratZnakomogo(ZapisKnigi zapis) async {
+    final ubrat = await showDialog<bool>(
+      context: context,
+      builder: (_) => AlertDialog(
+        backgroundColor: const Color(0xFF17212B),
+        title: const Text('Убрать из списка?',
+            style: TextStyle(color: Colors.white)),
+        content: Text(
+          '${zapis.podpis} больше не будет показываться здесь. '
+          'В телефонной книге контакт останется.',
+          style: const TextStyle(color: Colors.white70, height: 1.4),
+        ),
+        actions: [
+          TextButton(
+            onPressed: () => Navigator.of(context).pop(false),
+            child: const Text('Отмена'),
+          ),
+          TextButton(
+            onPressed: () => Navigator.of(context).pop(true),
+            child: const Text('Убрать',
+                style: TextStyle(color: Colors.redAccent)),
+          ),
+        ],
+      ),
+    );
+
+    if (ubrat != true) return;
+
+    await TelefonnayaKniga.skryt(zapis.nomer);
+
+    if (!mounted) return;
+
+    setState(() => _znakomye.removeWhere((z) => z.klyuch == zapis.klyuch));
+  }
+
+  /// Открыть переписку со знакомым, который уже в Лидле.
+  ///
+  /// ЧАТА С НИМ МОЖЕТ ЕЩЁ НЕ БЫТЬ, и это обычное дело: человека нашли в
+  /// книге, а писали ему впервые. Экран переписки заводит чат сам, когда
+  /// уходит первое сообщение, поэтому номера чата здесь нет, только номер
+  /// собеседника.
+  void _otkrytPerepisku(ZapisKnigi zapis) {
+    final userId = zapis.userId;
+
+    if (userId == null) return;
+
+    Navigator.push(
+      context,
+      MaterialPageRoute(
+        builder: (context) => ChatPage(
+          message: Message(
+            senderName: zapis.podpis,
+            senderAvatar: zapis.avatar,
+            lastMessageTime: '',
+            unreadCount: 0,
+            isInternal: true,
+            isCompany: false,
+            userId: userId.toString(),
+          ),
+        ),
+      ),
+    ).then((_) {
+      // Вернулись из переписки: список чатов мог пополниться новым.
+      if (mounted) _loadMessages();
+    });
+  }
+
+  /// Позвать знакомого в Лидле.
+  Future<void> _pozvat(ZapisKnigi zapis) async {
+    final tekst = 'Привет! Присоединяйся ко мне в ЛИДЛЕ, это маркетплейс '
+        'для покупки и продажи. ${AppConfig().websiteUrl}';
+
+    await OknoPodelitsya.pokazat(
+      context,
+      tekst: tekst,
+      tekstVnutr: 'Присоединяйся к ЛИДЛЕ',
+      ssylka: AppConfig().websiteUrl,
+    );
+  } // 💾 Кешировать страницу в памяти
 
   bool _isInitialized = false; // 🔄 Флаг для загрузки только один раз
 
@@ -68,6 +172,9 @@ class _MessagesPageState extends State<MessagesPage>
   @override
   void initState() {
     super.initState();
+
+    _zagruzitZnakomyh();
+
     //  Загружаем сообщения только при первом открытии экрана
     if (!_isInitialized) {
       _isInitialized = true;
@@ -1093,8 +1200,52 @@ class _MessagesPageState extends State<MessagesPage>
                                 }
                                 
                                 return ListView.builder(
-                                  itemCount: filteredMessages.length,
+                                  /*
+                                   * ЗНАКОМЫЕ ИДУТ ПОД ПЕРЕПИСКАМИ, в том же
+                                   * списке (просьба Александра 31.12.2026).
+                                   *
+                                   * Отдельным списком их пришлось бы
+                                   * прокручивать своей полосой, а это два
+                                   * разных движения на одном экране. Плюс
+                                   * один на заголовок между половинами.
+                                   */
+                                  itemCount: filteredMessages.length +
+                                      (_znakomye.isEmpty
+                                          ? 0
+                                          : _znakomye.length + 1),
                                   itemBuilder: (context, index) {
+                                    if (index >= filteredMessages.length) {
+                                      final nomer =
+                                          index - filteredMessages.length;
+
+                                      if (nomer == 0) {
+                                        return const Padding(
+                                          padding: EdgeInsets.fromLTRB(
+                                              16, 20, 16, 8),
+                                          child: Text(
+                                            'Из вашей телефонной книги',
+                                            style: TextStyle(
+                                              color: Colors.white54,
+                                              fontSize: 14,
+                                              fontWeight: FontWeight.w500,
+                                            ),
+                                          ),
+                                        );
+                                      }
+
+                                      final znakomyy = _znakomye[nomer - 1];
+
+                                      return KartochkaZnakomogo(
+                                        zapis: znakomyy,
+                                        naPriglashenie: () =>
+                                            _pozvat(znakomyy),
+                                        naPerepisku: () =>
+                                            _otkrytPerepisku(znakomyy),
+                                        naUdalenie: () =>
+                                            _ubratZnakomogo(znakomyy),
+                                      );
+                                    }
+
                                     final message = filteredMessages[index];
                                     final originalIndex = messages.indexOf(
                                       message,

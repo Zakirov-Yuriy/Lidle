@@ -9,6 +9,7 @@ import 'package:lidle/blocs/connectivity/connectivity_event.dart';
 import 'package:lidle/hive_service.dart';
 import 'package:lidle/pages/profile_menu/settings/privacy_settings/blok_bezopasnosti.dart';
 import 'package:lidle/widgets/components/header.dart';
+import 'package:lidle/pages/profile_menu/settings/privacy_settings/blok_telefonnoy_knigi.dart';
 
 class PrivacySettingsScreen extends StatefulWidget {
   static const routeName = '/privacy_settings';
@@ -176,6 +177,10 @@ class _PrivacySettingsScreenState extends State<PrivacySettingsScreen> {
                 ),
               ),
             ),
+
+            // Телефонная книга (просьба Александра 31.12.2026): доступ,
+            // отзыв и прямой ответ на вопрос, храним ли мы её у себя.
+            const BlokTelefonnoyKnigi(),
 
             // Безопасность аккаунта (21.12.2026): как заведён, есть ли свой
             // пароль, смена, восстановление и удаление аккаунта.
