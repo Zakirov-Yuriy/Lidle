@@ -16,6 +16,7 @@ class SearchBarWidget extends StatefulWidget {
     this.onMenuPressed,
     this.onSettingsPressed,
     this.onSearchChanged,
+    this.onBarcodePressed,
   });
 
   final VoidCallback? onMenuPressed;
@@ -23,6 +24,17 @@ class SearchBarWidget extends StatefulWidget {
   final VoidCallback? onSettingsPressed;
 
   final ValueChanged<String>? onSearchChanged;
+
+  /*
+   * СКАНЕР ШТРИХ-КОДА (просьба Александра 31.12.2026).
+   *
+   * Человек стоит в настоящем магазине продавца и хочет заказать товар с
+   * полки. Он наводит камеру на штрих-код, и товар попадает в корзину.
+   *
+   * Значок стоит здесь, рядом с фильтром, а не в корзине или в меню: в
+   * магазине человек ищет товар, и ищет он его именно отсюда.
+   */
+  final VoidCallback? onBarcodePressed;
 
   @override
   State<SearchBarWidget> createState() => _SearchBarWidgetState();
@@ -123,6 +135,24 @@ class _SearchBarWidgetState extends State<SearchBarWidget> {
                       onChanged: _vvod,
                     ),
                   ),
+                  if (widget.onBarcodePressed != null) ...[
+                    const SizedBox(width: 8),
+                    GestureDetector(
+                      behavior: HitTestBehavior.opaque,
+                      onTap: widget.onBarcodePressed,
+                      child: const Padding(
+                        // Поле для пальца шире самого значка: попасть в
+                        // двадцать четыре точки между строкой ввода и
+                        // фильтром иначе трудно.
+                        padding: EdgeInsets.symmetric(horizontal: 2),
+                        child: Icon(
+                          Icons.qr_code_scanner,
+                          color: textPrimary,
+                          size: 24,
+                        ),
+                      ),
+                    ),
+                  ],
                   const SizedBox(width: 8),
                   GestureDetector(
                     onTap: widget.onSettingsPressed,

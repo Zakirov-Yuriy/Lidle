@@ -41,6 +41,8 @@ import 'package:lidle/widgets/components/custom_error_snackbar.dart';
 import 'package:lidle/pages/full_category_screen/seller_profile_screen.dart';
 import 'package:lidle/widgets/map/map_preview_card.dart';
 import 'package:lidle/widgets/share/okno_podelitsya.dart';
+import 'package:lidle/pages/scanner/pokupka_skanerom.dart';
+import 'package:lidle/features/cart/presentation/pages/cart_screen.dart';
 
 /// `HomePage` - это StatefulWidget, который отображает главную страницу
 /// приложения с использованием Bloc для управления состоянием.
@@ -442,6 +444,28 @@ class _HomePageState extends State<HomePage>
     await Future.delayed(const Duration(seconds: 1));
   }
 
+  /// Открыть сканер покупок.
+  ///
+  /// ВОЗВРАЩАЕТ, ЧТО ДЕЛАТЬ ДАЛЬШЕ. Человек нажал «В корзину», значит ведём
+  /// его туда. Товар не нашёлся и он захотел поискать по названию, значит
+  /// подставляем код в строку поиска: может быть, тот же товар есть под
+  /// другим именем.
+  Future<void> _otkrytSkaner() async {
+    final itog = await PokupkaSkanerom.otkryt(context);
+
+    if (itog == null || !mounted) return;
+
+    if (itog == 'cart') {
+      Navigator.pushNamed(context, CartScreen.routeName);
+
+      return;
+    }
+
+    setState(() => _searchQuery = itog);
+
+    context.read<ListingsBloc>().add(SearchListingsEvent(query: itog));
+  }
+
   /// Метод для поделиться приложением.
   /// Открывает системное меню поделиться с текстом приложения и ссылкой.
   Future<void> _shareApp() async {
@@ -573,6 +597,10 @@ class _HomePageState extends State<HomePage>
                               right: 11.0,
                             ),
                             child: custom_widgets.SearchBarWidget(
+                              // Сканер покупок (просьба Александра
+                              // 31.12.2026): собрать корзину в настоящем
+                              // магазине, наводя камеру на ценники.
+                              onBarcodePressed: _otkrytSkaner,
                               onSearchChanged: (query) {
                                 _searchQuery = query;
 

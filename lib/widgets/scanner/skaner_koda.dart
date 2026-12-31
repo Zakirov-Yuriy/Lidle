@@ -32,7 +32,31 @@ Future<String?> otskanirovatKod(BuildContext context) {
 /// Экран сканирования: камера на весь экран, подпись, что делать, и ручной
 /// ввод для случая, когда код прочитать нечем.
 class EkranSkanera extends StatefulWidget {
-  const EkranSkanera({super.key});
+  const EkranSkanera({
+    super.key,
+    this.naKod,
+    this.podpis,
+    this.nizhniyBlok,
+  });
+
+  /*
+   * НЕПРЕРЫВНОЕ СКАНИРОВАНИЕ (просьба Александра 31.12.2026).
+   *
+   * Когда обработчик задан, экран НЕ закрывается после первого кода: он
+   * отдаёт его наверх и ждёт следующий. Так покупатель идёт по магазину и
+   * складывает товары один за другим, не открывая камеру заново.
+   *
+   * Когда обработчик не задан, поведение прежнее: первый же код закрывает
+   * экран и возвращается вызвавшему. На этом держатся три других места,
+   * и менять их ради четвёртого нельзя.
+   */
+  final Future<void> Function(String kod)? naKod;
+
+  /// Что написать в заголовке. По умолчанию прежняя подпись.
+  final String? podpis;
+
+  /// Что показать внизу: счётчик собранного, кнопка в корзину.
+  final Widget? nizhniyBlok;
 
   @override
   State<EkranSkanera> createState() => _EkranSkaneraState();
@@ -57,17 +81,54 @@ class _EkranSkaneraState extends State<EkranSkanera> {
     super.dispose();
   }
 
-  /// Отдать код наверх, откуда бы он ни взялся.
-  void _otdat(String kod) {
-    if (_otdali) return;
+  /// Последний прочитанный код и когда его прочли.
+  ///
+  /// В НЕПРЕРЫВНОМ РЕЖИМЕ ЗАЩИТА НУЖНА ДРУГАЯ. Экран не закрывается, а
+  /// камера читает тот же код по нескольку раз в секунду: без этого одна
+  /// пачка кофе легла бы в корзину двадцать раз, пока человек отводит
+  /// телефон. Повтор того же кода пропускаем две секунды.
+  String? _posledniy;
+  DateTime? _kogda;
 
+  bool _zanyat = false;
+
+  /// Отдать код наверх, откуда бы он ни взялся.
+  Future<void> _otdat(String kod) async {
     final chistyy = kod.trim();
 
     if (chistyy.isEmpty) return;
 
-    _otdali = true;
+    final naKod = widget.naKod;
 
-    Navigator.of(context).pop(chistyy);
+    if (naKod == null) {
+      if (_otdali) return;
+
+      _otdali = true;
+
+      Navigator.of(context).pop(chistyy);
+
+      return;
+    }
+
+    if (_zanyat) return;
+
+    final teper = DateTime.now();
+
+    if (_posledniy == chistyy &&
+        _kogda != null &&
+        teper.difference(_kogda!) < const Duration(seconds: 2)) {
+      return;
+    }
+
+    _posledniy = chistyy;
+    _kogda = teper;
+    _zanyat = true;
+
+    try {
+      await naKod(chistyy);
+    } finally {
+      _zanyat = false;
+    }
   }
 
   /// Окно ручного ввода.
@@ -127,7 +188,7 @@ class _EkranSkaneraState extends State<EkranSkanera> {
       appBar: AppBar(
         backgroundColor: Colors.black,
         foregroundColor: Colors.white,
-        title: const Text('Наведите на штрих-код'),
+        title: Text(widget.podpis ?? 'Наведите на штрих-код'),
       ),
       body: Stack(
         children: [
@@ -141,14 +202,36 @@ class _EkranSkaneraState extends State<EkranSkanera> {
 
               _otdat(kody.first.rawValue ?? '');
             },
+            errorBuilder: (_, oshibka) => Center(
+              child: Padding(
+                padding: const EdgeInsets.all(24),
+                child: Text(
+                  'Камера недоступна: ${oshibka.errorCode.name}.\n'
+                  'Код можно ввести руками кнопкой ниже.',
+                  textAlign: TextAlign.center,
+                  style: const TextStyle(color: Colors.white70),
+                ),
+              ),
+            ),
           ),
+
+          // Что собрано: счётчик и переход в корзину. Задаётся снаружи,
+          // потому что сканер сам про корзину ничего не знает.
+          if (widget.nizhniyBlok != null)
+            Positioned(
+              left: 0,
+              right: 0,
+              bottom: 0,
+              child: SafeArea(top: false, child: widget.nizhniyBlok!),
+            ),
 
           // Кнопка поверх камеры, у нижнего края: так она не закрывает
           // область, куда человек наводит упаковку.
           Positioned(
             left: 24,
             right: 24,
-            bottom: 32,
+            // Над блоком корзины, когда он есть: иначе они наезжают.
+            bottom: widget.nizhniyBlok == null ? 32 : 120,
             child: SafeArea(
               top: false,
               child: GestureDetector(
