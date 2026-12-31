@@ -41,11 +41,43 @@ class _EkranPokupki extends StatefulWidget {
 }
 
 class _EkranPokupkiState extends State<_EkranPokupki> {
-  /// Сколько товаров положили за этот поход.
+  /*
+   * СЧЁТЧИК БЕРЁМ ИЗ КОРЗИНЫ, А НЕ СЧИТАЕМ САМИ (правка Анны 31.12.2026).
+   *
+   * Было так: считали свои добавления. Но товар с выбором размера уходит
+   * в корзину из карточки, минуя нас, и счётчик врал. Корзина знает своё
+   * содержимое и сообщает о каждом изменении, поэтому слушаем её.
+   *
+   * Заодно в счёт попадает то, что лежало в корзине до похода, а это
+   * честнее: кнопка ведёт именно в неё.
+   */
+  int get _vsegoVKorzine => CartService.itemsCount.value;
+
+  /// Сколько положили за этот поход. Показывается под счётчиком корзины:
+  /// человек должен видеть, что именно его сканирование сработало.
   int _polozhili = 0;
 
   /// Что положили последним: человек должен видеть, что код сработал.
   String? _posledniy;
+
+  @override
+  void initState() {
+    super.initState();
+
+    // Корзина меняется и из карточки товара, поэтому перерисовываемся на
+    // каждое её изменение, а не только на своё добавление.
+    CartService.itemsCount.addListener(_korzinaIzmenilas);
+  }
+
+  @override
+  void dispose() {
+    CartService.itemsCount.removeListener(_korzinaIzmenilas);
+    super.dispose();
+  }
+
+  void _korzinaIzmenilas() {
+    if (mounted) setState(() {});
+  }
 
   Future<void> _poKodu(String kod) async {
     final naydeno = await TovarPoKoduApi.najti(kod);
@@ -244,13 +276,16 @@ class _EkranPokupkiState extends State<_EkranPokupki> {
 
     await Navigator.of(context).push(
       MaterialPageRoute(
-        builder: (_) => ProductDetailsScreen(productId: tovar.id),
+        builder: (_) => ProductDetailsScreen(
+          productId: tovar.id,
+          // Положив товар, карточка закроется сама, и человек вернётся к
+          // камере.
+          izSkanera: true,
+        ),
       ),
     );
 
-    // Вернулись из карточки: счётчик мог измениться, но сканер остаётся
-    // на месте, и человек продолжает обход магазина.
-    if (mounted) setState(() {});
+    // Счётчик обновится сам: мы слушаем корзину.
   }
 
   /// Код прочитали, а товара у нас нет.
@@ -325,9 +360,9 @@ class _EkranPokupkiState extends State<_EkranPokupki> {
                 mainAxisSize: MainAxisSize.min,
                 children: [
                   Text(
-                    _polozhili == 0
+                    _vsegoVKorzine == 0
                         ? 'Наведите камеру на штрих-код'
-                        : 'Добавлено: $_polozhili',
+                        : 'В корзине: $_vsegoVKorzine',
                     style: const TextStyle(
                       color: Colors.white,
                       fontSize: 15,
@@ -337,7 +372,9 @@ class _EkranPokupkiState extends State<_EkranPokupki> {
                   if (_posledniy != null) ...[
                     const SizedBox(height: 2),
                     Text(
-                      _posledniy!,
+                      _polozhili > 0
+                          ? 'добавлено за поход: $_polozhili · $_posledniy'
+                          : _posledniy!,
                       maxLines: 1,
                       overflow: TextOverflow.ellipsis,
                       style: const TextStyle(
@@ -360,7 +397,7 @@ class _EkranPokupkiState extends State<_EkranPokupki> {
                 ),
               ),
               // Пустая корзина: уводить человека некуда, пусть сканирует.
-              onPressed: _polozhili == 0
+              onPressed: _vsegoVKorzine == 0
                   ? null
                   : () => Navigator.of(context).pop('cart'),
               child: const Text('В корзину'),

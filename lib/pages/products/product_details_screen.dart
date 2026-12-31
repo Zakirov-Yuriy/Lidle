@@ -39,9 +39,22 @@ class ProductDetailsScreen extends StatefulWidget {
     super.key,
     required this.productId,
     this.fromOrder = false,
+    this.izSkanera = false,
   });
 
   final int productId;
+
+  /*
+   * КАРТОЧКА ОТКРЫТА ИЗ СКАНЕРА ПОКУПОК (правка Анны 31.12.2026).
+   *
+   * Человек обходит магазин с камерой, и карточка открылась только затем,
+   * чтобы он выбрал размер. Положив товар, он должен вернуться к сканеру
+   * и продолжить обход, а не остаться здесь и искать кнопку назад.
+   *
+   * Обычное открытие карточки этим не затронуто: там человек пришёл
+   * читать про товар, и выкидывать его после добавления было бы грубо.
+   */
+  final bool izSkanera;
 
   /// Карточка открыта из заказа (17.09.2026).
   ///
@@ -344,6 +357,12 @@ class _ProductDetailsScreenState extends State<ProductDetailsScreen> {
     }
 
     SnackBarHelper.showSuccess(context, 'Товар в корзине');
+
+    // Пришли из сканера: возвращаем человека к камере, он собирает корзину
+    // дальше.
+    if (widget.izSkanera && mounted) {
+      Navigator.of(context).pop();
+    }
   }
 
   @override
