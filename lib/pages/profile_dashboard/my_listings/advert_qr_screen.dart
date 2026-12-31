@@ -17,6 +17,7 @@ import 'package:lidle/core/config/app_config.dart';
 import 'package:lidle/services/api_service.dart';
 import 'package:lidle/services/token_service.dart';
 import 'package:qr_flutter/qr_flutter.dart';
+import 'package:lidle/widgets/share/okno_podelitsya.dart';
 
 class AdvertQrScreen extends StatefulWidget {
   /// Товар, а не объявление (25.12.2026). От этого зависит адрес ссылки:
@@ -135,9 +136,27 @@ class _AdvertQrScreenState extends State<AdvertQrScreen> {
       final advertUrl = _getAdvertUrl();
       final message = 'Посмотри это объявление в LIDLE:\n${widget.advertTitle}\n${widget.advertPrice} ₽\n$advertUrl';
 
-      await Share.share(
-        message,
-        subject: 'Объявление из LIDLE',
+      if (!mounted) return;
+
+      /*
+       * СВОЁ ОКНО ВМЕСТО СИСТЕМНОГО (правка Анны 31.12.2026).
+       *
+       * Экраны с кодом пропустили, когда переводили остальные: рядом тут
+       * есть отправка самой картинки, и я решил, что весь экран про
+       * картинку. А кнопка «Поделиться ссылкой» отправляет текст, и ей
+       * положено то же окно, что и везде: сверху переписки и знакомые,
+       * которым объявление уйдёт карточкой.
+       *
+       * Кнопка ниже, которая шлёт сам код картинкой, остаётся системной:
+       * наше окно умеет отправлять только текст.
+       */
+      await OknoPodelitsya.pokazat(
+        context,
+        tekst: message,
+        tekstVnutr: widget.advertTitle,
+        ssylka: advertUrl,
+        vidKartochki: 'advert',
+        kartochkaId: widget.advertId,
       );
     } catch (e) {
       if (mounted) {

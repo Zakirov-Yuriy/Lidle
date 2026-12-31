@@ -16,6 +16,7 @@ import 'package:lidle/pages/profile_dashboard/my_listings/my_listings_screen.dar
 import 'package:lidle/models/main_content_model.dart';
 import 'package:lidle/models/home_models.dart';
 import 'package:lidle/pages/full_category_screen/mini_property_details_screen.dart';
+import 'package:lidle/widgets/share/okno_podelitsya.dart';
 
 class PublishedScreen extends StatefulWidget {
   final UserAdvert? advert;
@@ -96,9 +97,19 @@ class _PublishedScreenState extends State<PublishedScreen> {
       final message =
           'Посмотри это объявление в LIDLE:\n$_advertTitle$priceLine\n$advertUrl';
 
-      await Share.share(
-        message,
-        subject: 'Объявление из LIDLE',
+      if (!mounted) return;
+
+      // Своё окно вместо системного (правка Анны 31.12.2026): объявление
+      // только что опубликовали, и первым делом им делятся со своими.
+      final nomer = advert?.id ?? 0;
+
+      await OknoPodelitsya.pokazat(
+        context,
+        tekst: message,
+        tekstVnutr: _advertTitle,
+        ssylka: advertUrl,
+        vidKartochki: nomer > 0 ? 'advert' : null,
+        kartochkaId: nomer > 0 ? nomer : null,
       );
     } catch (e) {
       _showError('Ошибка при шаринге: $e');

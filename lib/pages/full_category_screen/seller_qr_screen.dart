@@ -17,6 +17,7 @@ import 'package:permission_handler/permission_handler.dart';
 import 'package:device_info_plus/device_info_plus.dart';
 import 'package:lidle/widgets/components/header.dart';
 import 'package:qr_flutter/qr_flutter.dart';
+import 'package:lidle/widgets/share/okno_podelitsya.dart';
 
 class SellerQrScreen extends StatefulWidget {
   /// Имя/название продавца (для подписи над QR).
@@ -58,9 +59,21 @@ class _SellerQrScreenState extends State<SellerQrScreen> {
       final message =
           'Профиль продавца в LIDLE:\n${widget.sellerName}\n$url';
 
-      await Share.share(
-        message,
-        subject: 'Продавец из LIDLE',
+      if (!mounted) return;
+
+      /*
+       * СВОЁ ОКНО ВМЕСТО СИСТЕМНОГО (правка Анны 31.12.2026).
+       *
+       * КАРТОЧКИ У ПРОДАВЦА НЕТ: сервер знает объявление, товар, бронь,
+       * отклик и предложение цены, профиля среди них нет. Поэтому внутрь
+       * Лидле уйдёт обычное сообщение со ссылкой, и ссылку окно допишет
+       * само.
+       */
+      await OknoPodelitsya.pokazat(
+        context,
+        tekst: message,
+        tekstVnutr: 'Профиль продавца: ${widget.sellerName}',
+        ssylka: url,
       );
     } catch (e) {
       if (mounted) {

@@ -17,6 +17,7 @@ import 'package:lidle/blocs/profile/profile_state.dart';
 import 'package:lidle/blocs/profile/profile_event.dart';
 import 'package:lidle/core/logger.dart';
 import 'package:lidle/core/config/app_config.dart';
+import 'package:lidle/widgets/share/okno_podelitsya.dart';
 
 class UserQrScreen extends StatefulWidget {
   const UserQrScreen({super.key});
@@ -48,10 +49,21 @@ class _UserQrScreenState extends State<UserQrScreen> {
       
       final message = 'Посмотри мой профиль в LIDLE: $username\n$profileUrl';
       
-      // Отправляем только текст со ссылкой (без картинки для совместимости с Telegram)
-      await Share.share(
-        message,
-        subject: 'Мой профиль в LIDLE',
+      if (!mounted) return;
+
+      /*
+       * СВОЁ ОКНО ВМЕСТО СИСТЕМНОГО (правка Анны 31.12.2026).
+       *
+       * Карточки у профиля нет, поэтому внутрь Лидле уйдёт обычное
+       * сообщение со ссылкой. Отправляем именно текст, а не картинку:
+       * Telegram картинку с подписью показывает по-своему, и ссылка в
+       * ней не нажимается.
+       */
+      await OknoPodelitsya.pokazat(
+        context,
+        tekst: message,
+        tekstVnutr: 'Мой профиль в ЛИДЛЕ: $username',
+        ssylka: profileUrl,
       );
     } catch (e) {
       if (mounted) {
